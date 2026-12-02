@@ -5,7 +5,7 @@
 import { hashSeed, mulberry32 } from './rng.ts';
 
 export const DAY_MS = 10 * 60_000;
-export const NIGHT_MS = 2 * 60_000;
+export const NIGHT_MS = 40_000;
 export const CYCLE_MS = DAY_MS + NIGHT_MS;
 
 export type WorldEvent = 'golden_sun' | null;

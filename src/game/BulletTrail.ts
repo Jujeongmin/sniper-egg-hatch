@@ -4,6 +4,7 @@
  * 지오메트리·재질은 이 객체 것 (연출 객체가 게임 내내 재사용, dispose 없음).
  */
 import * as THREE from 'three';
+import { projectileFor } from './projectiles';
 
 const N = 40;
 
@@ -101,6 +102,12 @@ export class BulletTrail {
     this.bullet.visible = false;
     this.group.add(this.body.mesh, this.swirl.mesh, this.bullet);
     for (let i = 0; i < N; i++) { this.hist.push(new THREE.Vector3()); this.sw.push(new THREE.Vector3()); }
+  }
+
+  /** 총마다 다른 총알 모델로 바꿈 (projectiles.ts) */
+  setModel(gunId: string): void {
+    this.bullet.clear();
+    this.bullet.add(projectileFor(gunId));
   }
 
   start(at: THREE.Vector3, color: THREE.Color, width: number): void {

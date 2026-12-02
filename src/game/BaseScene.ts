@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BrickBatch, type BrickName, type KitModel } from '../world/kit';
 import { studGround } from '../world/studTexture';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { t } from '../i18n/i18n';
+import { fontFamily, t } from '../i18n/i18n';
 import { buildPad, buildShopStall } from './ShopStall';
 import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, fenceBricks, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
 
@@ -174,12 +174,12 @@ export class BaseScene {
 
     // 총 상점 가판대 (브릭 아님): 사격장 입구 오른쪽 앞, 가운데 길 쪽(-x)을 봄
     const stall = buildShopStall(kit);
-    stall.position.set(L.shop.x + 2.6, 0, L.shop.z);
+    stall.position.set(L.shop.x + 3.3, 0, L.shop.z);
     stall.rotation.y = -Math.PI / 2;
     this.root.add(stall);
     // 동물 팔기 가판대: 입구 왼쪽 앞, 길(+x) 쪽을 봄
     const sellStall = buildShopStall(kit, 'sell');
-    sellStall.position.set(L.sell.x - 2.6, 0, L.sell.z);
+    sellStall.position.set(L.sell.x - 3.3, 0, L.sell.z);
     sellStall.rotation.y = Math.PI / 2;
     this.root.add(sellStall);
     // 발판: 위에 서면 창이 열림
@@ -212,6 +212,7 @@ export class BaseScene {
     edge.rotation.x = -Math.PI / 2;
     edge.position.set(0, 0.016, EDGE_Z - 0.25);
     this.edge = edge;
+    this.buildGate();
     this.addOwned(edge);
 
     // 표적: 받침대 위 작은 브릭 로봇 (흰·파랑 몸, 가슴 빨간 십자, XX 눈, 안테나). 맞으면 뒤로 젖혀졌다 흔들림
@@ -265,6 +266,72 @@ export class BaseScene {
     this.dummyBody.add(this.targetMesh);
   }
 
+  /**
+   * 사격장 문 (밤에 닫힘, 데이즈팝 러쉬처럼 실제로 닫히는 문): 출발선 뒤에 양쪽에서 미끄러져 가운데로 모이는 두 짝.
+   * 나무 판자 + 노랑·검정 경고 띠 + 가운데 "밤에는 닫혀요" 판. 매끈한 둥근 상자 (브릭 아님)
+   */
+  private readonly gateL = new THREE.Group();
+  private readonly gateR = new THREE.Group();
+  private gateK = 0;
+  private gateGoal = 0;
+  static readonly GATE_Z = EDGE_Z - 3.6;
+
+  private buildGate(): void {
+    const half = ENTRANCE.pillarX;
+    const plank = document.createElement('canvas');
+    plank.width = 256; plank.height = 128;
+    const pg = plank.getContext('2d')!;
+    for (let i = 0; i < 8; i++) { pg.fillStyle = i % 2 ? '#8a5a33' : '#9c6a3e'; pg.fillRect(0, i * 16, 256, 16); }
+    pg.fillStyle = 'rgba(0,0,0,.18)';
+    for (let i = 1; i < 8; i++) pg.fillRect(0, i * 16 - 1, 256, 2);
+    // 경고 띠 (가운데 높이)
+    for (let i = -4; i < 20; i++) { pg.fillStyle = i % 2 ? '#1b2036' : '#ffd34d'; pg.beginPath(); pg.moveTo(i * 16, 54); pg.lineTo(i * 16 + 16, 54); pg.lineTo(i * 16 + 32, 74); pg.lineTo(i * 16 + 16, 74); pg.closePath(); pg.fill(); }
+    const tex = new THREE.CanvasTexture(plank);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(half / 4, 1);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 });
+    const frame = new THREE.MeshStandardMaterial({ color: '#4a3526', roughness: 0.8 });
+    const H = 3.4;
+    for (const [grp, side] of [[this.gateL, -1], [this.gateR, 1]] as const) {
+      const panel = new THREE.Mesh(new RoundedBoxGeometry(half, H, 0.35, 2, 0.08), mat);
+      panel.position.set((side * half) / 2, H / 2, 0);
+      const top = new THREE.Mesh(new RoundedBoxGeometry(half + 0.2, 0.3, 0.5, 2, 0.1), frame);
+      top.position.set((side * half) / 2, H + 0.05, 0);
+      for (const m of [panel, top]) { m.castShadow = true; m.receiveShadow = true; grp.add(m); this.owned.push(m.geometry); }
+      grp.position.set(side * half, 0, BaseScene.GATE_Z);
+      grp.visible = false;
+      this.root.add(grp);
+    }
+    this.owned.push(mat, frame, tex);
+    // 가운데 표지 (오른쪽 문짝에 붙음)
+    const sc = document.createElement('canvas');
+    sc.width = 512; sc.height = 128;
+    const sg = sc.getContext('2d')!;
+    sg.fillStyle = '#e2445c'; sg.beginPath(); sg.roundRect(6, 6, 500, 116, 28); sg.fill();
+    sg.lineWidth = 8; sg.strokeStyle = '#1b2036'; sg.stroke();
+    sg.font = `64px ${fontFamily}`; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+    sg.lineJoin = 'round'; sg.lineWidth = 12; sg.strokeText(t('world.gate'), 256, 68, 470);
+    sg.fillStyle = '#ffffff'; sg.fillText(t('world.gate'), 256, 68, 470);
+    const st = new THREE.CanvasTexture(sc);
+    st.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
+    sign.position.set(2.2, H * 0.62, -0.19);
+    sign.rotation.y = Math.PI;
+    this.gateR.add(sign);
+    this.owned.push(sign.geometry, sign.material as THREE.Material, st);
+  }
+
+  /** 밤 = 닫힘 (양쪽 문이 가운데로 미끄러져 모임) */
+  setGateClosed(closed: boolean, instant = false): void {
+    this.gateGoal = closed ? 1 : 0;
+    if (instant) this.gateK = this.gateGoal;
+  }
+
+  get gateClosed(): boolean {
+    return this.gateK > 0.5;
+  }
+
   private addOwned(m: THREE.Mesh): void {
     this.root.add(m);
     this.owned.push(m.geometry, m.material as THREE.Material);
@@ -305,6 +372,16 @@ export class BaseScene {
     this.edgeT += dt;
     if (this.edge) (this.edge.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(this.edgeT * 4) * 0.3;
     for (const p of this.pads) p.material.opacity = 0.75 + Math.sin(this.edgeT * 3) * 0.25;
+    // 사격장 문: 1.2초에 걸쳐 닫힘·열림 (끝에 살짝 튕김)
+    if (this.gateK !== this.gateGoal) this.gateK = this.gateGoal > this.gateK ? Math.min(1, this.gateK + dt / 1.2) : Math.max(0, this.gateK - dt / 1.2);
+    {
+      const k = this.gateK, e = k < 1 ? 1 - (1 - k) ** 3 : 1;
+      const half = ENTRANCE.pillarX;
+      this.gateL.visible = this.gateR.visible = k > 0.001;
+      // 열림(e=0) = 양쪽 기둥 밖, 닫힘(e=1) = 가운데에서 맞닿음
+      this.gateL.position.x = -half * (1 - e);
+      this.gateR.position.x = half * (1 - e);
+    }
     // 훈련 자리 애니메이션: 표적이 뒤로 3m 미끄러지고, 책상은 바닥에서 튀어오르듯 솟음
     if (this.trainK !== this.trainGoal) {
       const sp = dt / 0.55;

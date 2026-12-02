@@ -66,8 +66,16 @@ async function boot(): Promise<void> {
   app.onSellLeave = () => sellPanel.close();
   app.onShopLeave = () => shop.close();
   const quests = new QuestPanel(app);
-  app.onQuestReach = () => quests.open();
-  app.onQuestLeave = () => quests.close();
+  // 현상금 사냥꾼 (참고작): 가까이 가면 [E] 대화 표시, E(모바일은 표시를 탭)로 퀘스트 창, 멀어지면 닫힘
+  const qPrompt = button('', () => { qPrompt.hidden = true; quests.open(); }, 'npc-prompt ui-on');
+  qPrompt.append(el('b', 'key', 'E'), el('span', '', t('quest.talk')));
+  qPrompt.hidden = true;
+  app.hud.root.append(qPrompt);
+  app.onQuestReach = () => { qPrompt.hidden = false; };
+  app.onQuestLeave = () => { qPrompt.hidden = true; quests.close(); };
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyE' && !qPrompt.hidden && !app.carry && app.place === 'base') { qPrompt.hidden = true; quests.open(); }
+  });
   // 가판대 주인: 데이즈팝 캐릭터 (총 상점 = 빨강, 팔기 = 노랑), 카운터 뒤에서 가만히 숨쉬기
   void spawnKeepers(app);
   // HUD 상점 버튼 그림 = 게임에 있는 총 (번개 총)
@@ -88,8 +96,9 @@ async function boot(): Promise<void> {
   // 낮·밤 (참고작): 밤에는 사격장이 닫힘, 낮이 되면 다시 열리고 동물이 새로 나옴
   const clock = new WorldClock(app);
   new FreeChest(app);
-  clock.onNight = () => { if (app.place === 'range') void range.exit(); app.hud.showBanner(t('world.closed'), 2600); };
-  clock.onDay = () => app.hud.showBanner(t('world.open'), 2600);
+  clock.onNight = () => { app.base.setGateClosed(true); if (app.place === 'range') void range.exit(); app.hud.showBanner(t('world.closed'), 2600); };
+  clock.onDay = () => { app.base.setGateClosed(false); app.hud.showBanner(t('world.open'), 2600); };
+  app.base.setGateClosed(clock.phase.night, true);
   app.onGate = () => {
     if (clock.phase.night) { app.hud.toast(t('world.nightGate')); return; }
     if (!pending.openIfPending()) void range.enter();
@@ -144,8 +153,8 @@ boot().catch((e) => console.error('[boot]', e));
 /** 가판대 주인 둘: 카운터 뒤(가판대 안쪽 0.3m), 길 쪽을 봄. 게임 내내 있음 (해제 없음) */
 async function spawnKeepers(app: GameApp): Promise<void> {
   const spots = [
-    { char: 'red' as const, x: BASE_LAYOUT.shop.x + 2.6 + 0.35, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2 },
-    { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 2.6 - 0.35, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2 },
+    { char: 'red' as const, x: BASE_LAYOUT.shop.x + 3.3 + 0.35, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2 },
+    { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 3.3 - 0.35, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2 },
     // 현상금 사냥꾼: 벽 앞에서 광장 쪽을 봄 + 머리 위 이름
     { char: 'black' as const, x: BASE_LAYOUT.quest.x - 1.2, z: BASE_LAYOUT.quest.z, yaw: Math.PI / 2, label: true },
   ];

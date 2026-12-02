@@ -1,3 +1,4 @@
+import { PROJECTILE_COLORS } from './projectiles';
 import { BulletTrail } from './BulletTrail';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
@@ -230,6 +231,7 @@ export class Reveal {
     this.bullet.scale.set(bst.width, 1 + bst.width * 0.3, bst.width);
     this.cam = null;
     this.bullet.visible = false;
+    this.shot.setModel(app.fx.gunId);
     this.holdAt = { at: outAt.clone(), dir: dir.clone() };
     this.bullet.position.copy(outAt);
     this.bullet.lookAt(look);
@@ -277,7 +279,7 @@ export class Reveal {
     this.cam = null;
     this.bullet.visible = true;
     const tstyle = TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!;
-    const tc = new THREE.Color(tstyle.color);
+    const tc = new THREE.Color(PROJECTILE_COLORS[app.fx.gunId]?.trail ?? tstyle.color);
     this.bullet.visible = false;
     this.holdAt = null;
     this.shot.start(outAt, tc, tstyle.width);

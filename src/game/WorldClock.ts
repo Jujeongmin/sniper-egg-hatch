@@ -21,6 +21,8 @@ export class WorldClock {
   private last: WorldPhase | null = null;
   private textAt = 0;
   private dark = 0;
+  /** 이벤트 카드: 낮·밤이 바뀔 때 6초만, 해/달을 누르면 다시 5초 */
+  private cardUntil = 0;
   onNight: (() => void) | null = null;
   onDay: (() => void) | null = null;
 
@@ -29,7 +31,8 @@ export class WorldClock {
     this.overlay = el('div', 'night-veil');
     const canvas = app.stage.renderer.domElement;
     canvas.parentElement?.insertBefore(this.overlay, canvas.nextSibling);
-    this.box = el('div', 'wc-box');
+    this.box = el('div', 'wc-box ui-on');
+    this.box.addEventListener('pointerup', () => { this.cardUntil = performance.now() + 5000; });
     this.ico = el('div', 'wc-ico');
     this.time = el('div', 'wc-time outline');
     this.box.append(this.ico, this.time);
@@ -50,6 +53,7 @@ export class WorldClock {
     const p = this.phase;
     const prev = this.last;
     this.last = p;
+    if (!prev || prev.night !== p.night) this.cardUntil = performance.now() + 6000;
     if (prev && prev.night !== p.night) {
       if (p.night) this.onNight?.(); else this.onDay?.();
     }
@@ -69,7 +73,7 @@ export class WorldClock {
     const want = p.night ? 'moon' : 'sun';
     if (this.ico.dataset.k !== want) { this.ico.dataset.k = want; this.ico.replaceChildren(icon(want)); }
     this.box.classList.toggle('night', p.night);
-    this.card.hidden = !(p.night || p.event);
+    this.card.hidden = !(p.night || p.event) || now > this.cardUntil;
     if (p.night) { setText(this.cardTitle, t('world.night')); setText(this.cardBody, t('world.nightDesc')); }
     else if (p.event === 'golden_sun') { setText(this.cardTitle, t('world.golden')); setText(this.cardBody, t('world.goldenDesc')); }
   }

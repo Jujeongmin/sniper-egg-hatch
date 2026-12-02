@@ -156,8 +156,9 @@ export class GameApp {
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
     // 총알 모양 = 든 총 등급
-    this.onState((s) => { this.fx.tier = GUNS[s.gun]?.rarity ?? 'common'; });
+    this.onState((s) => { this.fx.tier = GUNS[s.gun]?.rarity ?? 'common'; this.fx.gunId = GUNS[s.gun]?.model ?? 'cork_popper'; });
     this.fx.tier = GUNS[this.state.gun]?.rarity ?? 'common';
+    this.fx.gunId = GUNS[this.state.gun]?.model ?? 'cork_popper';
     this.base.setTargetTier(this.state.targetTier ?? 0);
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
@@ -320,6 +321,8 @@ export class GameApp {
     this.floats.update(dt);
     // 장소 닿음 (들어설 때 한 번)
     // 가장자리 노란 선에 닿으면 (협곡 폭 안)
+    // 문이 닫혀 있으면 문 앞에서 막힘
+    if (this.base.gateClosed && this.pos.z > L.gate.z - 0.8 && Math.abs(this.pos.x) < L.gate.reach) this.pos.z = L.gate.z - 0.8;
     const nearGate = this.pos.z > L.gate.z && Math.abs(this.pos.x - L.gate.x) < L.gate.reach;
     const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
     if (nearGate && !this.wasNear.gate) { if (this.carry) this.hud.toast(t('carry.first')); else this.onGate?.(); }

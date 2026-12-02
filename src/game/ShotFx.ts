@@ -4,6 +4,7 @@
  * 소리는 WebAudio로 짧은 버퍼를 한 번 합성 (파일 없음, 첫 입력 뒤에만 재생).
  */
 import * as THREE from 'three';
+import { PROJECTILE_COLORS } from './projectiles';
 import type { BrickName, KitModel } from '../world/kit';
 
 const SHARDS = 14;
@@ -46,6 +47,8 @@ export const TRACER_STYLE: Record<string, { color: string; width: number; flash:
 export class ShotFx {
   /** 지금 든 총의 등급 (GameApp이 상태가 바뀔 때 맞춤) */
   tier = 'common';
+  /** 지금 든 총 id (총알 모델·색) */
+  gunId = 'cork_popper';
   private readonly flash: THREE.Sprite;
   private readonly tracer: THREE.Mesh;
   private readonly dust: THREE.Sprite;
@@ -213,7 +216,7 @@ export class ShotFx {
     const st = TRACER_STYLE[this.tier] ?? TRACER_STYLE.common!;
     this.tracerW = st.width;
     const tm = this.tracer.material as THREE.MeshBasicMaterial;
-    if (st.rainbow) tm.color.setHSL(Math.random(), 1, 0.65); else tm.color.set(st.color);
+    if (st.rainbow) tm.color.setHSL(Math.random(), 1, 0.65); else tm.color.set(PROJECTILE_COLORS[this.gunId]?.trail ?? st.color);
     this.flash.material.color.set(st.flash);
     this.flash.scale.setScalar((opts.flashSize ?? 0.6) * st.flashMul);
     this.flash.material.rotation = Math.random() * Math.PI;
