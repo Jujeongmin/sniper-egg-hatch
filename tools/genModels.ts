@@ -6,6 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { BrickModelDef, BrickName, BrickPart, PartGroup } from '../src/models/modelDef.ts';
+import { GUN_DESIGNS } from './gunDesigns.ts';
 
 type P = Omit<BrickPart, 'color'> & { color?: string };
 class B {
@@ -145,24 +146,6 @@ function bird(id: string, o: Bird): BrickModelDef {
   return { id, parts: b.parts };
 }
 
-interface Gun { body: string; accent: string; barrel: number; scope?: string | null; tip?: string; stock?: string; bubbles?: string }
-/** 총: -z가 총구. 몸통 z 0..+3, 총열 z<0, 손잡이 z +1.5 아래 (장착값: 정규화 후 손잡이 ≈ 뒤 1/4) */
-function gun(id: string, o: Gun): BrickModelDef {
-  const b = new B(o.body);
-  // 개머리판
-  b.add('brick-1x2', 0, 0, 3.5, { rot: 1, color: o.stock ?? o.body });
-  // 몸통
-  b.add('brick-1x2', 0, 0, 1.5, { rot: 1 });
-  b.add('plate-1x2', 0, 3, 1.5, { rot: 1, color: o.accent });
-  // 손잡이 (몸통 아래)
-  b.add('round-1x1', 0, -3, 2, { color: o.stock ?? o.accent });
-  // 총열
-  for (let i = 0; i < o.barrel; i++) b.add('round-1x1', 0, 1, -0.5 - i, { color: i % 2 ? o.body : o.accent });
-  b.add('round-1x1', 0, 1, -0.5 - o.barrel, { color: o.tip ?? o.accent });
-  if (o.scope) { b.add('round-1x1', 0, 4, 1, { color: o.scope }); b.add('round-1x1', 0, 4, 0, { color: o.scope }); }
-  if (o.bubbles) { b.add('round-1x1', 0, 4, 2, { color: o.bubbles }); b.add('round-1x1', 0, 7, 2, { color: o.bubbles }); }
-  return { id, parts: b.parts };
-}
 
 const animals: BrickModelDef[] = [
   // 지역 1: 사탕 초원
@@ -222,11 +205,7 @@ const animals: BrickModelDef[] = [
   }),
 ];
 
-const guns: BrickModelDef[] = [
-  gun('cork_popper', { body: '#c68b59', accent: '#8b5a2b', barrel: 4, tip: '#e63946', scope: null }),
-  gun('pea_shooter', { body: '#55a630', accent: '#2b9348', barrel: 5, tip: '#80b918', scope: null, stock: '#8b5a2b' }),
-  gun('bubble_rifle', { body: '#4cc9f0', accent: '#4361ee', barrel: 6, tip: '#b8f2ff', scope: '#3a0ca3', bubbles: '#caf0f8' }),
-];
+const guns: BrickModelDef[] = GUN_DESIGNS;
 
 for (const [dir, list] of [['src/models/animals', animals], ['src/models/guns', guns]] as const) {
   mkdirSync(dir, { recursive: true });

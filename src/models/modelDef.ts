@@ -1,6 +1,7 @@
 /** 브릭 모델 데이터 (three 없음: 생성기·테스트·게임 공용) */
-export type BrickName = 'brick-2x4' | 'brick-2x2' | 'brick-1x2' | 'brick-1x4' | 'slope-2x4' | 'plate-1x2' | 'round-1x1';
-export const BRICK_NAMES: readonly BrickName[] = ['brick-2x4', 'brick-2x2', 'brick-1x2', 'brick-1x4', 'slope-2x4', 'plate-1x2', 'round-1x1'];
+/** world/kit.ts의 BrickName과 같아야 함 */
+export type BrickName = 'brick-2x4' | 'brick-2x2' | 'brick-1x2' | 'brick-1x4' | 'brick-1x6' | 'slope-2x4' | 'corner-2x2' | 'plate-1x2' | 'plate-1x4' | 'plate-2x2' | 'plate-2x4' | 'round-1x1';
+export const BRICK_NAMES: readonly BrickName[] = ['brick-2x4', 'brick-2x2', 'brick-1x2', 'brick-1x4', 'brick-1x6', 'slope-2x4', 'corner-2x2', 'plate-1x2', 'plate-1x4', 'plate-2x2', 'plate-2x4', 'round-1x1'];
 /** 움직임 그룹: legA/legB = 번갈아 흔드는 다리 쌍, head = 끄덕, tail = 좌우, body = 몸 */
 export type PartGroup = 'body' | 'legA' | 'legB' | 'head' | 'tail';
 export const PART_GROUPS: readonly PartGroup[] = ['body', 'legA', 'legB', 'head', 'tail'];

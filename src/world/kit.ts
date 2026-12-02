@@ -8,7 +8,7 @@ export interface KitModel {
   material: THREE.MeshStandardMaterial;
 }
 
-export type BrickName = 'brick-2x4' | 'brick-2x2' | 'brick-1x2' | 'brick-1x4' | 'slope-2x4' | 'plate-1x2' | 'round-1x1';
+export type BrickName = 'brick-2x4' | 'brick-2x2' | 'brick-1x2' | 'brick-1x4' | 'brick-1x6' | 'slope-2x4' | 'corner-2x2' | 'plate-1x2' | 'plate-1x4' | 'plate-2x2' | 'plate-2x4' | 'round-1x1';
 
 const FILES: Record<BrickName, string> = {
   'brick-2x4': 'bevel-lq-brick-2x4',
@@ -17,6 +17,11 @@ const FILES: Record<BrickName, string> = {
   'slope-2x4': 'bevel-lq-brick-slope-2x4',
   'brick-1x4': 'bevel-lq-brick-1x4',
   'plate-1x2': 'bevel-lq-plate-1x2',
+  'plate-1x4': 'bevel-lq-plate-1x4',
+  'plate-2x2': 'bevel-lq-plate-2x2',
+  'plate-2x4': 'bevel-lq-plate-2x4',
+  'brick-1x6': 'bevel-lq-brick-1x6',
+  'corner-2x2': 'bevel-lq-brick-slope-corner-outside-2x2',
   'round-1x1': 'bevel-lq-brick-1x1-round',
 };
 

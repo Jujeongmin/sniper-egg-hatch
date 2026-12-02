@@ -14,22 +14,37 @@ stage.scene.add(ground);
 const crowd = new AnimalCrowd(kit);
 stage.scene.add(crowd.root);
 const gold = new URLSearchParams(location.search).has('gold');
+const one = new URLSearchParams(location.search).get('gun');
 const list = ANIMALS.filter((a) => hasAnimalModel(a.model));
-const handles = list.map((a, i) => {
+const handles = (one !== null ? [] : list).map((a, i) => {
   const h = crowd.add(a.model, gold ? 'gold' : 'none');
   crowd.setTransform(h, (i % 6) * 2.6 - 6.5, 0, Math.floor(i / 6) * -3, 0.5, 1);
   return h;
 });
+const gunMode = new URLSearchParams(location.search).has('guns');
 GUNS.filter((g) => hasGunModel(g.model)).forEach((g, i) => {
   const m = makeGun(g.model, kit);
-  m.position.set(i * 1.4 - 1.4, 1, 3);
-  m.rotation.y = Math.PI / 2;
+  if (one !== null) {
+    m.visible = String(i) === one;
+    m.scale.setScalar(7);
+    m.position.set(0, 3, 0);
+    m.rotation.set(0.1, -Math.PI / 2 + 0.35, 0);
+  } else if (gunMode) {
+    m.scale.setScalar(2.4);
+    m.position.set((i % 3) * 2.8 - 2.8, 4.6 - Math.floor(i / 3) * 1.15, 0);
+    m.rotation.y = -Math.PI / 2;
+  } else {
+    m.position.set(i * 1.4 - 1.4, 1, 3);
+    m.rotation.y = Math.PI / 2;
+  }
   stage.scene.add(m);
 });
 let moving = 0;
 addEventListener('pointerdown', () => { moving = 1 - moving; for (const h of handles) crowd.setMoving(h, moving); });
 let t = 0;
 stage.onFrame((dt) => {
+  if (one !== null) { stage.camera.position.set(0, 3.6, 8); stage.camera.lookAt(0, 3, 0); return; }
+  if (gunMode) { stage.camera.position.set(0, 2.9, 9); stage.camera.lookAt(0, 2.9, 0); return; }
   t += dt * 0.2;
   AnimalCrowd.tick(dt);
   stage.camera.position.set(Math.sin(t) * 13, 6, Math.cos(t) * 13 - 2);
