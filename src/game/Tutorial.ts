@@ -27,8 +27,8 @@ export class Tutorial {
     try { saved = Number(localStorage.getItem(KEY) ?? '-1'); } catch { /* 저장 안 됨 */ }
     // 기존 플레이어는 건너뜀
     this.step = saved >= 0 ? saved : app.state.pen.length > 0 || app.state.range > 200 ? LAST : 0;
-    this.bar = el('div', 'tut-bar outline');
-    this.arrow = el('div', 'tut-arrow');
+    this.bar = el('div', 'tut-line outline');
+    this.arrow = el('div', 'tut-point');
     app.hud.root.append(this.bar);
     app.ui.prepend(this.arrow);
     this.enter();

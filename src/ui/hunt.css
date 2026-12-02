@@ -304,7 +304,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .ad-btn.off { filter: grayscale(.8) brightness(.85); }
 .ad-note { color: #fff; font-size: 1.7vh; min-height: 2.2vh; text-shadow: 0 .2vh 0 rgba(0,0,0,.5); }
 .ad-foot { text-align: center; padding: 1.4vh 0 .6vh; }
-.h-notes.top { right: auto; left: 50%; bottom: auto; top: 17vh; transform: translateX(-50%); align-items: center; }
+.h-notes.top { right: auto; left: 50%; bottom: auto; top: 26vh; transform: translateX(-50%); align-items: center; }
 .h-notes.top .h-note { transform: translateY(-60%) scale(.8); }
 .h-notes.top .h-note.on { transform: none; }
 
@@ -419,7 +419,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .gun-card .btn.buy.cant { background: linear-gradient(180deg, #ff6b6b, #e23b3b) !important; color: #fff; }
 
 /* LUCKY SNIPE 배지 (참고작: 오른쪽 위 보라 띠 + 클로버 + 숫자 + DETAILS) */
-.h-lucky { position: absolute; right: 1.2vw; top: 7vh; display: flex; align-items: center; gap: .8vh; background: linear-gradient(180deg, #a06bff, #6b2fd4); border: .35vh solid #2b1a55; border-radius: 1.6vh; padding: .5vh 1vh .5vh .4vh; box-shadow: 0 .5vh 0 rgba(0,0,0,.3); }
+.h-lucky { position: absolute; right: 1.2vw; top: 18.5vh; display: flex; align-items: center; gap: .8vh; background: linear-gradient(180deg, #a06bff, #6b2fd4); border: .35vh solid #2b1a55; border-radius: 1.6vh; padding: .5vh 1vh .5vh .4vh; box-shadow: 0 .5vh 0 rgba(0,0,0,.3); }
 .h-lucky-ico { font-size: 4vh; line-height: 1; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }
 .h-lucky-t { display: flex; flex-direction: column; align-items: center; }
 .h-lucky-t span { font-size: 1.9vh; color: #ffe27a; }
@@ -442,9 +442,9 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 
 /* 첫 안내: 위 한 줄 + 갈 곳 위 노란 화살표 (통통) */
 /* 안내 한 줄은 아래 가운데 (핫바 위): 위쪽 사거리·알림 카드·LUCKY 배지를 가리지 않게 */
-.tut-bar { position: absolute; left: 50%; bottom: 11.5vh; transform: translateX(-50%); background: rgba(20,24,40,.82); border: .3vh solid #ffd34d; border-radius: 1.4vh; padding: .6vh 1.6vh; font-size: 2.2vh; color: #fff; white-space: nowrap; pointer-events: none; }
-.tut-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.tut-arrow::before { content: ''; position: absolute; left: -3vh; top: -7vh; border-left: 3vh solid transparent; border-right: 3vh solid transparent; border-top: 4.6vh solid #ffd34d; filter: drop-shadow(0 .4vh 0 #9a6a00) drop-shadow(0 0 .2vh #1b2036); animation: tut-bob .8s ease-in-out infinite; }
+.tut-line { position: absolute; left: 50%; bottom: 11.5vh; top: auto; transform: translateX(-50%); background: rgba(20,24,40,.82); border: .3vh solid #ffd34d; border-radius: 1.4vh; padding: .6vh 1.6vh; font-size: 2.2vh; color: #fff; white-space: nowrap; pointer-events: none; }
+.tut-point { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.tut-point::before { content: ''; position: absolute; left: -3vh; top: -7vh; border-left: 3vh solid transparent; border-right: 3vh solid transparent; border-top: 4.6vh solid #ffd34d; filter: drop-shadow(0 .4vh 0 #9a6a00) drop-shadow(0 0 .2vh #1b2036); animation: tut-bob .8s ease-in-out infinite; }
 @keyframes tut-bob { 50% { transform: translateY(-1.6vh); } }
 .pen-tag .mu { color: #ffd34d; font-size: .85em; }
 .bump { animation: coin-bump .18s ease-out; }
