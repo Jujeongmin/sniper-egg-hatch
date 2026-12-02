@@ -8,6 +8,7 @@ import { GameApp } from './game/GameApp';
 import { RangeScene } from './game/RangeScene';
 import { Reveal } from './game/Reveal';
 import { PenView } from './game/PenView';
+import { PlotBadge } from './game/PlotBadge';
 import { applyLang, lang, setLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
@@ -32,6 +33,8 @@ async function boot(): Promise<void> {
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
   app.stage.onFrame((dt) => pen.update(dt));
+  const badge = new PlotBadge(app);
+  app.stage.onFrame(() => badge.update());
   app.tapHandler = (tap) => pen.handleTap(tap);
   const shop = new GunShop(app);
   const penPanel = new PenPanel(app);

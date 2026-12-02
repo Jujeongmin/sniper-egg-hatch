@@ -17,6 +17,7 @@ import { Hud } from '../ui/Hud';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
+import { ShotFx } from './ShotFx';
 import { BASE_LAYOUT as L, HUB } from './layout';
 
 const WALK_SPEED = 7;
@@ -28,6 +29,8 @@ const TRAIN_FLUSH_MS = 1000;
 const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
+const _muzzle = new THREE.Vector3();
+const _hit = new THREE.Vector3();
 
 export type Place = 'base' | 'range' | 'reveal' | 'transition';
 
@@ -39,6 +42,7 @@ export class GameApp {
   readonly ui: HTMLElement;
   readonly api = new Api();
   director!: CameraDirector;
+  fx!: ShotFx;
   /** 훈련 자리로 걸어가는 중 (도착하면 앉음) */
   private walkTo: THREE.Vector3 | null = null;
   kit!: Record<BrickName, KitModel>;
@@ -101,6 +105,7 @@ export class GameApp {
     this.stage.scene.add(this.avatar.root);
     this.hud = new Hud(this.ui, this.api.mode);
     this.director = new CameraDirector(this.stage.camera, this.ui);
+    this.fx = new ShotFx(this.stage.scene, kit);
     this.hud.onLeave = () => this.leaveTraining();
     this.floats = new FloatText(this.ui, this.stage.camera);
     this.lastZoneShown = maxZoneFor(this.state.range);
@@ -178,6 +183,12 @@ export class GameApp {
     this.kick = 1;
     this.base.hitDummy();
     this.director.kick(0.6);
+    // 총구 불꽃 + 궤적 + 로봇에 맞은 자리 파편 (탄착은 표적 가슴 근처로 조금씩 흩어짐)
+    this.avatar.getMuzzle(_muzzle);
+    this.base.dummyTop(_hit);
+    _hit.y -= 1.2 + Math.random() * 0.4;
+    _hit.x += (Math.random() - 0.5) * 0.4;
+    this.fx.fire(_muzzle, _hit, { shardColor: '#eef2f7', flashSize: 0.45 });
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
     this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot * (this.boosted ? 2 : 1))}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train');
   }
@@ -185,6 +196,7 @@ export class GameApp {
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
     const directed = this.director.update(dt);
+    this.fx.update(dt);
     if (this.place !== 'base') return;
     const now = performance.now();
     const look = this.controls.drainLook(_look);

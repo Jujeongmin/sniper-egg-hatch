@@ -167,3 +167,7 @@
 .rv-luck.tick { animation: rv-tick .25s ease-out; }
 @keyframes rv-tick { 50% { transform: translateX(-50%) scale(1.18); } }
 .r-rarity { position: absolute; transform: translate(-50%, -100%); font-size: 2.6vh; white-space: nowrap; pointer-events: none; letter-spacing: .05em; }
+/* 자리 주인 배지: 원형 얼굴 + 초당 수익 */
+.plot-badge { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.plot-badge img { width: 9vh; height: 9vh; border-radius: 50%; background: #fffaf0; border: .6vh solid #fff; box-shadow: 0 .6vh 0 rgba(43,58,103,.35); object-fit: cover; }
+.plot-badge .inc { font-size: 3.4vh; color: #8af07a; margin-top: -.6vh; }

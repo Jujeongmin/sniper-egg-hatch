@@ -40,6 +40,8 @@ const _c = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _sphere = new THREE.Sphere();
+const _muzzle = new THREE.Vector3();
+const _hitP = new THREE.Vector3();
 function shadeHex(hex: string, k: number): string {
   return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 }
@@ -85,6 +87,8 @@ export class RangeScene {
   private viewGun: THREE.Object3D | null = null;
   private viewGunId = -1;
   private gunKick = 0;
+  /** 입장 연출: 총을 던져 받기 (0→1). 1 미만이면 아직 못 쏨 */
+  private tossT = 1;
   /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
   onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
   onExit: (() => void) | null = null;
@@ -195,6 +199,7 @@ export class RangeScene {
     // 먼 거리 깊이 정밀도: near를 올림 (1인칭이라 가까운 물체 없음)
     app.stage.camera.near = 0.5;
     this.updateMaxLine();
+    this.tossT = 0;
     // 입장 연출 2: 흰 화면이 걷히며 1인칭 조준 시점으로 좁아짐 + 제목 쾅
     this.title.classList.remove('slam');
     void this.title.offsetWidth;
@@ -251,6 +256,17 @@ export class RangeScene {
     const g = this.viewGun!;
     this.gunKick = Math.max(0, this.gunKick - dt * 6);
     g.visible = this.app.place === 'range' && this.zoom <= 1.5;
+    if (this.tossT < 1) {
+      // 오른쪽 아래 화면 밖에서 빙글빙글 두 바퀴 돌며 날아와 손에 착 (마지막에 살짝 출렁)
+      this.tossT = Math.min(1, this.tossT + dt / 0.7);
+      const k = this.tossT;
+      const e = 1 - (1 - k) ** 3;
+      const arc = Math.sin(k * Math.PI) * 0.35;
+      g.position.set(0.34 + (1 - e) * 0.9, -0.29 - (1 - e) * 0.8 + arc, -0.78 + (1 - e) * 0.3);
+      const settle = k > 0.85 ? Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.12 : 0;
+      g.rotation.set(0.05 + (1 - e) * Math.PI * 4 + settle, 0.1 + (1 - e) * 1.2, (1 - e) * Math.PI * 2);
+      return;
+    }
     g.position.set(0.34, -0.29 + this.gunKick * 0.04, -0.78 + this.gunKick * 0.12);
     g.rotation.set(0.05 + this.gunKick * 0.25, 0.1, 0);
   }
@@ -387,13 +403,14 @@ export class RangeScene {
   }
 
   private async fire(): Promise<void> {
-    if (this.app.place !== 'range' || !this.session || this.busy || this.exiting) return;
+    if (this.app.place !== 'range' || !this.session || this.busy || this.exiting || this.tossT < 0.85) return;
     const now = performance.now();
     if (now - this.lastShot < SHOT_COOLDOWN_MS) return;
     this.lastShot = now;
     this.gunKick = 1;
     const p = this.pick();
     this.onShot?.(p ? p.a : null);
+    this.shotFx(p ? p.a : null);
     if (!p) { this.app.hud.toast(t('range.missed')); return; }
     if (p.dist > maxShotDistance(this.app.state.range)) { this.app.hud.toast(t('range.tooFar')); return; }
     this.busy = true;
@@ -425,6 +442,26 @@ export class RangeScene {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** 쏘기 효과: 총구 불꽃·궤적·탄착(맞으면 하얀 파편, 빗나가면 땅 먼지) + 반동 */
+  private shotFx(target: FieldAnimal | null): void {
+    const cam = this.app.stage.camera;
+    if (this.viewGun) this.viewGun.getWorldPosition(_muzzle);
+    else _muzzle.copy(cam.position);
+    cam.getWorldDirection(_dir);
+    _muzzle.addScaledVector(_dir, 0.45);
+    if (target) {
+      _hitP.set(target.x, 0.55 * RANGE_ANIMAL_SCALE, target.z);
+      this.app.fx.fire(_muzzle, _hitP, { shardColor: '#ffffff', flashSize: this.zoom > 1.5 ? 0 : 0.5 });
+    } else {
+      // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
+      const tt = _dir.y < -0.001 ? -cam.position.y / _dir.y : 400;
+      _hitP.copy(cam.position).addScaledVector(_dir, Math.min(tt, 2200));
+      this.app.fx.fire(_muzzle, _hitP, { dust: _dir.y < -0.001, flashSize: this.zoom > 1.5 ? 0 : 0.5 });
+    }
+    // 반동: 조준이 살짝 튀었다 돌아옴
+    this.pitch = Math.min(0.2, this.pitch + 0.012 / this.zoom);
   }
 
   /** 세션이 끝났으면 조용히 새 세션 (새 시드·시각) */
