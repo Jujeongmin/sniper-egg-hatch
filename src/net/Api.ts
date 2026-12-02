@@ -54,7 +54,15 @@ export class Api {
 
   private async call<T>(name: string, ...args: unknown[]): Promise<T> {
     if (!this.caller) throw new Error('Api.init() 전');
-    const r = (await this.caller(name, args)) as T & { state?: unknown };
+    let r: T & { state?: unknown };
+    try {
+      r = (await this.caller(name, args)) as T & { state?: unknown };
+    } catch (e) {
+      // 서버에 아직 없는 함수 (코드는 올렸지만 Verse8 서버가 새 버전으로 안 바뀜) → 알아볼 수 있게
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/nots*found|unknown function|no such/i.test(msg)) { console.warn('server function missing:', name); window.dispatchEvent(new CustomEvent('server-outdated', { detail: name })); }
+      throw e;
+    }
     if (r && typeof r === 'object' && 'state' in r && r.state !== undefined) r.state = normalizeState(r.state, Date.now() + this.clockOffset);
     return r;
   }

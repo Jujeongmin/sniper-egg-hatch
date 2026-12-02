@@ -173,22 +173,25 @@ export class PenView {
     g.font = `64px ${fontFamily}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     let tx = W / 2;
+    // 아이콘이 있으면 글자 칸을 줄이고, 아이콘은 판 가장자리에서 최소 64px 안쪽 (긴 제목이 줄어들어도 붙지 않게)
+    const maxW = ico ? W - 190 : W - 70;
+    const tw = Math.min(g.measureText(title).width, maxW);
     if (ico === 'paw') {
-      const px = W / 2 - g.measureText(title).width / 2 - 28, py = 92;
+      const px = Math.max(64, W / 2 - tw / 2 - 34), py = 92;
       g.fillStyle = '#3a86ff';
       g.beginPath(); g.arc(px, py + 10, 20, 0, Math.PI * 2); g.fill();
       for (const [dx, dy] of [[-20, -16], [-7, -26], [7, -26], [20, -16]] as const) { g.beginPath(); g.arc(px + dx, py + dy, 8, 0, Math.PI * 2); g.fill(); }
       tx += 22;
     } else if (ico === 'target') {
       // 빨간 과녁 (훈련 과녁 단계)
-      const px = W / 2 - g.measureText(title).width / 2 - 30, py = 92;
+      const px = Math.max(64, W / 2 - tw / 2 - 36), py = 92;
       for (const [r, c] of [[26, '#e2445c'], [18, '#ffffff'], [10, '#e2445c']] as const) { g.fillStyle = c; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill(); }
       tx += 24;
     }
     g.lineWidth = 12; g.strokeStyle = '#2b3a67'; g.lineJoin = 'round';
-    g.strokeText(title, tx, 92, W - 70);
+    g.strokeText(title, tx, 92, maxW);
     g.fillStyle = '#ffffff';
-    g.fillText(title, tx, 92, W - 70);
+    g.fillText(title, tx, 92, maxW);
     // 가격 버튼
     round(96, 166, W - 192, 92, 22);
     g.fillStyle = price === null ? '#8a93ab' : afford ? '#4cc94a' : '#e2445c'; g.fill();

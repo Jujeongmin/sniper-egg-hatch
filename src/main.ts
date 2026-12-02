@@ -83,6 +83,8 @@ async function boot(): Promise<void> {
   const gear = button('', () => settings.open(), 'h-gear ui-on');
   gear.append(icon('gear'), el('span', 'outline', t('set.title')));
   app.hud.root.append(gear);
+  let outdatedShown = false;
+  window.addEventListener('server-outdated', () => { if (!outdatedShown) { outdatedShown = true; app.hud.notify({ top: true, icon: 'gear', title: t('net.outdatedTitle'), body: t('net.outdated'), ms: 6000 }); } });
   // 낮·밤 (참고작): 밤에는 사격장이 닫힘, 낮이 되면 다시 열리고 동물이 새로 나옴
   const clock = new WorldClock(app);
   new FreeChest(app);
@@ -96,7 +98,7 @@ async function boot(): Promise<void> {
   const reveal = new Reveal(app);
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
-    await reveal.play(r, hit, from, () => range.markHit(hit.fid));
+    await reveal.play(r, hit, from, () => range.markHit(hit.fid), (on) => range.setFieldVisible(on));
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }

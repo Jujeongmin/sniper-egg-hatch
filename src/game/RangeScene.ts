@@ -105,6 +105,11 @@ export class RangeScene {
   /** 쏜 동물 (탄환이 닿을 때까지 멈춤) */
   private frozen: FieldAnimal | null = null;
 
+  /** 사냥터 동물 보이기/숨기기 (총알이 멈춰 있는 동안 배경 동물이 안 보이게) */
+  setFieldVisible(on: boolean): void {
+    if (this.crowd) this.crowd.root.visible = on;
+  }
+
   /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
   markHit(fid: string): void {
     this.caught.add(fid);
@@ -529,7 +534,8 @@ export class RangeScene {
     _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
       _hitP.set(target.x, RANGE_Y + 0.55 * RANGE_ANIMAL_SCALE * speciesScale(target.species), target.z);
-      this.app.fx.fire(_muzzle, _hitP, { shardColor: '#ffffff', flashSize: this.zoom > 1.5 ? 0 : 0.5 });
+      // 맞힌 발은 총구 불꽃만 (총알은 다음 연출에서 날아감: 여기서 궤적을 그리면 이미 날아간 것처럼 보임)
+      this.app.fx.fire(_muzzle, _muzzle, { flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     } else {
       // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
       const tt = _dir.y < -0.001 ? (RANGE_Y - cam.position.y) / _dir.y : 400;

@@ -1,3 +1,4 @@
+import { BulletTrail } from './BulletTrail';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
 /**
@@ -31,37 +32,27 @@ const _c = new THREE.Color();
 
 const _mz = new THREE.Vector3();
 
-/** 둥근 빛 (가운데 하양 → 가장자리 투명) */
-let glowCache: THREE.CanvasTexture | null = null;
-function glowTex(): THREE.CanvasTexture {
-  if (glowCache) return glowCache;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,.6)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-  glowCache = new THREE.CanvasTexture(c);
-  return glowCache;
-}
-
 /** 햇살 무늬 (가운데에서 퍼지는 흰 줄기 16개, 가장자리로 흐려짐) */
 function raysTexture(): THREE.CanvasTexture {
+  // 부드러운 빛줄기 10개 (넓고 흐린 쐐기, 가장자리 번짐) + 가운데 둥근 빛. 색은 재질 색(등급)으로
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d')!;
-  g.translate(128, 128);
-  for (let i = 0; i < 16; i++) {
-    g.rotate((Math.PI * 2) / 16);
-    const grd = g.createLinearGradient(0, 0, 0, -128);
-    grd.addColorStop(0, 'rgba(255,255,255,.95)');
+  g.translate(256, 256);
+  g.filter = 'blur(10px)';
+  for (let i = 0; i < 10; i++) {
+    g.rotate((Math.PI * 2) / 10);
+    const grd = g.createLinearGradient(0, 0, 0, -250);
+    grd.addColorStop(0, 'rgba(255,255,255,.75)');
+    grd.addColorStop(0.5, 'rgba(255,255,255,.25)');
     grd.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grd;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(-14, -128); g.lineTo(14, -128); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-6, 0); g.lineTo(-46, -250); g.lineTo(46, -250); g.lineTo(6, 0); g.closePath(); g.fill();
   }
-  const glow = g.createRadialGradient(0, 0, 0, 0, 0, 70);
-  glow.addColorStop(0, 'rgba(255,255,255,.9)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 70, 0, Math.PI * 2); g.fill();
+  g.filter = 'blur(4px)';
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, 150);
+  glow.addColorStop(0, 'rgba(255,255,255,.85)'); glow.addColorStop(0.4, 'rgba(255,255,255,.3)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 150, 0, Math.PI * 2); g.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -87,14 +78,15 @@ export class Reveal {
   private readonly shardVel: THREE.Vector3[] = [];
   private readonly shardPos: THREE.Vector3[] = [];
   private readonly bullet: THREE.Mesh;
-  /** 총알 꼬리 (빛 덩어리 28개, 지난 자리), 머리 빛, 충격파 고리 6개 */
-  private readonly trail: THREE.Sprite[] = [];
-  private readonly trailPos: THREE.Vector3[] = [];
-  private readonly head: THREE.Sprite;
+  /** 충격파 고리 6개 */
   private readonly rings: Array<{ m: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; t: number }> = [];
   private ringTimer = 0;
   private shakeT = 0;
   private readonly radial: HTMLElement;
+  /** 진짜 총알 모델 + 비행운·소용돌이 */
+  private readonly shot = new BulletTrail();
+  /** 주사위 동안 멈춘 총알 자리 */
+  private holdAt: { at: THREE.Vector3; dir: THREE.Vector3 } | null = null;
   private shardT = -1;
   private eggShake = 0;
   private handle: AnimalHandle | null = null;
@@ -157,7 +149,7 @@ export class Reveal {
     this.egg.visible = false;
     app.stage.scene.add(this.egg);
     // 알 뒤 햇살 (캔버스 한 장, 카메라를 봄)
-    this.rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
+    this.rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTexture(), transparent: true, depthWrite: false, opacity: 0.7, blending: THREE.AdditiveBlending }));
     this.rays.visible = false;
     this.rays.renderOrder = -1;
     app.stage.scene.add(this.rays);
@@ -170,17 +162,6 @@ export class Reveal {
     this.bullet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), new THREE.MeshBasicMaterial({ color: '#fff6c2' }));
     this.bullet.visible = false;
     app.stage.scene.add(this.bullet);
-    const glow = glowTex();
-    for (let i = 0; i < 28; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      sp.visible = false;
-      app.stage.scene.add(sp);
-      this.trail.push(sp);
-      this.trailPos.push(new THREE.Vector3());
-    }
-    this.head = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.head.visible = false;
-    app.stage.scene.add(this.head);
     const rg = new THREE.RingGeometry(0.5, 0.62, 40);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -188,6 +169,7 @@ export class Reveal {
       app.stage.scene.add(m);
       this.rings.push({ m, t: 1 });
     }
+    app.stage.scene.add(this.shot.group);
     // 비행 중 화면 가장자리에서 가운데로 모이는 속도선 (CSS)
     this.radial = el('div', 'rv-radial');
     this.ui.append(this.radial);
@@ -206,7 +188,7 @@ export class Reveal {
     e.classList.toggle('on', on);
   }
 
-  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3, onHit?: () => void): Promise<void> {
+  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3, onHit?: () => void, setField?: (on: boolean) => void): Promise<void> {
     const app = this.app;
     const a = animalById(r.slot.animal)!;
     const rarityColor = RARITY_COLOR[a.rarity];
@@ -237,6 +219,8 @@ export class Reveal {
     app.director.kick(0.8);
     await wait(480);
     app.avatar.root.visible = false;
+    // 멈춘 총알·주사위 동안은 사냥터 동물을 숨김 (날아갈 때 다시)
+    setField?.(false);
     // 1) 탄환이 몇 m 나간 자리에서 멈추고, 카메라가 탄환 옆으로 → 바람 소용돌이 속에 주사위 (행운 x1에서 시작)
     const outAt = _mz.clone().addScaledVector(dir, 7);
     this.cam = null;
@@ -244,7 +228,9 @@ export class Reveal {
     const bst = TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!;
     (this.bullet.material as THREE.MeshBasicMaterial).color.set(bst.color);
     this.bullet.scale.set(bst.width, 1 + bst.width * 0.3, bst.width);
-    this.bullet.visible = true;
+    this.cam = null;
+    this.bullet.visible = false;
+    this.holdAt = { at: outAt.clone(), dir: dir.clone() };
     this.bullet.position.copy(outAt);
     this.bullet.lookAt(look);
     this.bullet.rotateX(Math.PI / 2);
@@ -290,15 +276,12 @@ export class Reveal {
     this.flight = { from: outAt, to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
     this.cam = null;
     this.bullet.visible = true;
-    const tc = new THREE.Color((TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!).color);
-    for (let i = 0; i < this.trail.length; i++) {
-      this.trailPos[i]!.copy(outAt);
-      const sp = this.trail[i]!;
-      sp.material.color.copy(tc);
-      sp.visible = true;
-    }
-    this.head.material.color.copy(tc).lerp(new THREE.Color('#ffffff'), 0.5);
-    this.head.visible = true;
+    const tstyle = TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!;
+    const tc = new THREE.Color(tstyle.color);
+    this.bullet.visible = false;
+    this.holdAt = null;
+    this.shot.start(outAt, tc, tstyle.width);
+    setField?.(true);
     for (const r0 of this.rings) r0.m.material.color.copy(tc);
     this.ringTimer = 0;
     this.radial.classList.add('on');
@@ -306,8 +289,7 @@ export class Reveal {
     await wait(flightMs + 60);
     this.flight = null;
     this.bullet.visible = false;
-    this.head.visible = false;
-    for (const sp of this.trail) sp.visible = false;
+    this.shot.hide();
     this.radial.classList.remove('on');
     // 맞기 직전 아주 잠깐 멈춤 (히트스톱) → 쾅
     this.flash.classList.add('on');
@@ -422,6 +404,8 @@ export class Reveal {
 
   private end(): void {
     this.rays.visible = false;
+    this.shot.hide();
+    this.holdAt = null;
     if (this.handle) { this.crowd.remove(this.handle); this.handle = null; }
     this.shards.visible = false;
     this.egg.visible = false;
@@ -443,26 +427,18 @@ export class Reveal {
     this.bullet.position.lerpVectors(f.from, f.to, e);
     this.bullet.lookAt(f.to);
     this.bullet.rotateX(Math.PI / 2);
-    cam.position.copy(this.bullet.position).addScaledVector(f.dir, -3.2);
-    cam.position.y += 0.7;
+    // 뒤에서 조금 옆·위 (총알과 비행운이 비스듬히 보이게)
+    cam.position.copy(this.bullet.position).addScaledVector(f.dir, -2.8);
+    cam.position.x += f.dir.z * 1.1;
+    cam.position.z -= f.dir.x * 1.1;
+    cam.position.y += 0.55;
     cam.lookAt(this.bullet.position.x + f.dir.x * 6, this.bullet.position.y + f.dir.y * 6, this.bullet.position.z + f.dir.z * 6);
     // 속도감: 출발 때 넓게(FOV 84) 잡았다가 좁아지고, 화면이 살짝 기울며 흔들림
     cam.rotateZ(Math.sin(f.t * 5) * 0.05);
     const fov = 62 + 22 * (1 - k) ** 2;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    // 꼬리: 지난 자리들을 한 칸씩 밀고, 뒤로 갈수록 작고 흐리게
-    for (let i = this.trailPos.length - 1; i > 0; i--) this.trailPos[i]!.lerp(this.trailPos[i - 1]!, 0.65);
-    this.trailPos[0]!.copy(this.bullet.position);
-    const w = (TRACER_STYLE[this.app.fx.tier] ?? TRACER_STYLE.common!).width;
-    for (let i = 0; i < this.trail.length; i++) {
-      const sp = this.trail[i]!;
-      const a = 1 - i / this.trail.length;
-      sp.position.copy(this.trailPos[i]!);
-      sp.scale.setScalar((0.35 + 0.25 * w) * a);
-      sp.material.opacity = a * 0.9;
-    }
-    this.head.position.copy(this.bullet.position);
-    this.head.scale.setScalar(0.9 + 0.3 * w + Math.sin(f.t * 40) * 0.1);
+    // 총알 모델 + 비행운·소용돌이 (카메라를 보는 띠)
+    this.shot.update(dt, this.bullet.position, f.dir, cam.position);
     // 충격파 고리: 0.12초마다 하나
     this.ringTimer -= dt;
     if (this.ringTimer <= 0) { this.ringTimer = 0.12; this.spawnRing(this.bullet.position, f.dir, 0.45); }
@@ -489,6 +465,7 @@ export class Reveal {
     if (this.app.place !== 'reveal') return;
     const cam = this.app.stage.camera;
     if (this.flight) this.updateFlight(dt);
+    if (this.holdAt) this.shot.hold(this.holdAt.at, this.holdAt.dir, dt);
     for (const r of this.rings) {
       if (r.t >= 1) continue;
       r.t = Math.min(1, r.t + dt / 0.45);

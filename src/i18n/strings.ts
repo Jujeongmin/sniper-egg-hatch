@@ -258,6 +258,8 @@ export const STRINGS = {
   'free.ready': { ko: '받을 수 있어요!', en: 'Ready to claim!' },
   'free.wait': { ko: '조금 뒤에 다시 받을 수 있어요', en: 'Come back a bit later' },
   'free.got': { ko: '무료 상자!', en: 'Free chest!' },
+  'net.outdatedTitle': { ko: '서버 업데이트 필요', en: 'Server update needed' },
+  'net.outdated': { ko: '새 기능이 서버에 아직 없어요. Verse8에서 다시 배포하면 돼요', en: 'This feature is not on the server yet. Redeploy on Verse8' },
   'set.title': { ko: '설정', en: 'Settings' },
   'set.nick': { ko: '닉네임', en: 'Nickname' },
   'set.change': { ko: '바꾸기', en: 'Change' },

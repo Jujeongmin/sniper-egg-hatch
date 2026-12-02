@@ -408,3 +408,5 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
   animation: rv-radial-spin 1.2s linear infinite; }
 .rv-radial.on { opacity: .8; }
 @keyframes rv-radial-spin { to { transform: rotate(14deg) scale(1.04); } }
+/* 주사위는 총알(화면 가운데) 아래에 */
+.rv-dice { top: 68% !important; }
