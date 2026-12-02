@@ -9,7 +9,9 @@ import { RangeScene } from './game/RangeScene';
 import { Reveal } from './game/Reveal';
 import { PenView } from './game/PenView';
 import { PlotBadge } from './game/PlotBadge';
-import { applyLang, lang, setLang, t } from './i18n/i18n';
+import { RankBoards } from './game/RankBoards';
+import { SettingsPanel } from './ui/SettingsPanel';
+import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
 import { button, el } from './ui/dom';
@@ -33,7 +35,9 @@ async function boot(): Promise<void> {
   const range = new RangeScene(app);
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
+  app.onCarryDone = (i, x, z) => pen.dropSlot(i, x, z);
   app.stage.onFrame((dt) => pen.update(dt));
+  new RankBoards(app);
   const badge = new PlotBadge(app);
   app.stage.onFrame(() => badge.update());
   app.tapHandler = (tap) => pen.handleTap(tap);
@@ -45,18 +49,23 @@ async function boot(): Promise<void> {
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
-  // 설정(톱니): 지금은 언어 전환 하나 (누르면 언어 바꿔 새로고침)
-  const gear = button('', () => setLang(lang === 'ko' ? 'en' : 'ko'), 'h-gear ui-on');
-  gear.append(icon('gear'), el('span', 'outline', t('lang.toggle')));
+  // 설정(톱니): 닉네임 바꾸기 + 언어
+  const settings = new SettingsPanel(app);
+  const gear = button('', () => settings.open(), 'h-gear ui-on');
+  gear.append(icon('gear'), el('span', 'outline', t('set.title')));
   app.hud.root.append(gear);
   app.onGate = () => { if (!pending.openIfPending()) void range.enter(); };
   pending.openIfPending();
   const reveal = new Reveal(app);
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
-    await reveal.play(r, hit, from);
-    if (app.state.pending) { await range.exit(); pending.openIfPending(); return; }
-    range.resume();
+    await reveal.play(r, hit, from, () => range.markHit(hit.fid));
+    // 참고작: 잡으면 사격이 끝나고, 잡은 동물을 안고 기지로 돌아와 내 울타리에 직접 넣음
+    await range.exit();
+    if (app.state.pending) { pending.openIfPending(); return; }
+    const idx = app.state.pen.length - 1;
+    pen.hideSlot(idx);
+    app.startCarry(r.slot, idx);
   };
   range.onPending = async () => { await range.exit(); pending.openIfPending(); };
   if (import.meta.env.DEV) {

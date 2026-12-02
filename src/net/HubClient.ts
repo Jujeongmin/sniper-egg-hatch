@@ -1,3 +1,4 @@
+import { lang } from '../i18n/i18n';
 /**
  * 기지 허브 세션 (Dazepop Rush LobbyHub를 줄여 옮김, three.js 모름):
  * 방 찾기 → 입장 → 구독 → 인사(자리 받음) → 위치(6회/초)·정보(바뀔 때, 0.5초 간격) 보내기 → 끊기면 다시 (2·4·8·15·30초).
@@ -64,7 +65,7 @@ export class HubClient {
       if (!f.ok || !f.roomId) throw new Error(f.reason ?? 'find');
       await this.net.joinRoom(f.roomId);
       this.net.subscribeUsers((states) => this.apply(states as Array<{ account: string } & HubUserState>));
-      const h = await this.net.call<{ ok: boolean; seat?: number; reason?: string }>('hubHello', [this.info]);
+      const h = await this.net.call<{ ok: boolean; seat?: number; reason?: string }>('hubHello', [this.info, lang]);
       if (!h.ok || h.seat === undefined) throw new Error(h.reason ?? 'hello');
       this.seat = h.seat;
       this.online = true;

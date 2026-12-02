@@ -103,6 +103,14 @@ export class RangeScene {
   private tossT = 1;
   /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
   onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
+  /** 쏜 동물 (탄환이 닿을 때까지 멈춤) */
+  private frozen: FieldAnimal | null = null;
+
+  /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
+  markHit(fid: string): void {
+    this.caught.add(fid);
+    this.frozen = null;
+  }
   onExit: (() => void) | null = null;
   /** 울타리가 꽉 차 대기 동물이 있음 → 나가서 정리 창 */
   onPending: (() => void) | null = null;
@@ -173,6 +181,7 @@ export class RangeScene {
     try {
       const r = await this.app.api.rangeEnter();
       if (!r.ok) {
+        this.frozen = null;
         if (r.reason === 'pending') this.app.hud.toast(t('range.pending'), 2600);
         if (r.state) this.app.setState(r.state);
         return false;
@@ -449,6 +458,7 @@ export class RangeScene {
     if (p.dist > maxShotDistance(this.app.state.range)) { this.showMsg(t('range.tooFar')); return; }
     this.busy = true;
     const hit = { ...p.a };
+    this.frozen = { ...hit };
     const tShot = this.serverT();
     // 같은 shotId로 한 번 더 시도: 서버가 이미 반영했으면 저장된 결과를 그대로 돌려줌 (응답만 잃어버린 경우)
     const shotId = crypto.randomUUID();
@@ -459,10 +469,12 @@ export class RangeScene {
       if (r.state) this.app.setState(r.state);
       // 기다리는 사이 나갔으면: 결과만 알리고 연출은 생략
       if (!this.session || this.exiting) {
+        this.frozen = null;
         if (r.ok) this.app.hud.toast(`${t('reveal.caught')} ${t(`animal.${r.slot.animal}`)}`, 2400);
         return;
       }
       if (!r.ok) {
+        this.frozen = null;
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
         if (r.reason === 'range') this.showMsg(t('range.tooFar'));
@@ -470,7 +482,6 @@ export class RangeScene {
         else this.showMsg(t('range.missed'), '#ffffff');
         return;
       }
-      this.caught.add(hit.fid);
       this.app.place = 'reveal';
       this.onCatch?.(r, hit, this.app.stage.camera.position.clone());
     } catch {
@@ -558,8 +569,10 @@ export class RangeScene {
       let e = this.handles.get(a.fid);
       if (!e) { e = { h: this.crowd.add(a.species), mark }; this.handles.set(a.fid, e); }
       e.mark = mark;
-      this.crowd.setTransform(e.h, a.x, 0, a.z, a.heading, RANGE_ANIMAL_SCALE * speciesScale(a.species));
-      this.crowd.setMoving(e.h, a.moving ? 1 : 0);
+      // 맞은(쏜) 동물은 탄환이 닿을 때까지 그 자리에 멈춰 있음
+      const fz = this.frozen && this.frozen.fid === a.fid ? this.frozen : null;
+      this.crowd.setTransform(e.h, fz ? fz.x : a.x, 0, fz ? fz.z : a.z, fz ? fz.heading : a.heading, RANGE_ANIMAL_SCALE * speciesScale(a.species));
+      this.crowd.setMoving(e.h, fz ? 0 : a.moving ? 1 : 0);
     }
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
     // 기지에서도 보이게 (미리보기 동물 포함)

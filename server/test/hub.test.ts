@@ -107,6 +107,25 @@ describe('nickname', () => {
   });
 });
 
+describe('auto nickname', () => {
+  test('first nickGet assigns a random name, then change works at once', async (server) => {
+    server.connect({ account: 'auto1', roomId: '__no_room__' });
+    const r = await server.nickGet('ko');
+    expect(typeof r.nick).toBe('string');
+    expect(r.nick.startsWith('사냥꾼')).toBe(true);
+    expect((await server.nickGet('ko')).nick).toBe(r.nick);
+    expect((await server.nickSet('새이름')).ok).toBe(true);
+    expect((await server.nickGet()).nick).toBe('새이름');
+  });
+
+  test('hello gives a name plate', async (server) => {
+    await enter(server, 'auto2');
+    const u = await mine(server, 'auto2');
+    expect(typeof u.n).toBe('string');
+    expect(u.n.length >= 2).toBe(true);
+  });
+});
+
 describe('brag and ranking', () => {
   test('rank row counts catches and best odds', async (server) => {
     await $global.updateUserState('ranker', { save: { v: 1, lastSeen: Date.now(), range: 1e9 } });

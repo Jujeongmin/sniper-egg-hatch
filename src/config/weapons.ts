@@ -192,6 +192,8 @@ export const WEAPON_SWITCH_TIME = 0;
  * "정렬 공간" = 모델 보정 회전 후, +Z가 총구, +Y가 위, 단위는 GLB 원본 단위(총 길이 1.0).
  */
 export interface WeaponMount {
+  /** 복사해서 고친 장착값이 원래 무기의 캐릭터 보정(weaponFit)을 그대로 쓰게 할 때 그 무기 id */
+  fitAs?: string;
   /** GLB 원본 → 정렬 공간 회전(도, XYZ) */
   modelFixDeg: [number, number, number];
   /** 캐릭터 대비 총 크기 (GLB 길이 1.0 기준) */

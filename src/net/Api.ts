@@ -1,3 +1,4 @@
+import { lang } from '../i18n/i18n';
 /**
  * 서버 RPC 타입 래퍼. Verse8 서버에 붙으면 NetClient, 아니면 같은 서버 코드를 브라우저에서 (LocalServer).
  * 응답 state는 normalizeState로 한 번 더 통과.
@@ -70,5 +71,8 @@ export class Api {
   upgradeFence() { return this.call<StateReply>('upgradeFence'); }
   sell(index: number) { return this.call<StateReply>('sell', index); }
   resolvePending(action: PendingAction) { return this.call<StateReply>('resolvePending', action); }
+  rankTop() { return this.call<{ caught: Array<{ nick: string; v: number }>; best: Array<{ nick: string; v: number }>; income: Array<{ nick: string; v: number }> }>('rankTop'); }
+  nickGet() { return this.call<{ ok: boolean; nick: string | null }>('nickGet', lang); }
+  nickSet(nick: string) { return this.call<{ ok: boolean; nick?: string; reason?: string; retryMs?: number }>('nickSet', nick); }
   setChar(id: string) { return this.call<StateReply>('setChar', id); }
 }

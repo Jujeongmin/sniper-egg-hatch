@@ -124,6 +124,26 @@ export async function claimNick(account: string, nick: string): Promise<boolean>
   });
 }
 
+/** 처음 접속: 닉네임이 없으면 "사냥꾼1234" / "Hunter1234" 같은 빈 이름을 골라 등록 (설정에서 바꿀 수 있음) */
+export const AUTO_NICK_PREFIX = { ko: '사냥꾼', en: 'Hunter' } as const;
+
+export async function ensureNick(account: string, lang: unknown): Promise<string | null> {
+  return $lock(`nickacc:${account}`, async () => {
+    const st = ((await $global.getMyState()) || {}) as Record<string, unknown>;
+    if (typeof st.nick === 'string' && st.nick) return st.nick;
+    const prefix = lang === 'ko' ? AUTO_NICK_PREFIX.ko : AUTO_NICK_PREFIX.en;
+    for (let i = 0; i < 6; i++) {
+      const nick = prefix + String(1000 + Math.floor(Math.random() * (i < 3 ? 9000 : 90000)));
+      if (await claimNick(account, nick)) {
+        // nickAt = 0: 자동 이름은 바로 바꿀 수 있음
+        await $global.updateMyState({ nick, nickAt: 0 });
+        return nick;
+      }
+    }
+    return null;
+  });
+}
+
 export async function releaseNick(account: string, nick: string): Promise<void> {
   const key = nickKey(nick);
   await $lock(`nick:${key}`, async () => {

@@ -119,7 +119,7 @@ function addBodyOffset(target: THREE.Vector3, o: readonly [number, number, numbe
 
 /** 장착값 → 무기 id (캐릭터별 장착 보정 조회용) */
 function weaponIdOf(mount: WeaponMount): string | undefined {
-  return Object.values(WEAPONS).find((w) => w.mount === mount)?.id;
+  return mount.fitAs ?? Object.values(WEAPONS).find((w) => w.mount === mount)?.id;
 }
 
 /** 스킨 메시 바인드 포즈 최고점 높이 (GLB 단위, 발 = 0) */
@@ -618,7 +618,7 @@ export class PlayerAvatar {
     const gs = hr.shift / ws;
     const fd = _v3.fromArray(m.rightFingerDir).normalize();
     // 손 본 로컬 크기 = 무기 월드 크기 ÷ 캐릭터 크기 → 캐릭터 키와 무관하게 무기는 같은 크기
-    const ls = ws / this.bodyScale;
+    const ls = ws / this.bodyScale / this.handScale;
     _m1.makeScale(ls, ls, ls);
     _m1.multiply(_m2.makeRotationFromQuaternion(_q1.copy(this.rightHandInRifle).invert()));
     _m1.multiply(_m2.makeTranslation(-(m.rightGrip[0] + fd.x * gs), -(m.rightGrip[1] + fd.y * gs), -(m.rightGrip[2] + fd.z * gs)));
@@ -717,6 +717,8 @@ export class PlayerAvatar {
 
   /** 가슴 앞 공(캡슐)을 두 팔로 양옆에서 감싸 안음. 켜면 총 자세 대신 */
   hug = false;
+  /** 손 본 크기 (둥근 손: 손 본을 줄임). 무기는 손 본 자식이라 이만큼 나눠 크기를 되돌림. 바꾸면 applyMount() */
+  handScale = 1;
   /** 품은 공 가운데 (월드, 마지막 update 기준) */
   readonly hugCenter = new THREE.Vector3();
   /** 품은 공 반지름 (m, 어깨 폭에 비례) */

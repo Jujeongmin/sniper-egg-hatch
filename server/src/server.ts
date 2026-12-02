@@ -13,7 +13,7 @@ import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
 import { HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
 import { checkNickname } from '../../src/net/shared/nickFilter.ts';
-import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
+import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
 type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; distance: number; state: GameState };
@@ -205,7 +205,7 @@ export class Server {
   }
 
   /** 입장 인사 (재접속 뒤에도): 장부 등록 → 자리 배정(룸 락) → 보이는 정보·닉네임·위치 */
-  async hubHello(info: unknown): Promise<{ ok: boolean; reason?: string; seat?: number; max: number; count: number }> {
+  async hubHello(info: unknown, lang?: unknown): Promise<{ ok: boolean; reason?: string; seat?: number; max: number; count: number }> {
     const roomId = hubOf();
     if (!roomId) return { ok: false, reason: 'not_in_hub', max: HUB_MAX_PLAYERS, count: 0 };
     const { patch, bad } = hubPatch(info, HUB_FIELDS);
@@ -224,6 +224,7 @@ export class Server {
       count = hubActive(book[roomId]);
     });
     if (fail) return { ok: false, reason: fail, max: HUB_MAX_PLAYERS, count };
+    await ensureNick(me, lang).catch(() => null);
     const g = ((await $global.getMyState()) || {}) as Record<string, unknown>;
     capBySave(patch, g);
     const nr = checkNickname(g.nick);
@@ -288,7 +289,8 @@ export class Server {
 
   // ---------------- 닉네임 ----------------
 
-  async nickGet(): Promise<{ ok: true; nick: string | null }> {
+  async nickGet(lang?: unknown): Promise<{ ok: true; nick: string | null }> {
+    await ensureNick(senderAccount(), lang).catch(() => null);
     const st = ((await $global.getMyState()) || {}) as Record<string, unknown>;
     const r = checkNickname(st.nick);
     return { ok: true, nick: r.ok ? r.value : null };

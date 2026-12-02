@@ -5,13 +5,13 @@ import { Controls, type Tap } from '../core/Controls';
 import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, hasGunModel, makeGun } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry, hasGunModel, makeGun, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
 import { incomePerSec, maxZoneFor, TRAIN_MAX_CPS } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
-import type { GameState } from '../sim/state.ts';
+import type { GameState, PenSlot } from '../sim/state.ts';
 import { FloatText } from '../ui/FloatText';
 import { Hud } from '../ui/Hud';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
@@ -30,6 +30,8 @@ export const BASE_CAMERA_FAR = 1000;
 const BASE_PITCH = -0.22;
 const BASE_LOOKUP = 1.6;
 const TRAIN_FLUSH_MS = 1000;
+/** 훈련 자동 사격 간격 (서버 상한 12발/초보다 넉넉히 낮게) */
+const AUTO_TRAIN_MS = 330;
 const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
@@ -253,10 +255,11 @@ export class GameApp {
     let taps = this.controls.drainTaps();
     // 월드 버튼(표지판)을 맞힌 탭은 먼저 처리하고 나머지만 훈련으로
     if (taps.length > 0 && !this.training && this.tapHandler) taps = taps.filter((tp) => !this.tapHandler!(tp));
-    const inRing = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - (L.dummy.z + L.dummy.seat)) < 1.6;
+    const inRing = Math.hypot(this.pos.x - (L.dummy.x + L.dummy.dx * L.dummy.seat), this.pos.z - (L.dummy.z + L.dummy.dz * L.dummy.seat)) < 1.6;
     if (this.training) {
-      for (const _tap of taps) this.trainShot(now);
-    } else if (inRing && !this.wasInRing) {
+      // 앉아 있으면 자동 사격 (참고작). 탭은 x2 버튼에만
+      if (!this.walkTo && now - this.lastTrainShot >= AUTO_TRAIN_MS) this.trainShot(now);
+    } else if (inRing && !this.wasInRing && !this.carry) {
       this.enterTraining();
     }
     this.wasInRing = inRing || this.training;
@@ -271,7 +274,7 @@ export class GameApp {
       // 자리로 걸어감 (훈련 입장 연출)
       _move.subVectors(this.walkTo, this.pos).setY(0);
       const d = _move.length();
-      if (d < 0.08) { this.pos.copy(this.walkTo); this.walkTo = null; _move.set(0, 0, 0); this.yaw = Math.PI; }
+      if (d < 0.08) { this.pos.copy(this.walkTo); this.walkTo = null; _move.set(0, 0, 0); this.yaw = Math.atan2(-L.dummy.dx, -L.dummy.dz); }
       else _move.multiplyScalar(Math.min(1, d / (WALK_SPEED * dt + 1e-6)) / d);
     } else this.cam.toWorld(m.x, m.y, _move);
     this.velocity.copy(_move).multiplyScalar(WALK_SPEED);
@@ -285,6 +288,7 @@ export class GameApp {
       this.yaw += d * (1 - Math.exp(-dt * 12));
     }
     this.kick = Math.max(0, this.kick - dt * 8);
+    if (this.carry) this.updateCarry(dt);
     this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05);
     if (!directed) this.cam.update(dt, this.pos);
     this.base.update(dt);
@@ -293,7 +297,7 @@ export class GameApp {
     // 가장자리 노란 선에 닿으면 (협곡 폭 안)
     const nearGate = this.pos.z > L.gate.z && Math.abs(this.pos.x - L.gate.x) < L.gate.reach;
     const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
-    if (nearGate && !this.wasNear.gate) this.onGate?.();
+    if (nearGate && !this.wasNear.gate) { if (this.carry) this.hud.toast(t('carry.first')); else this.onGate?.(); }
     if (nearShop && !this.wasNear.shop) this.onShopReach?.();
     this.wasNear.gate = nearGate;
     this.wasNear.shop = nearShop;
@@ -404,6 +408,63 @@ export class GameApp {
     bars.classList.remove('on');
   }
 
+  /** 잡은 동물을 안고 울타리로 가는 중 (참고작: 사격이 끝나면 들고 와서 직접 넣음) */
+  carry: { slot: PenSlot; index: number; h: AnimalHandle; drop: number; fit: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+  onCarryDone: ((index: number, x: number, z: number) => void) | null = null;
+
+  /** 공개 연출 뒤 기지로 돌아오면: 그 동물을 안고 걷기 시작 */
+  startCarry(slot: PenSlot, index: number): void {
+    this.endCarry();
+    const h = this.baseCrowd.add(slot.animal, slot.mutation);
+    this.carry = { slot, index, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3() };
+    this.avatar.setCarry(true);
+    this.hud.showBanner(t('carry.hint'), 2600);
+  }
+
+  private endCarry(): void {
+    if (!this.carry) return;
+    this.baseCrowd.remove(this.carry.h);
+    this.carry = null;
+    this.avatar.setCarry(false);
+  }
+
+  /** 안고 있는 동물: 두 팔 사이에서 흔들흔들, 울타리 안에 들어가면 폴짝 뛰어내려 들어감 */
+  private updateCarry(dt: number): void {
+    const c = this.carry!;
+    const sc = SIZE_SCALE[c.slot.size] * speciesScale(c.slot.animal);
+    if (c.drop < 0) {
+      const r = this.avatar.carryPoint(_v);
+      // 안은 크기: 동물 경계구가 두 팔 사이 공(hugRadius)보다 조금 크게, 경계구 가운데 = 품은 자리
+      const bs = animalGeometry(c.slot.animal, this.kit).boundingSphere!;
+      const fit = (r * 1.3) / (bs.radius * ANIMAL_WORLD_SCALE_N);
+      const k = fit * ANIMAL_WORLD_SCALE_N, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+      c.fit = fit;
+      this.baseCrowd.setTransform(c.h, _v.x - (bs.center.x * cy + bs.center.z * sy) * k, _v.y - bs.center.y * k, _v.z - (-bs.center.x * sy + bs.center.z * cy) * k, this.yaw, fit);
+      this.baseCrowd.setMoving(c.h, 0);
+      const p = L.pen;
+      if (Math.abs(this.pos.x - p.x) < p.hx - 0.6 && Math.abs(this.pos.z - p.z) < p.hz - 0.6) {
+        c.drop = 0;
+        c.from.copy(_v);
+        c.to.set(this.pos.x + Math.sin(this.yaw) * 1.6, 0, this.pos.z + Math.cos(this.yaw) * 1.6);
+        this.avatar.setCarry(false);
+      }
+      return;
+    }
+    c.drop = Math.min(1, c.drop + dt / 0.55);
+    const k = c.drop;
+    _v.lerpVectors(c.from, c.to, k);
+    _v.y = (c.from.y - 0.2) * (1 - k) + Math.sin(k * Math.PI) * 1.4;
+    const s = c.fit + (sc - c.fit) * k;
+    this.baseCrowd.setTransform(c.h, _v.x, Math.max(0, _v.y), _v.z, this.yaw + k * Math.PI * 2, s);
+    if (k >= 1) {
+      const { index, to } = c;
+      this.baseCrowd.remove(c.h);
+      this.carry = null;
+      this.director.kick(0.5);
+      this.onCarryDone?.(index, to.x, to.z);
+    }
+  }
+
   /** 훈련 자리 (표적 앞 책상 뒤) */
   training = false;
   /** 훈련 원 안에 있었음 (나간 뒤 다시 들어와야 다시 시작) */
@@ -414,11 +475,14 @@ export class GameApp {
     this.training = true;
     this.base.setTraining(true);
     // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
-    this.walkTo = new THREE.Vector3(L.dummy.x, 0, L.dummy.z + L.dummy.seat);
+    const d = L.dummy;
+    this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
+    // 어깨 너머: 자리 뒤(길 쪽)로 4.4m, 옆으로 2.2m, 표적이 물러난 자리를 봄
+    const sideX = -d.dz, sideZ = d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + 2.6, 3.0, seat.z + 4.4),
-      look: new THREE.Vector3(L.dummy.x - 0.4, 1.7, L.dummy.z),
+      pos: new THREE.Vector3(seat.x + d.dx * 4.4 + sideX * 2.2, 3.0, seat.z + d.dz * 4.4 + sideZ * 2.2),
+      look: new THREE.Vector3(d.x - d.dx * 3, 1.7, d.z - d.dz * 3),
       fov: 46,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);

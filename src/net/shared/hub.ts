@@ -49,7 +49,7 @@ export const HUB_TIMING = {
 } as const;
 
 /** 기지 걸을 수 있는 범위 (game/layout.ts HUB.walk와 같게, 여유 포함). 사격 중엔 가장자리(z ≈ -8.6)에 서 있음 */
-export const HUB_AREA = { x0: -30, x1: 30, z0: -84, z1: -5, margin: 0.5 } as const;
+export const HUB_AREA = { x0: -30, x1: 30, z0: -94, z1: -5, margin: 0.5 } as const;
 /** 걷기 속도 7m/s × 여유 (빠른 사람이 멈춰 보이지 않게 넉넉히) */
 export const HUB_MOVE = { maxSpeed: 12, slack: 1.5 } as const;
 

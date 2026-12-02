@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { BrickBatch, type BrickName, type KitModel } from '../world/kit';
 import { studGround } from '../world/studTexture';
-import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { buildShopStall } from './ShopStall';
+import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, fenceBricks, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
 
 /** 기지 구조물 스케일: 동물과 같은 배율 (스터드 ≈ 0.32m) */
 export const BUILD_SCALE = 4;
-const STUD = 0.079 * BUILD_SCALE;
 const BRICK_H = 0.096 * BUILD_SCALE;
 /** 큰 구조물(언덕·아치·계단) 스케일: 스터드 ≈ 1.2m */
 const BIG = 15;
@@ -35,10 +36,18 @@ export const PALETTE = {
  */
 /** 흰 점선 원 텍스처 (고리 UV를 따라 끊긴 줄) */
 function dashTexture(): THREE.CanvasTexture {
+  // 흰 점선 원 (정사각형 캔버스에 둥근 끝 점선 고리, 그림자처럼 살짝 테두리)
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 8;
+  c.width = c.height = 256;
   const g = c.getContext('2d')!;
-  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,.95)'; g.fillRect(i * 16, 0, 16, 8); }
+  g.lineCap = 'round';
+  g.setLineDash([22, 18]);
+  g.lineWidth = 16;
+  g.strokeStyle = 'rgba(43,58,103,.25)';
+  g.beginPath(); g.arc(128, 130, 108, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 12;
+  g.strokeStyle = 'rgba(255,255,255,.95)';
+  g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -106,7 +115,10 @@ export class BaseScene {
       }
     }
     const topY = RANGE_Y + Math.ceil((ENTRANCE.height - RANGE_Y) / BIG_H) * BIG_H;
-    for (let x = -ENTRANCE.pillarX; x <= ENTRANCE.pillarX + 0.01; x += BIG_LEN) {
+    const beamN = Math.round((ENTRANCE.pillarX * 2) / BIG_LEN);
+    const beamStep = (ENTRANCE.pillarX * 2) / beamN;
+    for (let i = 0; i <= beamN; i++) {
+      const x = -ENTRANCE.pillarX + i * beamStep;
       addBig('brick-2x4', x, topY, ENTRANCE.z, PALETTE.woodDark);
       addBig('brick-2x4', x, topY + BIG_H, ENTRANCE.z, PALETTE.post);
     }
@@ -123,34 +135,46 @@ export class BaseScene {
     pedestal.add('round-1x1', 0, 2 * BRICK_H, 0, PALETTE.wood, 0, BUILD_SCALE);
     this.dummyGroup.add(pedestal.build(kit));
     this.dummyGroup.position.set(dmy.x, 0, dmy.z);
+    // 표적은 앉는 자리(길 쪽)를 봄
+    this.dummyGroup.rotation.y = Math.atan2(dmy.dx, dmy.dz);
     this.root.add(this.dummyGroup);
-    const desk = new BrickBatch();
-    for (const dx of [-0.65, 0.65]) desk.add('brick-2x2', dx, 0, -1.1, '#8fbce8', 0, BUILD_SCALE);
-    desk.add('brick-2x4', 0, BRICK_H, -1.1, '#c9a878', 0, BUILD_SCALE);
-    desk.add('brick-2x2', 0, 0, 0.7, '#8fbce8', 0, BUILD_SCALE);
-    desk.add('brick-2x2', 0, BRICK_H, 1.3, '#7aa9d9', 0, BUILD_SCALE);
-    desk.add('brick-2x2', 0, BRICK_H * 2, 1.3, '#7aa9d9', 0, BUILD_SCALE);
-    this.deskGroup.add(desk.build(kit));
-    this.deskGroup.position.set(dmy.x, 0, dmy.z + dmy.seat);
+    // 책상·의자는 브릭이 아닌 매끈한 둥근 상자 (나무 상판 + 연파랑 다리·의자)
+    const wood = new THREE.MeshStandardMaterial({ color: '#d9b27c', roughness: 0.6 });
+    const blue = new THREE.MeshStandardMaterial({ color: '#8fbce8', roughness: 0.5 });
+    const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
+      const geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.25);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y + h / 2, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.deskGroup.add(m);
+      this.owned.push(geo);
+    };
+    part(2.2, 0.14, 1.0, wood, 0, 0.86, -1.1); // 상판
+    for (const dx of [-0.9, 0.9]) part(0.16, 0.86, 0.8, blue, dx, 0, -1.1); // 다리
+    part(0.9, 0.12, 0.8, blue, 0, 0.5, 0.75); // 의자 앉는 판
+    part(0.9, 0.8, 0.12, blue, 0, 0.62, 1.12); // 등받이
+    for (const dx of [-0.36, 0.36]) part(0.1, 0.5, 0.6, blue, dx, 0, 0.75); // 의자 다리
+    this.owned.push(wood, blue);
+    this.deskGroup.position.set(dmy.x + dmy.dx * dmy.seat, 0, dmy.z + dmy.dz * dmy.seat);
+    // 책상 로컬 -z(상판)가 표적 쪽
+    this.deskGroup.rotation.y = Math.atan2(dmy.dx, dmy.dz);
     this.deskGroup.scale.set(1, 0.001, 1);
     this.deskGroup.visible = false;
     this.root.add(this.deskGroup);
     // 점선 원 (훈련 자리 표시)
-    const ringGeo = new THREE.RingGeometry(1.45, 1.7, 64, 1);
-    // UV를 원둘레 각도로 (점선이 고리를 따라 돌게)
-    const rp = ringGeo.getAttribute('position'), ruv = ringGeo.getAttribute('uv');
-    for (let i = 0; i < rp.count; i++) ruv.setXY(i, (Math.atan2(rp.getY(i), rp.getX(i)) / (Math.PI * 2) + 0.5) * 2, 0.5);
+    const ringGeo = new THREE.PlaneGeometry(3.6, 3.6);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: dashTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(dmy.x, 0.02, dmy.z + dmy.seat);
+    ring.position.set(dmy.x + dmy.dx * dmy.seat, 0.02, dmy.z + dmy.dz * dmy.seat);
     this.ring = ring;
     this.addOwned(ring);
 
-    // 총 상점 가판대: 카운터 + 기둥 + 줄무늬 차양
-    const s = L.shop;
-    for (let x = -2.5; x <= 2.51; x += 4 * STUD) { add('brick-2x4', s.x + x, 0, s.z, PALETTE.wood); add('brick-2x4', s.x + x, BRICK_H, s.z, PALETTE.wood); add('brick-2x4', s.x + x, BRICK_H * 2, s.z, PALETTE.woodDark); }
-    for (const side of [-1, 1]) for (let i = 0; i < 8; i++) add('round-1x1', s.x + side * 2.8, i * BRICK_H, s.z - 0.8, PALETTE.fence);
-    for (let x = -3; x <= 3.01; x += 2 * STUD) add('slope-2x4', s.x + x, 8 * BRICK_H, s.z - 0.6, Math.round((x + 3) / (2 * STUD)) % 2 ? '#c0503a' : PALETTE.fence, 0);
+    // 총 상점 가판대 (브릭 아님): 사격장 입구 오른쪽 앞, 가운데 길 쪽(-x)을 봄
+    const stall = buildShopStall(kit);
+    stall.position.set(L.shop.x + 1.2, 0, L.shop.z);
+    stall.rotation.y = -Math.PI / 2;
+    this.root.add(stall);
 
     for (const bt of [small, big]) this.root.add(bt.build(kit));
     // 기지 끝 가장자리 노란 빛 선 (여기 닿으면 사격 시작)
@@ -192,21 +216,11 @@ export class BaseScene {
   /** 자리 울타리: 1x4 두 줄 + 모서리 기둥, 길 쪽 가운데는 입구 */
   private buildPlotFence(pi: number, add: (n: BrickName, x: number, y: number, z: number, c: string, rot?: number) => void): void {
     const p = PLOT_LOCAL.pen;
-    const len = 4 * STUD;
     const put = (lx: number, lz: number, row: number, alongX: boolean): void => {
       const w = plotToWorld(pi, lx, lz);
       add('brick-1x4', w.x, row * BRICK_H, w.z, row ? PALETTE.fence2 : PALETTE.fence, alongX ? 0 : Math.PI / 2);
     };
-    for (let row = 0; row < 2; row++) {
-      for (let x = p.x - p.hx + len / 2; x <= p.x + p.hx - len / 2 + 0.01; x += len) {
-        put(x, p.z - p.hz, row, true);
-        put(x, p.z + p.hz, row, true);
-      }
-      for (let z = p.z - p.hz + len / 2; z <= p.z + p.hz - len / 2 + 0.01; z += len) {
-        put(p.x - p.hx, z, row, false);
-        if (Math.abs(z - p.z) > len) put(p.x + p.hx, z, row, false); // 길 쪽 가운데 = 입구
-      }
-    }
+    for (let row = 0; row < 2; row++) for (const f of fenceBricks()) put(f.lx, f.lz, row, f.alongX);
     for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       const w = plotToWorld(pi, p.x + cx * p.hx, p.z + cz * p.hz);
       for (let i = 0; i < 3; i++) add('round-1x1', w.x, i * BRICK_H, w.z, PALETTE.post);
@@ -225,7 +239,7 @@ export class BaseScene {
 
   /** 표적 가운데 (숫자 팝업·탄착 자리) */
   dummyTop(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(this.dummyGroup.position.x + 0.6, BRICK_H * 7.5, this.dummyGroup.position.z + 0.4);
+    return out.set(this.dummyGroup.position.x + L.dummy.dx * 0.4, BRICK_H * 7.5, this.dummyGroup.position.z + L.dummy.dz * 0.4);
   }
 
   update(dt: number): void {
@@ -238,7 +252,9 @@ export class BaseScene {
       this.trainK = this.trainGoal > this.trainK ? Math.min(1, this.trainK + sp) : Math.max(0, this.trainK - sp);
       const k = this.trainK;
       const e = 1 - (1 - k) ** 3;
-      this.dummyGroup.position.z = L.dummy.z - 3 * e;
+      // 표적이 세 번 깡충 뛰며 3m 뒤로 (참고작처럼 통통)
+      const back = 3 * e;
+      this.dummyGroup.position.set(L.dummy.x - L.dummy.dx * back, Math.abs(Math.sin(k * Math.PI * 3)) * 0.9 * (1 - k * 0.3), L.dummy.z - L.dummy.dz * back);
       const pop = k < 1 ? Math.min(1.12, e * 1.12) - Math.max(0, e - 0.88) * 0.9 : 1;
       this.deskGroup.visible = k > 0.01;
       this.deskGroup.scale.set(1, Math.max(0.001, pop), 1);

@@ -238,3 +238,19 @@
 /* 다른 플레이어 이름표, 자리 배지 닉네임 */
 .peer-plate { position: absolute; left: 0; top: 0; font-size: 2.2vh; white-space: nowrap; pointer-events: none; }
 .plot-badge .nick { font-size: 2.4vh; margin-top: -.3vh; }
+.nick-box { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; padding: 1vh 2vh 2vh; }
+.nick-input { font: inherit; font-size: 3.6vh; padding: 1vh 2vh; border-radius: 1.6vh; border: .45vh solid #1b2036; text-align: center; width: min(70vw, 420px); }
+.nick-err { color: #ff8a8a; min-height: 2.6vh; }
+
+/* 설정 창 */
+.set-box { display: flex; flex-direction: column; gap: 2.4vh; padding: 1vh 2.4vh 2.4vh; min-width: min(80vw, 480px); }
+.set-sec { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
+.set-sec[hidden] { display: none; }
+.set-label { font-size: 2.4vh; color: #ffe36b; }
+.set-cur { font-size: 3.2vh; }
+.set-row { display: flex; gap: 1.2vh; align-items: center; }
+.set-row .nick-input { width: min(46vw, 260px); font-size: 2.8vh; }
+.set-lang { min-width: 14vh; }
+.btn.green { background: linear-gradient(180deg, #7ee26b, #3fae35); color: #fff; -webkit-text-stroke: .12em #1d5a17; paint-order: stroke fill; box-shadow: 0 .6vh 0 #2a7a22, inset 0 .3vh 0 rgba(255,255,255,.35); border: .35vh solid #1d5a17; }
+.btn.gray { background: linear-gradient(180deg, #c9ced8, #9aa1ae); color: #fff; -webkit-text-stroke: .12em #3d4350; paint-order: stroke fill; box-shadow: 0 .6vh 0 #5d6370; border: .35vh solid #3d4350; }
+.btn.green:active, .btn.gray:active { box-shadow: 0 .2vh 0 #333; }

@@ -14,12 +14,11 @@ import type { Tap } from '../core/Controls';
 import { BrickBatch } from '../world/kit';
 import { BUILD_SCALE, PALETTE } from './BaseScene';
 import type { GameApp } from './GameApp';
-import { BASE_LAYOUT as L, PLOT_LOCAL, plotToWorld } from './layout';
+import { BASE_LAYOUT as L, fenceBricks, PLOT_LOCAL, plotToWorld } from './layout';
 
 interface Walker { key: string; h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number; tag: HTMLDivElement }
 const _v = new THREE.Vector3();
 const _ndc = new THREE.Vector2();
-const STUD = 0.079 * BUILD_SCALE;
 const BRICK_H = 0.096 * BUILD_SCALE;
 
 /** 울타리 재질 단계 (FENCE_TIER_MAX + 1개): [몸통, 윗줄, 기둥] 색 */
@@ -44,6 +43,8 @@ export class PenView {
   private fence: THREE.Group | null = null;
   private fenceTier = -1;
   private busy = false;
+  /** 아직 안고 오는 중인 칸 (울타리에 안 그림) */
+  private carryIndex = -1;
   private readonly ray = new THREE.Raycaster();
   private readonly owned: Array<{ dispose(): void }> = [];
 
@@ -167,18 +168,11 @@ export class PenView {
     const [body, top, post] = FENCE_LOOKS[Math.min(tier, FENCE_LOOKS.length - 1)]!;
     const b = new BrickBatch();
     const p = PLOT_LOCAL.pen;
-    const len = 4 * STUD;
     const put = (lx: number, lz: number, row: number, alongX: boolean): void => {
       const w = plotToWorld(L.myPlot, lx, lz);
       b.add('brick-1x4', w.x, row * BRICK_H, w.z, row ? top : body, alongX ? 0 : Math.PI / 2, BUILD_SCALE);
     };
-    for (let row = 0; row < 2; row++) {
-      for (let x = p.x - p.hx + len / 2; x <= p.x + p.hx - len / 2 + 0.01; x += len) { put(x, p.z - p.hz, row, true); put(x, p.z + p.hz, row, true); }
-      for (let z = p.z - p.hz + len / 2; z <= p.z + p.hz - len / 2 + 0.01; z += len) {
-        put(p.x - p.hx, z, row, false);
-        if (Math.abs(z - p.z) > len) put(p.x + p.hx, z, row, false);
-      }
-    }
+    for (let row = 0; row < 2; row++) for (const f of fenceBricks()) put(f.lx, f.lz, row, f.alongX);
     for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       const w = plotToWorld(L.myPlot, p.x + cx * p.hx, p.z + cz * p.hz);
       for (let i = 0; i < 3; i++) b.add('round-1x1', w.x, i * BRICK_H, w.z, post, 0, BUILD_SCALE);
@@ -213,6 +207,18 @@ export class PenView {
     return false;
   }
 
+  /** 안고 오는 동물 칸: 내려놓을 때까지 숨김 */
+  hideSlot(index: number): void {
+    this.carryIndex = index;
+  }
+
+  /** 내려놓음: 그 자리에서 나타나 어슬렁 */
+  dropSlot(index: number, x: number, z: number): void {
+    if (this.carryIndex === index) this.carryIndex = -1;
+    const w = this.walkers[index];
+    if (w) { w.x = x; w.z = z; w.tx = x; w.tz = z; w.pause = 1; }
+  }
+
   update(dt: number): void {
     const app = this.app;
     const visible = app.place === 'base';
@@ -220,8 +226,10 @@ export class PenView {
     if (!visible) return;
     const cam = app.stage.camera;
     const W = innerWidth, H = innerHeight;
-    for (const w of this.walkers) {
-      const scale = SIZE_SCALE[w.slot.size] * speciesScale(w.slot.animal);
+    for (let wi = 0; wi < this.walkers.length; wi++) {
+      const w = this.walkers[wi]!;
+      const scale = wi === this.carryIndex ? 0.0001 : SIZE_SCALE[w.slot.size] * speciesScale(w.slot.animal);
+      w.tag.style.visibility = wi === this.carryIndex ? 'hidden' : '';
       if (w.pause > 0) {
         w.pause -= dt;
         app.baseCrowd.setMoving(w.h, 0);

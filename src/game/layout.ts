@@ -5,9 +5,9 @@
  */
 export const HUB = {
   /** 기지 구역 바닥 범위 */
-  x0: -32, x1: 32, z0: -86, z1: -6,
+  x0: -32, x1: 32, z0: -96, z1: -6,
   /** 걸어 다닐 수 있는 범위 */
-  walk: { x0: -29, x1: 29, z0: -82, z1: -7 },
+  walk: { x0: -29, x1: 29, z0: -92, z1: -7 },
   pathHalf: 5,
 } as const;
 
@@ -17,10 +17,11 @@ export const RANGE_Y = -8;
 export const EDGE_Z = -6;
 
 /** 사냥터 입구 아치 (z), 기둥 x, 높이 */
-export const ENTRANCE = { z: 3, pillarX: 13.5, height: 17 } as const;
+/** 기둥 간격 = 큰 브릭(2x4, 길이 4.77m) 6개: 가로대가 틈·겹침 없이 맞물림 */
+export const ENTRANCE = { z: 3, pillarX: 0.318 * 15 * 3, height: 17 } as const;
 
 /** 기지 자리 중심 (x, z)와 방향: side -1 = 왼쪽(로컬 +x가 길 쪽 = 월드 +x), +1 = 오른쪽(반대) */
-export const PLOTS: ReadonlyArray<{ x: number; z: number; side: -1 | 1 }> = [-18, -34, -50, -66].flatMap((z) => [
+export const PLOTS: ReadonlyArray<{ x: number; z: number; side: -1 | 1 }> = [-34, -50, -66, -82].flatMap((z) => [
   { x: -17, z, side: -1 as const },
   { x: 17, z, side: 1 as const },
 ]);
@@ -31,11 +32,38 @@ export function plotToWorld(i: number, lx: number, lz: number): { x: number; z: 
   return p.side === -1 ? { x: p.x + lx, z: p.z + lz } : { x: p.x - lx, z: p.z - lz };
 }
 
+/** 울타리 브릭 치수 (BUILD_SCALE 4: 1x4 브릭 길이 1.264m, 스터드 0.316m) */
+export const FENCE_STUD = 0.079 * 4;
+export const FENCE_LEN = FENCE_STUD * 4;
+const FENCE_NX = 9;
+const FENCE_NZ = 8;
+
+/**
+ * 울타리 브릭 자리 (로컬): 앞뒤 줄(alongX)은 x로 FENCE_NX개, 옆 줄은 z로 FENCE_NZ개. 줄끼리는 모서리 한 칸(스터드)에서 만나 겹치지 않음.
+ * 길 쪽(+x) 옆 줄 가운데 두 개는 입구로 비움
+ */
+export function fenceBricks(): Array<{ lx: number; lz: number; alongX: boolean }> {
+  const p = PLOT_LOCAL.pen;
+  const out: Array<{ lx: number; lz: number; alongX: boolean }> = [];
+  for (let i = 0; i < FENCE_NX; i++) {
+    const x = p.x - p.hx + FENCE_STUD / 2 + FENCE_LEN / 2 + i * FENCE_LEN;
+    out.push({ lx: x, lz: p.z - p.hz, alongX: true }, { lx: x, lz: p.z + p.hz, alongX: true });
+  }
+  for (let i = 0; i < FENCE_NZ; i++) {
+    const z = p.z - p.hz + FENCE_STUD / 2 + FENCE_LEN / 2 + i * FENCE_LEN;
+    out.push({ lx: p.x - p.hx, lz: z, alongX: false });
+    if (i !== FENCE_NZ / 2 - 1 && i !== FENCE_NZ / 2) out.push({ lx: p.x + p.hx, lz: z, alongX: false });
+  }
+  return out;
+}
+
 /** 자리 안 배치 (로컬) */
 export const PLOT_LOCAL = {
-  pen: { x: -3.5, z: 0.5, hx: 5.5, hz: 5 },
-  dummy: { x: 6, z: -5.5 },
-  signs: [{ x: 2.4, z: 3.4 }, { x: 2.4, z: -1.4 }],
+  /** 울타리: 브릭 길이의 정확한 배수 + 모서리 한 칸 (fenceBricks) → 틈·겹침 없이 모서리 기둥에서 맞물림 */
+  pen: { x: -3.5, z: 0.5, hx: (FENCE_NX * FENCE_LEN + FENCE_STUD) / 2, hz: (FENCE_NZ * FENCE_LEN + FENCE_STUD) / 2 },
+  /** 훈련 표적 (자리 안쪽), 앉는 자리는 길 쪽으로 TRAIN_SEAT만큼 (길에서 보면 내 등 너머로 표적이 보임) */
+  dummy: { x: 3.4, z: -5.9 },
+  signs: [{ x: 4.2, z: 3.6 }, { x: 4.2, z: -2.6 }],
   spawn: { x: 6.5, z: 2 },
 } as const;
 
@@ -50,7 +78,8 @@ export interface BaseLayout {
   spawn: { x: number; z: number };
   pen: { x: number; z: number; hx: number; hz: number };
   signs: Array<{ x: number; z: number }>;
-  dummy: { x: number; z: number; reach: number; seat: number };
+  /** 표적 위치, 앉는 자리까지 거리, 표적→자리 방향 (dx, dz) */
+  dummy: { x: number; z: number; reach: number; seat: number; dx: number; dz: number };
   gate: { x: number; z: number; reach: number };
   shop: { x: number; z: number; reach: number };
 }
@@ -63,10 +92,10 @@ function layoutFor(i: number): BaseLayout {
     spawn: { x: 0, z: PLOTS[i]!.z - 2 },
     pen: { x: pen.x, z: pen.z, hx: PLOT_LOCAL.pen.hx, hz: PLOT_LOCAL.pen.hz },
     signs: PLOT_LOCAL.signs.map((s) => plotFeature(i, s.x, s.z)),
-    dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 3.8 },
+    dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: PLOTS[i]!.side === -1 ? 1 : -1, dz: 0 },
     /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
     gate: { x: 0, z: -7.6, reach: 12 },
-    shop: { x: 0, z: -74, reach: 3.4 },
+    shop: { x: 11, z: -15, reach: 3.4 },
   };
 }
 

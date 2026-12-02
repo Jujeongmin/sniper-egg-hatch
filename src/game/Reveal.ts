@@ -108,7 +108,7 @@ export class Reveal {
     e.classList.toggle('on', on);
   }
 
-  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3): Promise<void> {
+  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3, onHit?: () => void): Promise<void> {
     const app = this.app;
     const a = animalById(r.slot.animal)!;
     const rarityColor = RARITY_COLOR[a.rarity];
@@ -147,7 +147,9 @@ export class Reveal {
     this.bullet.visible = false;
     this.show(this.zoneTag, false);
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
-    // 맞음: 하얀 섬광 + 브릭 파편, 카메라는 대상 앞에서 멈춤
+    // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
+    onHit?.();
+    this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
     const stop = look.clone().addScaledVector(dir, -(6 + fit * 3.2)).setY(RANGE_Y + 1.4 + fit * 0.9);
