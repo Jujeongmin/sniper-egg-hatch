@@ -76,7 +76,7 @@ export class Hud {
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
     this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.hint);
-    if (mode === 'local') this.root.append(el('div', 'h-mode', t('hud.localMode')));
+    if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
 

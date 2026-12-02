@@ -12,7 +12,8 @@ import { PlotBadge } from './game/PlotBadge';
 import { applyLang, lang, setLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
-import { button } from './ui/dom';
+import { button, el } from './ui/dom';
+import { icon } from './ui/icons';
 import { PendingPanel } from './ui/PendingPanel';
 import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
@@ -44,7 +45,10 @@ async function boot(): Promise<void> {
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
-  app.hud.root.append(button(t('lang.toggle'), () => setLang(lang === 'ko' ? 'en' : 'ko'), 'btn small h-lang ui-on'));
+  // 설정(톱니): 지금은 언어 전환 하나 (누르면 언어 바꿔 새로고침)
+  const gear = button('', () => setLang(lang === 'ko' ? 'en' : 'ko'), 'h-gear ui-on');
+  gear.append(icon('gear'), el('span', 'outline', t('lang.toggle')));
+  app.hud.root.append(gear);
   app.onGate = () => { if (!pending.openIfPending()) void range.enter(); };
   pending.openIfPending();
   const reveal = new Reveal(app);

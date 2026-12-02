@@ -34,12 +34,10 @@ const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#5540
 const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c'];
 const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8'];
 
-const _ray = new THREE.Ray();
 const _dir = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
-const _sphere = new THREE.Sphere();
 const _muzzle = new THREE.Vector3();
 const _hitP = new THREE.Vector3();
 function shadeHex(hex: string, k: number): string {
@@ -81,6 +79,12 @@ export class RangeScene {
   private introT = 1;
   private exiting = false;
   private readonly title: HTMLElement;
+  /** 마우스 커서 (화면 px). 터치면 has=false: 탭한 자리를 쏨 */
+  private readonly cursor = { x: 0, y: 0, has: false };
+  private readonly reticle: HTMLElement;
+  private readonly msg: HTMLElement;
+  private msgTimer = 0;
+  private hoverFid = '';
   /** 희귀 이상 동물 머리 위 등급 표시 (DOM 풀 재사용) */
   private readonly rarityTags: HTMLDivElement[] = [];
   /** 1인칭 손에 든 총 (카메라 자식) */
@@ -113,14 +117,23 @@ export class RangeScene {
     this.zoomInput.value = '1';
     this.zoomInput.className = 'ui-on';
     this.zoomInput.addEventListener('input', () => { this.zoom = Number(this.zoomInput.value); });
-    zoomBox.append(el('div', 'key', `W ${t('range.zoomIn')}`), this.zoomInput, el('div', 'key', `S ${t('range.zoomOut')}`));
+    const kw = el('div', 'key'); kw.append(el('b', '', 'W'), el('span', 'outline', t('range.zoomIn')));
+    const ks = el('div', 'key'); ks.append(el('b', '', 'S'), el('span', 'outline', t('range.zoomOut')));
+    zoomBox.append(kw, this.zoomInput, ks);
     const leave = button(t('range.leave'), () => this.exit(), 'btn pink r-leave');
-    const fire = button('●', () => this.fire(), 'btn r-fire');
-    fire.hidden = !app.controls.touchMode;
     this.title = el('div', 'r-title outline', t('range.title'));
+    this.reticle = el('div', 'r-reticle');
+    this.msg = el('div', 'r-msg outline');
     for (let i = 0; i < 12; i++) { const tg = el('div', 'r-rarity outline'); tg.hidden = true; this.rarityTags.push(tg); }
     this.uiRoot.append(...this.rarityTags);
-    this.uiRoot.append(this.scope, this.title, cross, this.distEl, this.maxTag, zoomBox, fire, leave);
+    this.uiRoot.append(this.scope, this.title, this.msg, cross, this.reticle, this.distEl, this.maxTag, zoomBox, leave);
+    cross.hidden = true;
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.cursor.x = e.clientX;
+      this.cursor.y = e.clientY;
+      this.cursor.has = true;
+    });
     app.ui.append(this.uiRoot);
     // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
     this.build();
@@ -381,38 +394,49 @@ export class RangeScene {
   }
 
   /** 조준선 방향으로 가장 가까이 맞는 동물 (구 판정) */
-  private pick(): { a: FieldAnimal; dist: number } | null {
+  /** 화면 (sx, sy) 근처에서 가장 가까운 동물: 동물 화면 크기 + 여유(최소 26px) 안이면 잡음 (조준 보정) */
+  private pick(sx: number, sy: number): { a: FieldAnimal; dist: number } | null {
     const cam = this.app.stage.camera;
-    cam.getWorldDirection(_dir);
-    _ray.set(cam.position, _dir);
-    let best: FieldAnimal | null = null;
-    let bestT = Infinity;
+    const W = innerWidth, H = innerHeight;
     const s = RANGE_ANIMAL_SCALE;
+    let best: FieldAnimal | null = null;
+    let bestD = Infinity;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
-      const r = 0.75 * s;
-      _c.set(a.x, 0.55 * s, a.z);
-      _sphere.center.copy(_c);
-      _sphere.radius = r;
-      const hit = _ray.intersectSphere(_sphere, _v);
-      if (!hit) continue;
-      const tt = _v.distanceTo(cam.position);
-      if (tt < bestT) { bestT = tt; best = a; }
+      _c.set(a.x, 0.55 * s, a.z).project(cam);
+      if (_c.z >= 1) continue;
+      const px = (_c.x * 0.5 + 0.5) * W, py = (-_c.y * 0.5 + 0.5) * H;
+      // 동물 반지름의 화면 크기
+      _v.set(a.x, 1.3 * s, a.z).project(cam);
+      const rad = Math.max(26, Math.abs((-_v.y * 0.5 + 0.5) * H - py) * 1.3);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d <= rad && d < bestD) { bestD = d; best = a; }
     }
     return best ? { a: best, dist: Math.hypot(best.x, best.z) } : null;
   }
 
-  private async fire(): Promise<void> {
+  /** 제목 아래 큰 외곽선 글자 (참고작 "Too Far!") */
+  private showMsg(text: string, color = '#ff4d55'): void {
+    this.msg.textContent = text;
+    this.msg.style.color = color;
+    this.msg.classList.remove('on');
+    void this.msg.offsetWidth;
+    this.msg.classList.add('on');
+    clearTimeout(this.msgTimer);
+    this.msgTimer = window.setTimeout(() => this.msg.classList.remove('on'), 1100);
+  }
+
+  private async fire(sx = innerWidth / 2, sy = innerHeight / 2): Promise<void> {
     if (this.app.place !== 'range' || !this.session || this.busy || this.exiting || this.tossT < 0.85) return;
     const now = performance.now();
     if (now - this.lastShot < SHOT_COOLDOWN_MS) return;
     this.lastShot = now;
     this.gunKick = 1;
-    const p = this.pick();
+    const p = this.pick(sx, sy);
     this.onShot?.(p ? p.a : null);
-    this.shotFx(p ? p.a : null);
-    if (!p) { this.app.hud.toast(t('range.missed')); return; }
-    if (p.dist > maxShotDistance(this.app.state.range)) { this.app.hud.toast(t('range.tooFar')); return; }
+    this.shotFx(p ? p.a : null, sx, sy);
+    if (!p) { this.showMsg(t('range.missed'), '#ffffff'); return; }
+    if (p.dist > maxShotDistance(this.app.state.range)) { this.showMsg(t('range.tooFar')); return; }
     this.busy = true;
     const hit = { ...p.a };
     const tShot = this.serverT();
@@ -431,7 +455,9 @@ export class RangeScene {
       if (!r.ok) {
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
-        this.app.hud.toast(r.reason === 'range' ? t('range.tooFar') : r.reason === 'cooldown' ? t('range.busy') : t('range.missed'));
+        if (r.reason === 'range') this.showMsg(t('range.tooFar'));
+        else if (r.reason === 'cooldown') this.showMsg(t('range.busy'), '#ffffff');
+        else this.showMsg(t('range.missed'), '#ffffff');
         return;
       }
       this.caught.add(hit.fid);
@@ -445,12 +471,14 @@ export class RangeScene {
   }
 
   /** 쏘기 효과: 총구 불꽃·궤적·탄착(맞으면 하얀 파편, 빗나가면 땅 먼지) + 반동 */
-  private shotFx(target: FieldAnimal | null): void {
+  private shotFx(target: FieldAnimal | null, sx: number, sy: number): void {
     const cam = this.app.stage.camera;
     if (this.viewGun) this.viewGun.getWorldPosition(_muzzle);
     else _muzzle.copy(cam.position);
     cam.getWorldDirection(_dir);
     _muzzle.addScaledVector(_dir, 0.45);
+    // 탄환은 커서(탭) 방향으로
+    _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
       _hitP.set(target.x, 0.55 * RANGE_ANIMAL_SCALE, target.z);
       this.app.fx.fire(_muzzle, _hitP, { shardColor: '#ffffff', flashSize: this.zoom > 1.5 ? 0 : 0.5 });
@@ -505,9 +533,10 @@ export class RangeScene {
     if (this.keys.has('KeyS')) this.setZoom(this.zoom / (1 + dt * 2.5));
     const cam = app.stage.camera;
     cam.position.set(PERCH_X, EYE_Y, 0);
-    cam.rotation.set(0, 0, 0);
     _v.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     cam.lookAt(_v.add(cam.position));
+    // lookAt은 바꾸기 전 행렬을 남김 → 이번 프레임 조준·화면 투영이 맞게 바로 갱신
+    cam.updateMatrixWorld();
     let fov = BASE_FOV / this.zoom;
     if (this.introT < 1) {
       this.introT = Math.min(1, this.introT + dt / 0.5);
@@ -515,16 +544,42 @@ export class RangeScene {
       fov = 78 + (fov - 78) * k;
     }
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    this.scope.classList.toggle('on', this.zoom > 1.5);
     this.updateViewGun(dt);
-    for (const _tap of app.controls.drainTaps()) void this.fire();
-    // 조준한 동물 거리
-    const p = this.pick();
+    const locked = app.controls.locked;
+    for (const tap of app.controls.drainTaps()) void (locked ? this.fire() : this.fire(tap.x, tap.y));
+    // PC: 커서가 화면 가장자리에 가면 그쪽으로 천천히 돌아봄 (끌지 않아도)
+    const c = this.cursor;
+    if (c.has && !locked) {
+      const ex = c.x / innerWidth, ey = c.y / innerHeight;
+      const edge = (v: number): number => (v < 0.06 ? -(0.06 - v) / 0.06 : v > 0.94 ? (v - 0.94) / 0.06 : 0);
+      this.yaw = THREE.MathUtils.clamp(this.yaw - edge(ex) * dt * 0.9 / this.zoom, -0.9, 0.9);
+      this.pitch = THREE.MathUtils.clamp(this.pitch - edge(ey) * dt * 0.6 / this.zoom, -0.75, 0.2);
+    }
+    // 커서 조준선 + 겨눈 동물 하이라이트 + 이름·거리 (멀면 빨간 "너무 멀어요")
+    const ax = c.has && !locked ? c.x : innerWidth / 2, ay = c.has && !locked ? c.y : innerHeight / 2;
+    this.reticle.style.transform = `translate(${ax}px, ${ay}px)`;
+    const p = this.pick(ax, ay);
     const max = maxShotDistance(app.state.range);
+    const fid = p ? p.a.fid : '';
+    if (fid !== this.hoverFid) {
+      const old = this.handles.get(this.hoverFid);
+      if (old) this.crowd.setHighlight(old.h, 0);
+      this.hoverFid = fid;
+    }
     if (p) {
-      setText(this.distEl, p.dist > max ? `${Math.round(p.dist)}m · ${t('range.tooFar')}` : `${Math.round(p.dist)}m`);
-      this.distEl.classList.toggle('far', p.dist > max);
-    } else setText(this.distEl, '');
+      const e = this.handles.get(p.a.fid);
+      if (e) this.crowd.setHighlight(e.h, 0.28 + Math.sin(performance.now() * 0.012) * 0.12);
+      const far = p.dist > max;
+      setText(this.distEl, far ? `${t('range.tooFar')} · ${Math.round(p.dist)}m` : `${t(`animal.${p.a.species}`)} · ${Math.round(p.dist)}m`);
+      this.distEl.classList.toggle('far', far);
+      this.reticle.classList.toggle('far', far);
+      this.reticle.classList.add('on');
+    } else {
+      setText(this.distEl, '');
+      this.reticle.classList.remove('on', 'far');
+    }
+    this.distEl.style.left = `${ax}px`;
+    this.distEl.style.top = `${ay + 30}px`;
     // 희귀 이상 동물 머리 위 등급 (참고작: EPIC 등)
     let ti = 0;
     for (const a of this.field) {

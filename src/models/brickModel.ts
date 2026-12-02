@@ -262,6 +262,15 @@ export class AnimalCrowd {
     b.tint.needsUpdate = true;
   }
 
+  /** 조준 하이라이트: 흰빛을 k만큼 섞음 (0 = 원래 색, 변이 없는 개체 전용) */
+  setHighlight(h: AnimalHandle, k: number): void {
+    const b = this.buckets.get(h.species);
+    if (!b || h.index < 0) return;
+    if (b.tint.getW(h.index) === k) return;
+    b.tint.setXYZW(h.index, 1, 1, 0.92, k);
+    b.tint.needsUpdate = true;
+  }
+
   remove(h: AnimalHandle): void {
     const b = this.buckets.get(h.species);
     if (!b || b.handles[h.index] !== h) return;
