@@ -36,6 +36,7 @@ export class RankBoards {
       mesh.position.set(x, 3.6, z);
       mesh.rotation.y = -Math.PI / 2;
       app.base.root.add(mesh);
+      app.base.addOccluder(mesh);
       this.boards.push({ kind, canvas, tex });
     });
     app.base.root.add(posts.build(app.kit));

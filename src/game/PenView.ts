@@ -88,6 +88,7 @@ export class PenView {
       back.rotation.y = face * Math.PI / 2;
       back.castShadow = true;
       app.base.root.add(back);
+      app.base.addOccluder(back);
       return { kind, mesh, canvas, tex };
     });
     const postMesh = posts.build(app.kit);
@@ -300,8 +301,11 @@ export class PenView {
         app.baseCrowd.setMoving(w.h, w.pause > 0 ? 0 : 1);
       }
       app.baseCrowd.setTransform(w.h, w.x, 0, w.z, w.yaw, scale);
-      _v.set(w.x, 1.5 * scale + 0.4, w.z).project(cam);
-      const on = _v.z < 1;
+      _v.set(w.x, 1.5 * scale + 0.4, w.z);
+      // 표지판·가판대 뒤에 있으면 이름표도 숨김 (HTML이라 3D 물체에 안 가려짐)
+      const hidden = app.base.occluded(cam.position, _v);
+      _v.project(cam);
+      const on = _v.z < 1 && !hidden;
       w.tag.style.display = on ? '' : 'none';
       if (on) w.tag.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
     }

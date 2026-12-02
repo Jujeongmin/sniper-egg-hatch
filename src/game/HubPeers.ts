@@ -222,8 +222,10 @@ export class HubPeers {
         app.baseCrowd.setTransform(a.h, a.x, 0, a.z, a.yaw, sc);
         // 이름표: 기지에서 카메라 35m 안일 때만 (멀리 있는 울타리까지 다 띄우면 화면이 지저분)
         if (!base || cam.position.distanceTo(_v.set(a.x, 0, a.z)) > 35) { a.tag.style.display = 'none'; continue; }
-        _v.set(a.x, 1.5 * sc + 0.4, a.z).project(cam);
-        if (_v.z >= 1) { a.tag.style.display = 'none'; continue; }
+        _v.set(a.x, 1.5 * sc + 0.4, a.z);
+        const hidden = app.base.occluded(cam.position, _v);
+        _v.project(cam);
+        if (_v.z >= 1 || hidden) { a.tag.style.display = 'none'; continue; }
         a.tag.style.display = '';
         a.tag.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
       }

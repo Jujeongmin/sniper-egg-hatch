@@ -54,8 +54,14 @@ function dashTexture(): THREE.CanvasTexture {
   return t;
 }
 
+const _ray = new THREE.Ray();
+const _rayHit = new THREE.Vector3();
+
 export class BaseScene {
   readonly root = new THREE.Group();
+  /** 머리 위 HTML 이름표를 가리는 고정 물체 (표지판·가판대·랭킹판). 상자로만 검사 */
+  private readonly occluders: THREE.Object3D[] = [];
+  private occBoxes: THREE.Box3[] | null = null;
   /** 훈련 표적 몸통 (맞으면 흔들림) */
   readonly dummyBody = new THREE.Group();
   private dummyShake = 0;
@@ -182,6 +188,8 @@ export class BaseScene {
     sellStall.position.set(L.sell.x - 3.3, 0, L.sell.z);
     sellStall.rotation.y = Math.PI / 2;
     this.root.add(sellStall);
+    this.addOccluder(stall);
+    this.addOccluder(sellStall);
     // 발판: 위에 서면 창이 열림
     for (const [at, label, color] of [[L.shop, t('shop.title'), '#4cc94a'], [L.sell, t('sell.title'), '#ff5a5a']] as const) {
       const pad = buildPad(label, color);
@@ -302,6 +310,27 @@ export class BaseScene {
 
   get gateClosed(): boolean {
     return this.gateK > 0.5;
+  }
+
+  addOccluder(o: THREE.Object3D): void {
+    this.occluders.push(o);
+    this.occBoxes = null;
+  }
+
+  /** 카메라(eye)에서 p 사이를 가리는 물체가 있나 (이름표 숨김용) */
+  occluded(eye: THREE.Vector3, p: THREE.Vector3): boolean {
+    if (!this.occBoxes) {
+      this.root.updateMatrixWorld(true);
+      this.occBoxes = this.occluders.map((o) => new THREE.Box3().setFromObject(o));
+    }
+    const d = eye.distanceTo(p) - 0.2;
+    _ray.origin.copy(eye);
+    _ray.direction.copy(p).sub(eye).normalize();
+    for (const b of this.occBoxes) {
+      if (b.containsPoint(eye) || b.containsPoint(p)) continue;
+      if (_ray.intersectBox(b, _rayHit) && eye.distanceTo(_rayHit) < d) return true;
+    }
+    return false;
   }
 
   private addOwned(m: THREE.Mesh): void {

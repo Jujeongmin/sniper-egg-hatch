@@ -213,6 +213,8 @@ export class RangeScene {
   async enter(): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
+    // 지난 연출이 중간에 끊겼어도 동물이 숨은 채로 남지 않게
+    this.setFieldVisible(true);
     try {
       const r = await this.app.api.rangeEnter();
       if (!r.ok) {

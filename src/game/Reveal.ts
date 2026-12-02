@@ -294,7 +294,7 @@ export class Reveal {
     this.bullet.visible = false;
     this.holdAt = null;
     this.shot.start(outAt, tc, tstyle.width);
-    setField?.(true);
+    // 날아가는 동안에도 사냥터 동물은 숨김 (맞출 동물이 미리 보이면 김샘, 사용자 2026-12-02). 맞은 뒤 다시 켬
     for (const r0 of this.rings) r0.m.material.color.copy(tc);
     this.ringTimer = 0;
     this.radial.classList.add('on');
@@ -315,6 +315,7 @@ export class Reveal {
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
     // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
     onHit?.();
+    setField?.(true);
     this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
