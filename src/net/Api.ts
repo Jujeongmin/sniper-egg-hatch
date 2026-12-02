@@ -12,7 +12,7 @@ import { installLocalRuntime } from './LocalServer';
 
 export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: [number, number, number]; distance: number; lucky?: boolean; luckyLeft?: number; state: GameState };
 export type Fail = { ok: false; reason: string; state?: GameState };
-export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number }
+export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리 (옛 서버면 없음) */ reach?: number }
 export type StateReply = { ok: boolean; reason?: string; state: GameState };
 export type PendingAction = { kind: 'replace'; index: number } | { kind: 'sell' };
 

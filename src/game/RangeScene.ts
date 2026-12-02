@@ -31,10 +31,97 @@ const EYE_Z = EDGE_Z - 0.6;
 const CANYON_LEN = ZONES[ZONES.length - 1]!.distTo + 60;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
-// 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산
+// 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산, 사탕 왕국, 우주
 const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52', '#f7c6dc', '#2a2d4a'];
 const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338', '#c86b98', '#3c3f6b'];
 const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c', '#7ae7c7', '#ffd84d'];
+/** 바닥 체크 두 번째 색 (참고작: 지역마다 바닥이 확 다름 — 얼음은 하늘색 체크, 사막은 모래 체크) */
+const ZONE_GROUND2 = ['#8fc75c', '#6fae52', '#e8d39e', '#5fb06c', '#a9d6f5', '#7d6a52', '#ffffff', '#3e3238', '#ffffff', '#3a3e66'];
+/** 지역 장식 종류 (협곡 가장자리에만 → 스코프 가운데를 가리지 않음) */
+type PropKind = 'mushroom' | 'tree' | 'cactus' | 'palm' | 'pine' | 'stump' | 'cloud' | 'rock' | 'lollipop' | 'crystal';
+const ZONE_PROP: readonly PropKind[] = ['mushroom', 'tree', 'cactus', 'palm', 'pine', 'stump', 'cloud', 'rock', 'lollipop', 'crystal'];
+/** 굴(파랑 테두리 터널, 참고작)은 풀밭 지역에만 */
+const ZONE_CAVES = [true, true, false, true, false, false, false, false, false, false];
+/** 브릭 한 층 높이 (키트 단위 0.096 × 배율) */
+const BH = (scale: number): number => 0.096 * scale;
+
+function addProp(b: BrickBatch, kind: PropKind, x: number, z: number, k: number, decor: string): void {
+  const S = 8;
+  switch (kind) {
+    case 'mushroom': {
+      const cap = k % 2 ? '#d96fb0' : decor;
+      for (let i = 0; i < 4; i++) b.add('round-1x1', x, i * BH(S), z, '#efe9df', 0, S);
+      b.add('brick-2x4', x, 4 * BH(S), z, cap, 0, S);
+      b.add('brick-2x2', x, 5 * BH(S), z, cap, Math.PI / 4, S);
+      b.add('brick-2x2', x, 6 * BH(S), z, shadeHex(cap, 1.1), 0, 5);
+      // 참고작 첫 지역: 바닥에 빨간 점박이 버섯이 몇 개 (가장자리 쪽만)
+      const mx = x * 0.72 + (k % 2 ? -1 : 1) * 1.5, mz = z + 6;
+      b.add('round-1x1', mx, 0, mz, '#f2ece2', 0, 5);
+      b.add('brick-2x2', mx, BH(5), mz, '#c8443a', 0, 4);
+      b.add('round-1x1', mx, BH(5) + BH(4), mz, '#ffffff', 0, 2);
+      break;
+    }
+    case 'tree':
+      for (let i = 0; i < 3; i++) b.add('brick-2x2', x, i * BH(S), z, '#6b4426', 0, 5);
+      b.add('brick-2x4', x, 3 * BH(5), z, '#3f8a3a', 0, S);
+      b.add('brick-2x4', x, 3 * BH(5), z, '#3f8a3a', Math.PI / 2, S);
+      b.add('brick-2x2', x, 3 * BH(5) + BH(S), z, '#56a84a', 0, S);
+      b.add('brick-2x2', x, 3 * BH(5) + BH(S) * 2, z, '#6cc05a', Math.PI / 4, 6);
+      break;
+    case 'cactus':
+      for (let i = 0; i < 5; i++) b.add('brick-2x2', x, i * BH(6), z, '#4f9a4a', 0, 6);
+      b.add('brick-1x2', x + 0.6, 2 * BH(6), z, '#4f9a4a', 0, 6);
+      b.add('brick-2x2', x + 1.1, 3 * BH(6), z, '#4f9a4a', 0, 4);
+      b.add('round-1x1', x, 5 * BH(6), z, '#ff6f91', 0, 4);
+      if (k % 3 === 0) b.add('brick-2x4', x + 2, 0, z + 2, '#c9a46a', k, 7);
+      break;
+    case 'palm':
+      for (let i = 0; i < 7; i++) b.add('round-1x1', x + i * 0.08, i * BH(S), z, '#9a6a3c', 0, S);
+      for (let r = 0; r < 4; r++) b.add('plate-2x4', x + 0.56, 7 * BH(S), z, '#2f9e5a', (r * Math.PI) / 4, S);
+      b.add('round-1x1', x + 0.56, 6.6 * BH(S), z + 0.3, '#7a5230', 0, 5);
+      break;
+    case 'pine':
+      for (let i = 0; i < 2; i++) b.add('round-1x1', x, i * BH(S), z, '#6b4426', 0, S);
+      b.add('brick-2x4', x, 2 * BH(S), z, '#2e6e4a', 0, 10);
+      b.add('brick-2x4', x, 2 * BH(S), z, '#2e6e4a', Math.PI / 2, 10);
+      b.add('brick-2x2', x, 2 * BH(S) + BH(10), z, '#3a8458', 0, 9);
+      b.add('brick-2x2', x, 2 * BH(S) + BH(10) + BH(9), z, '#ffffff', Math.PI / 4, 6);
+      if (k % 2) b.add('brick-2x2', x + 2.4, 0, z, '#bfe6ff', 0, 9);
+      break;
+    case 'stump':
+      b.add('brick-2x2', x, 0, z, '#5a4030', 0, 9);
+      b.add('round-1x1', x - 0.4, BH(9), z, '#4a3424', 0, 6);
+      b.add('plate-2x2', x * 0.7, 0.01, z + 3, '#4f8a3a', k, 9);
+      b.add('round-1x1', x * 0.7, BH(2), z + 3, '#ff8fb3', 0, 3);
+      break;
+    case 'cloud': {
+      const y = 2 + (k % 3) * 1.2;
+      for (const [dx, dz, sc] of [[0, 0, 12], [0.9, 0.3, 9], [-0.9, -0.2, 9], [0.3, 0.9, 8]] as const) b.add('round-1x1', x + dx, y, z + dz, '#ffffff', 0, sc);
+      break;
+    }
+    case 'rock':
+      b.add('brick-2x4', x, 0, z, '#3b3038', k, 9);
+      b.add('brick-2x2', x + 0.3, BH(9), z, '#4a3c44', k, 8);
+      b.add('plate-1x2', x, BH(9) + BH(8), z, '#ff7a2e', k, 8);
+      b.add('round-1x1', x - 0.9, 0, z + 1, '#ff9a3c', 0, 5);
+      break;
+    case 'lollipop': {
+      const c = ['#ff4d6d', '#70d6ff', '#ffd670', '#80ed99'][k % 4]!;
+      for (let i = 0; i < 6; i++) b.add('round-1x1', x, i * BH(6), z, '#ffffff', 0, 6);
+      b.add('brick-2x2', x, 6 * BH(6), z, c, 0, 12);
+      b.add('round-1x1', x, 6 * BH(6) + BH(12), z, '#ffffff', 0, 8);
+      if (k % 2) { for (let i = 0; i < 5; i++) b.add('round-1x1', x + 2, i * BH(6), z + 1.5, i % 2 ? '#ffffff' : '#e2445c', 0, 6); }
+      break;
+    }
+    case 'crystal': {
+      const c = k % 2 ? '#b48cff' : '#4cc9f0';
+      for (let i = 0; i < 4; i++) b.add('brick-2x2', x, i * BH(6), z, c, i * 0.4, 6 - i);
+      b.add('brick-2x2', x + 1.3, 0, z + 0.8, shadeHex(c, 0.8), 0.6, 5);
+      b.add('round-1x1', x * 0.6, 3 + (k % 3), z, '#fff3b0', 0, 4);
+      break;
+    }
+  }
+}
 const RANGE_SKY = '#bfe3ff';
 
 const _dir = new THREE.Vector3();
@@ -166,6 +253,10 @@ export class RangeScene {
         this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0024 / this.zoom, -0.75, 0.2);
       }
     });
+    // 커서가 창 밖으로 나가거나 창이 포커스를 잃으면 가장자리 돌기를 멈춤 (커서가 가장자리에 남아 화면이 혼자 돌던 것)
+    const lost = (): void => { this.cursor.has = false; };
+    document.documentElement.addEventListener('mouseleave', lost);
+    window.addEventListener('blur', lost);
     app.ui.append(this.uiRoot);
     // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
     this.build();
@@ -250,6 +341,8 @@ export class RangeScene {
     app.controls.setJoystickEnabled(false);
     this.yaw = 0;
     this.pitch = -0.1;
+    // 들어오기 전 커서 위치(나가기 버튼 등 가장자리)로 바로 돌지 않게: 새로 움직여야 가장자리 돌기
+    this.cursor.has = false;
     this.zoomInput.max = String(this.maxZoom);
     this.setZoom(1);
     this.uiRoot.hidden = false;
@@ -258,8 +351,8 @@ export class RangeScene {
     this.savedFog = { near: fog.near, far: fog.far, color: fog.color.clone() };
     this.savedBg = (scene.background as THREE.Color).clone();
     // 참고작: 하늘은 늘 파랗고 먼 지역도 또렷함 (예전엔 가장 먼 지역 색으로 안개를 깔아 우주 지역이면 전체가 보랏빛)
-    fog.near = CANYON_LEN * 0.6;
-    fog.far = CANYON_LEN + 700;
+    fog.near = CANYON_LEN * 0.9;
+    fog.far = CANYON_LEN * 2.2;
     fog.color.set(RANGE_SKY);
     (scene.background as THREE.Color).set(RANGE_SKY);
     app.stage.camera.far = CANYON_LEN + 300;
@@ -371,7 +464,7 @@ export class RangeScene {
       const from = zi === 0 ? -6 : zd.distFrom;
       const len = zd.distTo - from + (zi === ZONES.length - 1 ? 60 : 0);
       // 두 톤 체크 브릭판 (참고작 사냥터 바닥)
-      const g = studGround(WALL_X * 2 + 6, len, ZONE_GROUND[zi]!, 1.6, shadeHex(ZONE_GROUND[zi]!, 1.22));
+      const g = studGround(WALL_X * 2 + 6, len, ZONE_GROUND[zi]!, 1.6, ZONE_GROUND2[zi]!);
       g.position.set(0, 0, from + len / 2);
       root.add(g);
       for (let z = from; z < from + len; z += brickLen) {
@@ -384,28 +477,15 @@ export class RangeScene {
           b.add('brick-2x4', WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
         }
       }
-      // 장식: 지역마다 둥근 브릭 나무·바위 (협곡 가장자리)
+      // 장식: 지역마다 다른 소품, 협곡 가장자리에만 (가운데 바닥은 비워 둠: 참고작 스코프처럼 동물만 보이게, 2026-12-02)
       const zl = zd.distTo - zd.distFrom;
-      // 버섯나무 (흰 줄기 + 분홍/지역색 갓 세 층)
       for (let k = 0; k < 10; k++) {
         const z = zd.distFrom + ((k + 0.5) / 10) * zl;
-        const x = (k % 2 ? 1 : -1) * (WALL_X - 2.5 - (k % 3));
-        const cap = zi === 0 || zi === 3 ? '#d96fb0' : ZONE_DECOR[zi]!;
-        for (let i = 0; i < 4; i++) b.add('round-1x1', x, i * 0.096 * 8, z, '#efe9df', 0, 8);
-        b.add('brick-2x4', x, 4 * 0.096 * 8, z, cap, 0, 8);
-        b.add('brick-2x2', x, 5 * 0.096 * 8, z, cap, Math.PI / 4, 8);
-        b.add('brick-2x2', x, 6 * 0.096 * 8, z, shadeHex(cap, 1.1), 0, 5);
+        const x = (k % 2 ? 1 : -1) * (WALL_X - 2.2 - (k % 3) * 0.8);
+        addProp(b, ZONE_PROP[zi]!, x, z, k, ZONE_DECOR[zi]!);
       }
-      // 빨간 점박이 버섯 (작게, 바닥 여기저기)
-      for (let k = 0; k < 14; k++) {
-        const z = zd.distFrom + ((k * 0.618) % 1) * zl;
-        const x = ((k * 0.381) % 1 - 0.5) * (WALL_X * 1.6);
-        b.add('round-1x1', x, 0, z, '#f2ece2', 0, 5);
-        b.add('brick-2x2', x, 0.096 * 5, z, '#c8443a', 0, 4);
-        b.add('round-1x1', x, 0.096 * 5 + 0.096 * 4, z, '#ffffff', 0, 2);
-      }
-      // 벽 동굴 입구: 검은 굴 + 밝은 파랑 테두리 브릭 (양쪽 벽, 지역마다 4개)
-      for (let k = 0; k < 4; k++) {
+      // 벽 동굴 입구: 검은 굴 + 밝은 파랑 테두리 브릭 (풀밭 지역만, 양쪽 벽 4개)
+      if (ZONE_CAVES[zi]) for (let k = 0; k < 4; k++) {
         const z = zd.distFrom + ((k + 0.5) / 4) * zl;
         const side = k % 2 ? 1 : -1;
         const wx = side * (WALL_X - 1.3);
@@ -644,8 +724,8 @@ export class RangeScene {
       this.handles.clear();
       this.shownSeed = seed;
     }
-    if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT());
-    else fieldAtInto(this.field, seed, maxZoneFor(app.state.range), Date.now());
+    if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT(), this.session.reach ?? Infinity);
+    else fieldAtInto(this.field, seed, maxZoneFor(app.state.range), Date.now(), maxShotDistance(app.state.range));
     const mark = ++this.mark;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;

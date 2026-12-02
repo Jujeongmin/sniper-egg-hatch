@@ -132,3 +132,17 @@ test('lucky snipe: every 25th catch is lucky, then resets', async () => {
   assert.equal(h.luckyStep(1).lucky, true);
   assert.equal(h.luckyStep(undefined).next, h.LUCKY_EVERY - 1);
 });
+
+test('frontier zone: shootable animals sit between zone start and max range (mostly near it), one teaser beyond', () => {
+  const z2 = ZONES[1]!;
+  const reach = z2.distFrom + (z2.distTo - z2.distFrom) * 0.5;
+  let near = 0, total = 0;
+  for (const t of [0, 21_000, 47_000, 90_000]) {
+    const f = fieldAt(77, 2, t, reach).filter((a) => a.zone === 2);
+    assert.equal(f.length, ANIMALS_PER_ZONE_ON_FIELD);
+    const beyond = f.filter((a) => a.z > reach);
+    assert.equal(beyond.length, 1);
+    for (const a of f) if (a.z <= reach) { assert.ok(a.z <= reach * 0.97 + 1e-6); total++; if (a.z > reach - (reach - z2.distFrom) * 0.4) near++; }
+  }
+  assert.ok(near / total > 0.6, `near ${near}/${total}`);
+});

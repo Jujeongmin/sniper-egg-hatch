@@ -234,7 +234,8 @@ export function speciesScale(id: string): number {
 }
 
 /** 크기별 보이는 배율 */
-export const SIZE_SCALE = { normal: 1, big: 1.35, huge: 1.8, colossal: 2.5 } as const;
+// 참고작: 큰 등급은 엄청 큼 (사용자 2026-12-02). 예전 1.35 / 1.8 / 2.5
+export const SIZE_SCALE = { normal: 1, big: 1.6, huge: 2.4, colossal: 3.6 } as const;
 /** 키트 단위 → 월드: 스터드 0.079 × 4 ≈ 0.32m, 몸길이 4스터드 ≈ 1.3m */
 export const ANIMAL_WORLD_SCALE = 4;
 const TINT: Record<Mutation, [number, number, number, number]> = {

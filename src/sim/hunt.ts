@@ -8,7 +8,7 @@ import { hashSeed, mulberry32 } from './rng.ts';
 import { worldPhase } from './world.ts';
 import type { PenSlot } from './state.ts';
 
-export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
 
 /** 지역마다 동물 수: 가장 먼(지금 넓히는) 지역은 많이, 지나온 지역은 적게.
  * 참고작 스코프처럼 동물이 드문드문 보이게 (예전엔 모든 지역 7마리 → 지역 10개면 70마리가 협곡에 몰림, 2026-12-02) */
@@ -44,7 +44,12 @@ function pickSpecies(zone: number, r: number): AnimalDef {
 }
 
 /** out을 재사용해 채움 (매 프레임 호출용, 메모리 체크리스트). 반환 = 개수 */
-export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number): number {
+/**
+ * 가장 먼 지역은 유저가 최대 사거리 근처를 노리게 (사용자 2026-12-02): 동물을 지역 시작 ~ 최대 사거리 사이, 최대 사거리 쪽에 몰아서 둠.
+ * 최대 사거리 너머엔 1마리만 (못 쏨, "더 키우면 잡는다"). reach를 모르면(옛 세션) 지역 전체에 퍼짐.
+ */
+export const FIELD_TEASERS = 1;
+export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number, reach = Infinity): number {
   const epoch = Math.floor(tMs / EPOCH_MS);
   const local = (tMs - epoch * EPOCH_MS) / 1000;
   let n = 0;
@@ -54,13 +59,22 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
     const zMin = zd.distFrom + pad;
     const zSpan = zd.distTo - zd.distFrom - pad * 2;
     const count = fieldCount(zd.id, maxZone);
+    const frontier = zd.id >= Math.min(maxZone, ZONES.length);
+    // 가장 먼 지역에서 사거리가 지역 끝에 못 미치면: 쏠 수 있는 구간(시작 ~ 사거리의 97%)과 너머(사거리 + 15m ~ 지역 끝)
+    const cut = frontier && Number.isFinite(reach) && reach * 0.97 < zMin + zSpan - 20 ? Math.max(zMin + 5, reach * 0.97) : 0;
     for (let k = 0; k < count; k++) {
       const r = mulberry32(hashSeed(seed, zd.id, k, epoch));
       const sp = pickSpecies(zd.id, r());
-      // 지역 앞쪽(가까운 쪽)에 더 많이: 처음 사거리로도 잡을 동물이 충분히 보이게 (r² 분포)
       const n1 = r(), n2 = r();
-      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = zMin + n1 * n1 * zSpan;
-      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = zMin + n2 * n2 * zSpan;
+      let lo = zMin, span = zSpan, nearFar = false;
+      if (cut > 0) {
+        if (k >= count - FIELD_TEASERS) { lo = Math.min(cut / 0.97 + 15, zMin + zSpan - 1); span = Math.max(1, zMin + zSpan - lo); }
+        else { lo = zMin; span = cut - zMin; nearFar = true; }
+      }
+      // 보통은 지역 앞쪽에 더 많이 (r²: 처음 사거리로도 잡을 동물이 보이게), 최대 사거리 구간은 사거리 쪽에 몰림 (1 - r³)
+      const f = (n: number): number => (nearFar ? 1 - n * n * n : n * n);
+      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = lo + f(n1) * span;
+      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = lo + f(n2) * span;
       const speed = 1.5 + r() * 2.5;
       const pause = 1 + r() * 2;
       const len = Math.max(0.001, Math.hypot(x2 - x1, z2 - z1));
@@ -88,9 +102,9 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
   return n;
 }
 
-export function fieldAt(seed: number, maxZone: number, tMs: number): FieldAnimal[] {
+export function fieldAt(seed: number, maxZone: number, tMs: number, reach = Infinity): FieldAnimal[] {
   const out: FieldAnimal[] = [];
-  fieldAtInto(out, seed, maxZone, tMs);
+  fieldAtInto(out, seed, maxZone, tMs, reach);
   return out;
 }
 
@@ -148,7 +162,7 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   if (elapsed < 0 || elapsed > SESSION_TTL_MS || !Number.isFinite(tClient)) return { ok: false, reason: 'session' };
   if (nowServer - sess.lastShotAt < SHOT_COOLDOWN_MS) return { ok: false, reason: 'cooldown' };
   if (Math.abs(elapsed - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
-  const animal = fieldAt(sess.seed, sess.maxZone, tClient).find((a) => a.fid === fid);
+  const animal = fieldAt(sess.seed, sess.maxZone, tClient, sess.reach ?? Infinity).find((a) => a.fid === fid);
   if (!animal || sess.killed?.includes(fid)) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
   if (distance > maxShotDistance(range)) return { ok: false, reason: 'range' };
