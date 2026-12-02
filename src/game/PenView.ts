@@ -30,9 +30,8 @@ export class PenView {
     this.app = app;
     this.tagLayer = el('div', 'r-ui');
     app.ui.prepend(this.tagLayer);
-    const p = L.pen;
-    const sz = p.z + p.hz + 1.6;
-    this.signs = ([['cap', p.x - 3], ['fence', p.x + 3]] as const).map(([kind, x]) => {
+    this.signs = ([['cap', L.signs[0]!], ['fence', L.signs[1]!]] as const).map(([kind, at]) => {
+      const x = at.x, sz = at.z;
       const tag = el('div', 'sign-tag outline ui-on');
       tag.addEventListener('pointerup', (e) => { e.preventDefault(); this.buy(kind); });
       this.tagLayer.append(tag);

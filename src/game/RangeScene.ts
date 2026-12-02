@@ -11,8 +11,11 @@ import { maxShotDistance } from '../sim/econ.ts';
 import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
 import { BrickBatch } from '../world/kit';
-import type { GameApp } from './GameApp';
-import { BASE_LAYOUT as L } from './layout';
+import { studGround } from '../world/studTexture';
+import { hashSeed } from '../sim/rng.ts';
+import { maxZoneFor } from '../sim/econ.ts';
+import { BASE_CAMERA_FAR, type GameApp } from './GameApp';
+import { PERCH_X } from './layout';
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -25,9 +28,9 @@ const CANYON_LEN = 2160;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
 // 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산
-const ZONE_GROUND = ['#8fdc6a', '#4fa35a', '#f2cf8a', '#3fbf7f', '#eef6ff', '#6b4f3f', '#f4f8ff', '#5b4a63'];
-const ZONE_WALL = ['#c98b5e', '#7a5c3e', '#e0a86a', '#2f8a5a', '#cfe3f5', '#4a3528', '#bcd7ff', '#3b2f3f'];
-const ZONE_DECOR = ['#ff9ec4', '#2f7d46', '#e9b44c', '#ff4fa3', '#ffffff', '#8bc34a', '#ffe066', '#ff6b3d'];
+const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52'];
+const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338'];
+const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c'];
 const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8'];
 
 const _ray = new THREE.Ray();
@@ -36,6 +39,9 @@ const _c = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _sphere = new THREE.Sphere();
+function shadeHex(hex: string, k: number): string {
+  return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
+}
 /** 바닥 위 표시선: 깊이 쓰기 없이 바닥보다 앞에 그림 (먼 거리 Z-파이팅 방지) */
 function decalMaterial(color: string, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
@@ -47,6 +53,9 @@ export class RangeScene {
   private crowd: AnimalCrowd | null = null;
   private readonly handles = new Map<string, { h: AnimalHandle; mark: number }>();
   private mark = 0;
+  /** 기지에서 보이는 미리보기 동물 시드 (하루마다 바뀜, 서버 판정과 무관한 보기용) */
+  private readonly previewSeed = hashSeed('preview', Math.floor(Date.now() / 86_400_000));
+  private shownSeed = -1;
   /** 이번 세션에 잡은 개체 (화면에서 뺌, 서버도 거부) */
   private readonly caught = new Set<string>();
   private readonly field: FieldAnimal[] = [];
@@ -100,6 +109,8 @@ export class RangeScene {
     this.title = el('div', 'r-title outline', t('range.title'));
     this.uiRoot.append(this.scope, this.title, cross, this.distEl, this.maxTag, zoomBox, fire, leave);
     app.ui.append(this.uiRoot);
+    // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
+    this.build();
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('wheel', (e) => {
@@ -140,10 +151,10 @@ export class RangeScene {
     // 입장 연출 1: 카메라가 캐릭터 뒤에서 문 안으로 돌진 (시야각이 넓어지며 속도감) → 흰 화면
     app.place = 'transition';
     app.hud.setVisible(false);
-    const g = L.gate;
+    // 계단을 따라 저격대 눈높이로 솟구치며 사냥터 쪽으로
     const fly = app.director.move({
-      pos: new THREE.Vector3(g.x, 1.7, g.z - 2),
-      look: new THREE.Vector3(g.x, 1.6, g.z - 40),
+      pos: new THREE.Vector3(PERCH_X, EYE_Y, 0),
+      look: new THREE.Vector3(PERCH_X, EYE_Y - 3, 60),
       fov: 78,
     }, 0.8, { curve: (k) => k * k * k });
     await wait(520);
@@ -153,10 +164,10 @@ export class RangeScene {
     app.director.release();
     app.place = 'range';
     this.introT = 0;
-    app.base.root.visible = app.avatar.root.visible = app.baseCrowd.root.visible = false;
+    // 같은 월드: 기지는 그대로 두고 내 캐릭터만 숨김 (1인칭)
+    app.avatar.root.visible = false;
     app.hud.setVisible(false);
     app.controls.setJoystickEnabled(false);
-    this.root!.visible = true;
     this.yaw = 0;
     this.pitch = -0.1;
     this.zoomInput.max = String(this.maxZoom);
@@ -194,7 +205,6 @@ export class RangeScene {
     this.handles.clear();
     this.session = null;
     this.caught.clear();
-    if (this.root) this.root.visible = false;
     if (this.viewGun) this.viewGun.visible = false;
     this.uiRoot.hidden = true;
     const scene = app.stage.scene;
@@ -205,7 +215,7 @@ export class RangeScene {
       fog.color.copy(this.savedFog.color);
     }
     if (this.savedBg) (scene.background as THREE.Color).copy(this.savedBg);
-    app.stage.camera.far = 400;
+    app.stage.camera.far = BASE_CAMERA_FAR;
     app.stage.camera.near = 0.1;
     app.stage.camera.fov = BASE_FOV;
     app.stage.camera.updateProjectionMatrix();
@@ -258,17 +268,18 @@ export class RangeScene {
     const brickH = 0.096 * S;
     for (const zd of ZONES) {
       const zi = zd.id - 1;
-      const from = zi === 0 ? -10 : zd.distFrom;
+      // 첫 지역은 입구 바로 앞(-6)부터: 기지 바닥(-6까지)과 겹치지 않게
+      const from = zi === 0 ? -6 : zd.distFrom;
       const len = zd.distTo - from + (zi === ZONES.length - 1 ? 60 : 0);
-      const g = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 30, len), new THREE.MeshStandardMaterial({ color: ZONE_GROUND[zi] }));
-      g.rotation.x = -Math.PI / 2;
+      const g = studGround(WALL_X * 2 + 6, len, ZONE_GROUND[zi]!, 1.2);
       g.position.set(0, 0, from + len / 2);
-      g.receiveShadow = true;
       root.add(g);
       for (let z = from; z < from + len; z += brickLen) {
         for (let row = 0; row < 8; row++) {
           const off = row % 2 ? brickLen / 2 : 0;
-          const c = row === 7 ? ZONE_DECOR[zi]! : ZONE_WALL[zi]!;
+          // 체크 무늬 (두 톤) + 맨 위 풀/눈 줄
+          const ci = Math.round(z / brickLen) + row;
+          const c = row === 7 ? ZONE_DECOR[zi]! : ci % 2 ? ZONE_WALL[zi]! : shadeHex(ZONE_WALL[zi]!, 0.88);
           b.add('brick-2x4', -WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
           b.add('brick-2x4', WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
         }
@@ -292,13 +303,9 @@ export class RangeScene {
     }
     // 저격대: 발판 아래 기둥 블록 + 앞 난간 (1인칭 화면 아래쪽에 보임)
     for (let y = 0; y < PERCH_H; y += brickH) {
-      for (const x of [-brickLen / 2, brickLen / 2]) {
-        b.add('brick-2x4', x, y, -2.4, '#8b5a2b', 0, S);
-        b.add('brick-2x4', x, y, -0.2, '#a0522d', 0, S);
-      }
+      b.add('brick-2x4', PERCH_X, y, -1.2, Math.round(y / brickH) % 2 ? '#7a4e33' : '#8a5a3c', Math.PI / 2, S);
     }
-    b.add('plate-2x4', -brickLen / 2, PERCH_H, -1.3, '#c68b59', 0, S);
-    b.add('plate-2x4', brickLen / 2, PERCH_H, -1.3, '#c68b59', 0, S);
+    b.add('plate-2x4', PERCH_X, PERCH_H, -1.2, '#a0703f', Math.PI / 2, S);
     root.add(b.build(kit));
     // 최대 사거리 선
     this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), decalMaterial('#e2445c', 0.85));
@@ -372,10 +379,17 @@ export class RangeScene {
   }
 
   update(dt: number): void {
-    if (!this.active || !this.session || !this.crowd) return;
+    if (!this.crowd) return;
     const app = this.app;
-    // 동물 (연출 중에도 계속 움직임)
-    fieldAtInto(this.field, this.session.seed, this.session.maxZone, this.serverT());
+    // 동물 (기지에서는 미리보기 시드, 사격장에서는 서버 세션 시드). 시드가 바뀌면 무리를 비우고 새로
+    const seed = this.session ? this.session.seed : this.previewSeed;
+    if (seed !== this.shownSeed) {
+      for (const e of this.handles.values()) this.crowd.remove(e.h);
+      this.handles.clear();
+      this.shownSeed = seed;
+    }
+    if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT());
+    else fieldAtInto(this.field, seed, maxZoneFor(app.state.range), Date.now());
     const mark = ++this.mark;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
@@ -395,7 +409,7 @@ export class RangeScene {
     if (this.keys.has('KeyW')) this.setZoom(this.zoom * (1 + dt * 2.5));
     if (this.keys.has('KeyS')) this.setZoom(this.zoom / (1 + dt * 2.5));
     const cam = app.stage.camera;
-    cam.position.set(0, EYE_Y, 0);
+    cam.position.set(PERCH_X, EYE_Y, 0);
     cam.rotation.set(0, 0, 0);
     _v.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     cam.lookAt(_v.add(cam.position));

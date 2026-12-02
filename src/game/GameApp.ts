@@ -17,9 +17,13 @@ import { Hud } from '../ui/Hud';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
-import { BASE_LAYOUT as L } from './layout';
+import { BASE_LAYOUT as L, HUB } from './layout';
 
 const WALK_SPEED = 7;
+export const BASE_CAMERA_FAR = 1000;
+/** 기지 카메라 기본: 조금 눕혀서 입구 너머 사냥터가 보이게 */
+const BASE_PITCH = -0.22;
+const BASE_LOOKUP = 1.6;
 const TRAIN_FLUSH_MS = 1000;
 const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
@@ -50,7 +54,8 @@ export class GameApp {
   place: Place = 'base';
   readonly pos = new THREE.Vector3(L.spawn.x, 0, L.spawn.z);
   readonly velocity = new THREE.Vector3();
-  yaw = Math.PI;
+  /** 0 = +z (사냥터 입구 쪽) */
+  yaw = 0;
   private kick = 0;
   /** 아직 서버에 안 보낸 훈련 클릭 / 보내는 중인 클릭 */
   private pendingClicks = 0;
@@ -94,7 +99,15 @@ export class GameApp {
     this.hud.onLeave = () => this.leaveTraining();
     this.floats = new FloatText(this.ui, this.stage.camera);
     this.lastZoneShown = maxZoneFor(this.state.range);
+    // 기지에서도 입구 너머 사냥터가 멀리까지 보이게
+    const fog = this.stage.scene.fog as THREE.Fog;
+    fog.near = 90;
+    fog.far = 750;
+    this.stage.camera.far = BASE_CAMERA_FAR;
+    this.stage.camera.updateProjectionMatrix();
     this.cam.snapTo(this.yaw + Math.PI);
+    this.cam.pitch = BASE_PITCH;
+    this.cam.lookUp = BASE_LOOKUP;
     if (loaded.offlineGained >= 1) this.hud.showBanner(t('hud.offline', { n: formatNum(loaded.offlineGained) }), 3500);
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
@@ -189,8 +202,8 @@ export class GameApp {
     } else this.cam.toWorld(m.x, m.y, _move);
     this.velocity.copy(_move).multiplyScalar(WALK_SPEED);
     this.pos.addScaledVector(this.velocity, dt);
-    const r = Math.hypot(this.pos.x, this.pos.z);
-    if (r > L.walkRadius) this.pos.multiplyScalar(L.walkRadius / r);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, HUB.walk.x0, HUB.walk.x1);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, HUB.walk.z0, HUB.walk.z1);
     if (_move.lengthSq() > 0.0001) {
       const want = Math.atan2(_move.x, _move.z);
       let d = want - this.yaw;
@@ -254,9 +267,9 @@ export class GameApp {
   /** 기지로 돌아올 때: 문 앞 바깥쪽에 세움 (다시 바로 문에 닿지 않게) */
   returnToBase(): void {
     this.place = 'base';
-    this.pos.set(L.gate.x, 0, L.gate.z + L.gate.reach + 2);
-    this.yaw = 0;
-    // 카메라는 문 쪽(뒤)이 아니라 기지 쪽을 보게: 플레이어 앞에서 기지를 내려다봄
+    // 저격대 계단 아래에서 기지 쪽을 보고 섬 (다시 바로 계단에 닿지 않게 조금 떨어져서)
+    this.pos.set(L.gate.x, 0, L.gate.z - L.gate.reach - 2);
+    this.yaw = Math.PI;
     this.cam.snapTo(0);
     this.wasNear.gate = true;
     this.base.root.visible = this.avatar.root.visible = this.baseCrowd.root.visible = true;
