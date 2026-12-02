@@ -1,0 +1,61 @@
+/**
+ * 서버 RPC 타입 래퍼. Verse8 서버에 붙으면 NetClient, 아니면 같은 서버 코드를 브라우저에서 (LocalServer).
+ * 응답 state는 normalizeState로 한 번 더 통과.
+ */
+import type { PenSlot, GameState } from '../sim/state.ts';
+import { normalizeState } from '../sim/state.ts';
+import { NetClient } from './NetClient';
+import { installLocalRuntime } from './LocalServer';
+
+export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; distance: number; state: GameState };
+export type Fail = { ok: false; reason: string; state?: GameState };
+export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number }
+export type StateReply = { ok: boolean; reason?: string; state: GameState };
+export type PendingAction = { kind: 'replace'; index: number } | { kind: 'sell' };
+
+type Caller = (name: string, args: unknown[]) => Promise<unknown>;
+
+export class Api {
+  mode: 'server' | 'local' = 'local';
+  /** 서버 시각 − 내 시각 (ms, load 때 잼) */
+  clockOffset = 0;
+  private caller: Caller | null = null;
+
+  async init(): Promise<void> {
+    const net = new NetClient();
+    if (net.hasVerse && (await net.connect().catch(() => false))) {
+      this.mode = 'server';
+      this.caller = (name, args) => net.call(name, args);
+      return;
+    }
+    installLocalRuntime();
+    const { Server } = await import('../../server/src/server.ts');
+    const srv = new Server() as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    this.mode = 'local';
+    this.caller = (name, args) => srv[name]!(...args);
+  }
+
+  private async call<T>(name: string, ...args: unknown[]): Promise<T> {
+    if (!this.caller) throw new Error('Api.init() 전');
+    const r = (await this.caller(name, args)) as T & { state?: unknown };
+    if (r && typeof r === 'object' && 'state' in r && r.state !== undefined) r.state = normalizeState(r.state, Date.now() + this.clockOffset);
+    return r;
+  }
+
+  async load(): Promise<{ state: GameState; now: number; offlineGained: number }> {
+    const sent = Date.now();
+    const r = await this.call<{ state: GameState; now: number; offlineGained: number }>('load');
+    this.clockOffset = r.now - (sent + Date.now()) / 2;
+    return r;
+  }
+  train(clicks: number) { return this.call<{ ok: boolean; state: GameState; accepted: number }>('train', clicks); }
+  rangeEnter() { return this.call<{ ok: true; session: SessionInfo } | Fail>('rangeEnter'); }
+  shoot(shotId: string, fid: string, t: number) { return this.call<ShootOk | Fail>('shoot', shotId, fid, t); }
+  buyGun(i: number) { return this.call<StateReply>('buyGun', i); }
+  equipGun(i: number) { return this.call<StateReply>('equipGun', i); }
+  upgradePen() { return this.call<StateReply>('upgradePen'); }
+  upgradeFence() { return this.call<StateReply>('upgradeFence'); }
+  sell(index: number) { return this.call<StateReply>('sell', index); }
+  resolvePending(action: PendingAction) { return this.call<StateReply>('resolvePending', action); }
+  setChar(id: string) { return this.call<StateReply>('setChar', id); }
+}
