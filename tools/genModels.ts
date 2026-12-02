@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { BrickModelDef, BrickName, BrickPart, PartGroup } from '../src/models/modelDef.ts';
 import { GUN_DESIGNS } from './gunDesigns.ts';
+import { eggDesign } from './eggDesign.ts';
 
 type P = Omit<BrickPart, 'color'> & { color?: string };
 class B {
@@ -211,4 +212,6 @@ for (const [dir, list] of [['src/models/animals', animals], ['src/models/guns', 
   mkdirSync(dir, { recursive: true });
   for (const def of list) writeFileSync(`${dir}/${def.id}.json`, JSON.stringify(def));
 }
+mkdirSync('src/models/props', { recursive: true });
+writeFileSync('src/models/props/egg.json', JSON.stringify(eggDesign()));
 console.log(`wrote ${animals.length} animals, ${guns.length} guns`);

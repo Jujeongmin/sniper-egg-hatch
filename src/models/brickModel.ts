@@ -17,6 +17,7 @@ export const PLATE = 0.032;
 
 const ANIMAL_DEFS = import.meta.glob<BrickModelDef>('./animals/*.json', { eager: true, import: 'default' });
 const GUN_DEFS = import.meta.glob<BrickModelDef>('./guns/*.json', { eager: true, import: 'default' });
+const PROP_DEFS = import.meta.glob<BrickModelDef>('./props/*.json', { eager: true, import: 'default' });
 const byId = (m: Record<string, BrickModelDef>): Map<string, BrickModelDef> => new Map(Object.values(m).map((d) => [d.id, d]));
 const animalDefs = byId(ANIMAL_DEFS);
 const gunDefs = byId(GUN_DEFS);
@@ -311,6 +312,25 @@ export function gunGeometry(id: string, kit: Record<BrickName, KitModel>): THREE
 export function makeGun(id: string, kit: Record<BrickName, KitModel>): THREE.Mesh {
   gunMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
   const mesh = new THREE.Mesh(gunGeometry(id, kit), gunMaterial);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+// ---------- 소품 (알) ----------
+
+let eggGeo: THREE.BufferGeometry | null = null;
+
+/** 층층이 쌓은 브릭 알 (흰 계열 정점 색, 재질 color로 등급 색을 곱함). 바닥 = y 0, 키트 단위 */
+export function makeEgg(kit: Record<BrickName, KitModel>): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  if (!eggGeo) {
+    const def = Object.values(PROP_DEFS).find((d) => d.id === 'egg');
+    if (!def) throw new Error('알 모델 없음');
+    eggGeo = buildBrickGeometry(def, kit);
+    eggGeo.deleteAttribute('aPivot');
+    eggGeo.deleteAttribute('aSwing');
+  }
+  // 알은 연출당 하나라 재질을 따로 둠 (등급 색). 연출 객체가 계속 재사용 → 한 번만 생성
+  const mesh = new THREE.Mesh(eggGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
   mesh.castShadow = true;
   return mesh;
 }

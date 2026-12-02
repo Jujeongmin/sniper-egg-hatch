@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
 import { animalById, type Rarity } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
@@ -20,13 +20,11 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   common: '#b8c0cc', uncommon: '#6cd26a', rare: '#4aa3ff', epic: '#b06cff', legendary: '#ffb020', mythic: '#ff4fa3',
 };
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const EGG_BRICKS = 60;
 const SHARDS = 36;
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
-const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 
@@ -45,8 +43,7 @@ export class Reveal {
   private readonly income: HTMLElement;
   private readonly cont: HTMLElement;
   private readonly flash: HTMLElement;
-  private readonly egg: THREE.InstancedMesh;
-  private readonly eggOffsets: THREE.Vector3[] = [];
+  private readonly egg: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly shards: THREE.InstancedMesh;
   private readonly shardVel: THREE.Vector3[] = [];
   private readonly shardPos: THREE.Vector3[] = [];
@@ -83,18 +80,11 @@ export class Reveal {
     this.ui.append(el('div', 'rv-bar top'), el('div', 'rv-bar bot'), this.flash, this.luck, this.dice, this.slash, this.odds, this.size, this.name, this.income, this.cont);
     app.ui.append(this.ui);
     this.ui.addEventListener('pointerup', () => this.clickResolve?.());
-    // 알: 2x2 브릭을 타원체 껍질 위에 (키트 지오메트리·재질 공유, 인스턴스 색)
-    const kitB = app.kit['brick-2x2'];
-    this.egg = new THREE.InstancedMesh(kitB.geometry, kitB.material, EGG_BRICKS);
-    for (let i = 0; i < EGG_BRICKS; i++) {
-      const y = 1 - (i + 0.5) / EGG_BRICKS * 2;
-      const r = Math.sqrt(1 - y * y);
-      const a = i * 2.39996;
-      this.eggOffsets.push(new THREE.Vector3(Math.cos(a) * r * 0.75, y * (y > 0 ? 1.05 : 0.9) + 1, Math.sin(a) * r * 0.75));
-    }
+    // 알: 층층이 쌓은 브릭 알 (tools/eggDesign.ts), 재질 색 = 등급 색
+    this.egg = makeEgg(app.kit);
     this.egg.visible = false;
-    this.egg.frustumCulled = false;
     app.stage.scene.add(this.egg);
+    const kitB = app.kit['brick-2x2'];
     this.shards = new THREE.InstancedMesh(kitB.geometry, kitB.material, SHARDS);
     for (let i = 0; i < SHARDS; i++) { this.shardVel.push(new THREE.Vector3()); this.shardPos.push(new THREE.Vector3()); }
     this.shards.visible = false;
@@ -153,19 +143,15 @@ export class Reveal {
     this.show(this.slash, false);
     // 3) 알 + 1/N + 크기
     this.animalScale = RANGE_ANIMAL_SCALE * sizeScale;
-    const eggScale = this.animalScale * 0.7;
-    _c.set(rarityColor);
-    for (let i = 0; i < EGG_BRICKS; i++) {
-      const o = this.eggOffsets[i]!;
-      _q.setFromEuler(_e.set(0, i, 0));
-      this.egg.setMatrixAt(i, _m.compose(_p.set(this.at.x + o.x * eggScale, o.y * eggScale, this.at.z + o.z * eggScale), _q, _s.setScalar(eggScale * 1.5)));
-      this.egg.setColorAt(i, _c.clone().offsetHSL(0, 0, (i % 3) * 0.06 - 0.06));
-    }
-    this.egg.instanceMatrix.needsUpdate = true;
-    if (this.egg.instanceColor) this.egg.instanceColor.needsUpdate = true;
+    // 알 높이 ≈ 동물 키의 1.2배 (키트 단위 알 높이 0.86)
+    const eggScale = this.animalScale * ANIMAL_WORLD_SCALE * 0.75;
+    this.egg.material.color.set(rarityColor);
+    this.egg.scale.setScalar(eggScale);
+    this.egg.position.copy(this.at);
+    this.egg.rotation.set(0, 0, 0);
     this.egg.visible = true;
     this.eggShake = 0;
-    this.cam.look.set(this.at.x, eggScale, this.at.z);
+    this.cam.look.set(this.at.x, eggScale * 0.45, this.at.z);
     this.show(this.luck, false);
     this.show(this.odds, true);
     this.odds.style.color = rarityColor;
@@ -187,8 +173,8 @@ export class Reveal {
     requestAnimationFrame(() => this.flash.classList.remove('on'));
     this.egg.visible = false;
     for (let i = 0; i < SHARDS; i++) {
-      this.shardPos[i]!.set(this.at.x, eggScale, this.at.z);
-      this.shardVel[i]!.set((Math.random() - 0.5) * 10, 4 + Math.random() * 7, (Math.random() - 0.5) * 10).multiplyScalar(eggScale * 0.45);
+      this.shardPos[i]!.set(this.at.x, eggScale * 0.45, this.at.z);
+      this.shardVel[i]!.set((Math.random() - 0.5) * 10, 4 + Math.random() * 7, (Math.random() - 0.5) * 10).multiplyScalar(this.animalScale * 0.45);
       this.shards.setColorAt(i, _c.set(i % 2 ? rarityColor : '#ffffff'));
     }
     if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
@@ -243,7 +229,10 @@ export class Reveal {
       if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
     }
     if (this.egg.visible && this.eggShake > 0) {
-      this.egg.position.set(Math.sin(performance.now() * 0.06) * 0.06 * this.eggShake, 0, 0);
+      // 점점 세게 흔들림 (좌우로 기울고 살짝 뜀)
+      const k = this.eggShake, tt = performance.now() * 0.001;
+      this.egg.rotation.z = Math.sin(tt * (14 + k * 26)) * 0.2 * k;
+      this.egg.position.set(this.at.x, Math.abs(Math.sin(tt * 12)) * 0.15 * k * this.animalScale, this.at.z);
     }
     if (this.shardT >= 0) {
       this.shardT += dt;

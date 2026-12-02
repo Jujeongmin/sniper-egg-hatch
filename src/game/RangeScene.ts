@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, makeGun, type AnimalHandle } from '../models/brickModel';
 import type { SessionInfo, ShootOk } from '../net/Api';
 import { GUNS, ZONES } from '../sim/content.ts';
 import { maxShotDistance } from '../sim/econ.ts';
@@ -18,7 +18,9 @@ const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)
 
 /** 사격장에서는 멀리서도 보이게 동물을 키움 */
 export const RANGE_ANIMAL_SCALE = 2;
-const EYE_Y = 1.6;
+/** 저격대 높이: 협곡 입구의 높은 발판에서 아래 동물을 내려다보며 쏨 (참고작 구도) */
+const PERCH_H = 8;
+const EYE_Y = PERCH_H + 1.6;
 const CANYON_LEN = 1360;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
@@ -66,6 +68,10 @@ export class RangeScene {
   private introT = 1;
   private exiting = false;
   private readonly title: HTMLElement;
+  /** 1인칭 손에 든 총 (카메라 자식) */
+  private viewGun: THREE.Object3D | null = null;
+  private viewGunId = -1;
+  private gunKick = 0;
   /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
   onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
   onExit: (() => void) | null = null;
@@ -151,7 +157,7 @@ export class RangeScene {
     app.controls.setJoystickEnabled(false);
     this.root!.visible = true;
     this.yaw = 0;
-    this.pitch = -0.02;
+    this.pitch = -0.1;
     this.zoomInput.max = String(this.maxZoom);
     this.setZoom(1);
     this.uiRoot.hidden = false;
@@ -188,6 +194,7 @@ export class RangeScene {
     this.session = null;
     this.caught.clear();
     if (this.root) this.root.visible = false;
+    if (this.viewGun) this.viewGun.visible = false;
     this.uiRoot.hidden = true;
     const scene = app.stage.scene;
     if (this.savedFog) {
@@ -206,6 +213,26 @@ export class RangeScene {
     this.onExit?.();
     this.exiting = false;
     await app.director.fade(false, '#000000', 320);
+  }
+
+  /** 1인칭 총: 오른쪽 아래, 쏘면 뒤로 튐, 확대(스코프) 중엔 숨김 */
+  private updateViewGun(dt: number): void {
+    const cam = this.app.stage.camera;
+    if (cam.parent !== this.app.stage.scene) this.app.stage.scene.add(cam);
+    const id = this.app.state.gun;
+    if (id !== this.viewGunId) {
+      this.viewGun?.removeFromParent(); // 지오메트리·재질은 총 캐시 공유 → dispose 안 함
+      this.viewGun = makeGun(GUNS[id]!.model, this.app.kit);
+      this.viewGun.scale.setScalar(0.62);
+      this.viewGun.castShadow = false;
+      cam.add(this.viewGun);
+      this.viewGunId = id;
+    }
+    const g = this.viewGun!;
+    this.gunKick = Math.max(0, this.gunKick - dt * 6);
+    g.visible = this.app.place === 'range' && this.zoom <= 1.5;
+    g.position.set(0.34, -0.29 + this.gunKick * 0.04, -0.78 + this.gunKick * 0.12);
+    g.rotation.set(0.05 + this.gunKick * 0.25, 0.1, 0);
   }
 
   /** 연출이 끝나고 다시 사격 */
@@ -238,9 +265,9 @@ export class RangeScene {
       g.receiveShadow = true;
       root.add(g);
       for (let z = from; z < from + len; z += brickLen) {
-        for (let row = 0; row < 4; row++) {
+        for (let row = 0; row < 8; row++) {
           const off = row % 2 ? brickLen / 2 : 0;
-          const c = row === 3 ? ZONE_DECOR[zi]! : ZONE_WALL[zi]!;
+          const c = row === 7 ? ZONE_DECOR[zi]! : ZONE_WALL[zi]!;
           b.add('brick-2x4', -WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
           b.add('brick-2x4', WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
         }
@@ -262,6 +289,15 @@ export class RangeScene {
         root.add(line);
       }
     }
+    // 저격대: 발판 아래 기둥 블록 + 앞 난간 (1인칭 화면 아래쪽에 보임)
+    for (let y = 0; y < PERCH_H; y += brickH) {
+      for (const x of [-brickLen / 2, brickLen / 2]) {
+        b.add('brick-2x4', x, y, -2.4, '#8b5a2b', 0, S);
+        b.add('brick-2x4', x, y, -0.2, '#a0522d', 0, S);
+      }
+    }
+    b.add('plate-2x4', -brickLen / 2, PERCH_H, -1.3, '#c68b59', 0, S);
+    b.add('plate-2x4', brickLen / 2, PERCH_H, -1.3, '#c68b59', 0, S);
     root.add(b.build(kit));
     // 최대 사거리 선
     this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), decalMaterial('#e2445c', 0.85));
@@ -310,6 +346,7 @@ export class RangeScene {
     const now = performance.now();
     if (now - this.lastShot < SHOT_COOLDOWN_MS) return;
     this.lastShot = now;
+    this.gunKick = 1;
     const p = this.pick();
     if (!p) { this.app.hud.toast(t('range.missed')); return; }
     if (p.dist > maxShotDistance(this.app.state.range)) { this.app.hud.toast(t('range.tooFar')); return; }
@@ -348,12 +385,12 @@ export class RangeScene {
       this.crowd.setMoving(e.h, a.moving ? 1 : 0);
     }
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
-    if (app.place !== 'range') return;
+    if (app.place !== 'range') { if (this.viewGun) this.viewGun.visible = false; return; }
     // 조준
     const look = app.controls.drainLook(_look);
     const sens = 1 / this.zoom;
     this.yaw = THREE.MathUtils.clamp(this.yaw - look.x * sens, -0.9, 0.9);
-    this.pitch = THREE.MathUtils.clamp(this.pitch - look.y * sens, -0.5, 0.3);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - look.y * sens, -0.75, 0.2);
     if (this.keys.has('KeyW')) this.setZoom(this.zoom * (1 + dt * 2.5));
     if (this.keys.has('KeyS')) this.setZoom(this.zoom / (1 + dt * 2.5));
     const cam = app.stage.camera;
@@ -369,6 +406,7 @@ export class RangeScene {
     }
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.scope.classList.toggle('on', this.zoom > 1.5);
+    this.updateViewGun(dt);
     for (const _tap of app.controls.drainTaps()) void this.fire();
     // 조준한 동물 거리
     const p = this.pick();
