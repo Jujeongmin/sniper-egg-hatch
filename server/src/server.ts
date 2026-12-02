@@ -4,12 +4,13 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { adLeftToday, adWaitMs, applyAdReward, isAdPlacement, recordAd, type AdBook } from '../../src/sim/ads.ts';
+import { worldPhase } from '../../src/sim/world.ts';
 import { claimQuestTier, LUCK_EGG_MULT, newQuestBook, progressQuests, questBookFor, rerollQuest, type QuestBook } from '../../src/sim/quests.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
@@ -35,13 +36,19 @@ interface Stored {
   quests?: QuestBook;
   /** 행운 알: 남은 횟수 (다음 포획 행운 x10) */
   luckEgg?: number;
+  /** 무료 상자 마지막으로 받은 시각 */
+  freeAt?: number;
 }
 
 const AD_STATUS_URL = 'https://ads-verifier.verse8.io/ads/status?requestId=';
 
 // 서버 런타임에 fetch·setTimeout이 있는지는 실행 때 확인 (타입 정의에는 없음)
 type FetchLike = (url: string) => Promise<{ status: number; json(): Promise<unknown> }>;
-const rt = globalThis as unknown as { fetch?: FetchLike; setTimeout?: (fn: () => void, ms: number) => unknown; __V8_LOCAL_ADS?: boolean };
+const rt = globalThis as unknown as { fetch?: FetchLike; setTimeout?: (fn: () => void, ms: number) => unknown; __V8_LOCAL_ADS?: boolean; __V8_ALWAYS_DAY?: boolean };
+/** 밤 판정 (서버 테스트는 __V8_ALWAYS_DAY로 늘 낮: 실제 시계가 밤일 때 테스트가 흔들리지 않게) */
+function isNight(now: number): boolean {
+  return rt.__V8_ALWAYS_DAY !== true && worldPhase(now).night;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => { if (rt.setTimeout) rt.setTimeout(r, ms); else r(); });
@@ -143,6 +150,23 @@ export class Server {
     });
   }
 
+  /** 무료 상자: 다음에 받을 수 있는 시각 */
+  async freeInfo(): Promise<{ ok: true; now: number; next: number }> {
+    const st = ((await $global.getMyState()) || {}) as Stored;
+    return { ok: true, now: Date.now(), next: (st.freeAt ?? 0) + FREE_CHEST_MS };
+  }
+
+  /** 무료 상자 받기 (15분마다) */
+  async claimFree(): Promise<{ ok: boolean; coins?: number; next: number; state?: GameState }> {
+    return withState<{ ok: boolean; coins?: number; next: number; state?: GameState }>((s, st, now) => {
+      const next = (st.freeAt ?? 0) + FREE_CHEST_MS;
+      if (now < next) return { out: { ok: false, next, state: s } };
+      const coins = freeChestCoins(s);
+      const ns = { ...s, coins: s.coins + coins };
+      return { out: { ok: true, coins, next: now + FREE_CHEST_MS, state: ns }, save: ns, extra: { freeAt: now } };
+    });
+  }
+
   /** 일일 퀘스트 보기 (오늘 것이 없으면 새로 뽑아 저장) */
   async questInfo(): Promise<{ ok: true; now: number; quests: QuestBook; luckEgg: number }> {
     return withState((s, st, now) => {
@@ -191,6 +215,8 @@ export class Server {
   async rangeEnter(): Promise<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail> {
     return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail>((s, st, now) => {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
+      // 밤에는 사격장이 닫힘 (참고작)
+      if (isNight(now)) return { out: { ok: false, reason: 'night', state: s } };
       const id = `${$sender.account}:${now}`;
       // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
       const seed = fieldSeed(now);
@@ -217,7 +243,9 @@ export class Server {
       const { dice, luck: diceLuck } = rollDice(rng);
       const egg = (st.luckEgg ?? 0) > 0;
       const luck = egg ? diceLuck * LUCK_EGG_MULT : diceLuck;
-      const roll = rollCatch(rng, c.animal.species, luck);
+      const wp = worldPhase(now);
+      if (isNight(now)) return { out: { ok: false, reason: 'night', state: s } };
+      const roll = rollCatch(rng, c.animal.species, luck, wp.event === 'golden_sun');
       const quests = progressQuests(questBookFor(st.quests, $sender.account, now, maxZone(s)), roll.slot);
       let next = placeCatch(s, roll.slot);
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));

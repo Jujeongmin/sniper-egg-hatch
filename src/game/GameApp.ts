@@ -270,7 +270,13 @@ export class GameApp {
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
     let taps = this.controls.drainTaps();
     // 동물을 안고 있으면 탭 = 놓기
-    if (this.carry && taps.length > 0) { this.placeReq = true; taps = []; }
+    if (this.carry && taps.length > 0) {
+      const tp = taps[taps.length - 1]!;
+      const g = this.groundAt(tp.x, tp.y);
+      if (g) this.aimGround = g;
+      this.placeReq = true;
+      taps = [];
+    }
     // 월드 버튼(표지판)을 맞힌 탭은 먼저 처리하고 나머지만 훈련으로
     if (taps.length > 0 && !this.training && this.tapHandler) taps = taps.filter((tp) => !this.tapHandler!(tp));
     const inRing = Math.hypot(this.pos.x - (L.dummy.x + L.dummy.dx * L.dummy.seat), this.pos.z - (L.dummy.z + L.dummy.dz * L.dummy.seat)) < 1.6;
@@ -489,6 +495,7 @@ export class GameApp {
     this.hud.setHotbarAnimal(portraitImg(slot.animal));
     if (!this.placeKeyHooked) {
       this.placeKeyHooked = true;
+      window.addEventListener('pointermove', (e) => { if (this.carry && e.pointerType === 'mouse') this.aimGround = this.groundAt(e.clientX, e.clientY); });
       window.addEventListener('keydown', (e) => { if (this.carry && (e.code === 'KeyE' || e.code === 'Space')) this.placeReq = true; });
     }
   }
@@ -515,7 +522,9 @@ export class GameApp {
       this.baseCrowd.setMoving(c.h, 0);
       // 놓을 자리 (참고작): 캐릭터 앞 바닥 원. 울타리 안이면 흰색(놓을 수 있음), 밖이면 빨간색. 탭·클릭·E로 놓음
       const p = L.pen;
-      const rx = this.pos.x + Math.sin(this.yaw) * 1.8, rz = this.pos.z + Math.cos(this.yaw) * 1.8;
+      // 놓을 자리 = 마우스(또는 탭)가 가리키는 바닥 (없으면 캐릭터 앞)
+      let rx = this.pos.x + Math.sin(this.yaw) * 1.8, rz = this.pos.z + Math.cos(this.yaw) * 1.8;
+      if (this.aimGround) { rx = this.aimGround.x; rz = this.aimGround.z; }
       const ok = Math.abs(rx - p.x) < p.hx - 0.7 && Math.abs(rz - p.z) < p.hz - 0.7;
       const ring = this.placeRing();
       ring.visible = true;
@@ -551,6 +560,22 @@ export class GameApp {
 
   /** 놓기 요청 (탭·클릭·E) */
   private placeReq = false;
+  /** 마우스·탭이 가리키는 바닥 (안고 있을 때만 계산) */
+  private aimGround: THREE.Vector3 | null = null;
+  private readonly ray = new THREE.Raycaster();
+
+  /** 화면 좌표 → 바닥(y=0) 점 */
+  private groundAt(sx: number, sy: number): THREE.Vector3 | null {
+    const r = this.stage.renderer.domElement.getBoundingClientRect();
+    _v.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1, 0.5);
+    this.ray.setFromCamera(_v as unknown as THREE.Vector2, this.stage.camera);
+    const d = this.ray.ray.direction;
+    if (d.y > -0.01) return null;
+    const k = -this.ray.ray.origin.y / d.y;
+    const p = this.ray.ray.origin.clone().addScaledVector(d, k);
+    // 너무 멀면 무시 (캐릭터 근처 20m)
+    return Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 20 ? p : null;
+  }
   private placeKeyHooked = false;
   private ring: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
 

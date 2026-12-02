@@ -31,6 +31,8 @@ async function mine(server: any, account: string, roomId = ROOM): Promise<any> {
   return st.users.find((u: any) => u.account === account);
 }
 
+(globalThis as any).__V8_ALWAYS_DAY = true;
+
 describe('hub rooms and seats', () => {
   test('hubFind reserves a room and reuses it', async (server) => {
     server.connect({ account: 'finder', roomId: '__no_room__' });

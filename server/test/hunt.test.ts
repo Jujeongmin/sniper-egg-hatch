@@ -11,6 +11,8 @@ async function seedSave(account: string, save: Record<string, unknown>): Promise
   await $global.updateUserState(account, { save: { v: 1, lastSeen: Date.now(), ...save } });
 }
 
+(globalThis as any).__V8_ALWAYS_DAY = true;
+
 describe('load', () => {
   test('new account gets new state', async (server) => {
     server.connect({ account: 'fresh' });
@@ -189,5 +191,16 @@ describe('daily quests', () => {
     expect((await server.questClaim(1)).ok).toBe(false);
     const b = await server.questInfo();
     expect(b.quests.list[0].rerolled).toBe(true);
+  });
+});
+
+describe('free chest', () => {
+  test('claim once, then wait', async (server) => {
+    server.connect({ account: 'chest' });
+    await server.load();
+    const a = await server.claimFree();
+    expect(a.ok).toBe(true);
+    expect(a.coins >= 300).toBe(true);
+    expect((await server.claimFree()).ok).toBe(false);
   });
 });

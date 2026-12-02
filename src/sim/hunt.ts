@@ -5,6 +5,7 @@
 import { ANIMALS, MUTATIONS, MUTATION_IDS, SIZES, SIZE_IDS, ZONES, animalById, type AnimalDef, type Mutation, type Size } from './content.ts';
 import { maxShotDistance } from './econ.ts';
 import { hashSeed, mulberry32 } from './rng.ts';
+import { worldPhase } from './world.ts';
 import type { PenSlot } from './state.ts';
 
 export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
@@ -19,9 +20,9 @@ export const EPOCH_MS = 20_000;
 /** 사격 구역 반폭 (m): 참고작처럼 넓게 */
 export const FIELD_HALF_WIDTH = 16;
 
-/** 사격장 동물 배치 시드: 하루(UTC)마다 하나, 모든 사람 같음 (기지에서 미리 보던 동물이 들어가도 그대로) */
+/** 사격장 동물 배치 시드: 낮마다 하나 (참고작: 밤이 지나면 동물이 새로 나옴), 모든 사람 같음 */
 export function fieldSeed(now: number): number {
-  return hashSeed('field', Math.floor(now / 86_400_000));
+  return hashSeed('field', worldPhase(now).period);
 }
 
 export interface FieldAnimal { fid: string; zone: number; species: string; x: number; z: number; heading: number; moving: boolean }
@@ -112,11 +113,13 @@ function pickWeighted<K extends string>(ids: readonly K[], table: Record<K, { we
 }
 
 /** 맞힌 종의 크기·변이 뽑기. oneIn = 1 / (지역 안 종 확률 × 크기 기본 확률 × 변이 기본 확률) */
-export function rollCatch(rng: () => number, species: string, luck: number): { slot: PenSlot; oneIn: number } {
+/** golden = 황금 태양 이벤트: 잡은 동물 절반은 최소 금 (참고작 "Half of all catches are at least Gold") */
+export function rollCatch(rng: () => number, species: string, luck: number, golden = false): { slot: PenSlot; oneIn: number } {
   const a = animalById(species);
   if (!a) throw new Error(`unknown species ${species}`);
   const size: Size = pickWeighted(SIZE_IDS, SIZES, luck, rng());
-  const mutation: Mutation = pickWeighted(MUTATION_IDS, MUTATIONS, luck, rng());
+  let mutation: Mutation = pickWeighted(MUTATION_IDS, MUTATIONS, luck, rng());
+  if (golden && rng() < 0.5 && MUTATION_IDS.indexOf(mutation) < MUTATION_IDS.indexOf('gold')) mutation = 'gold';
   const p = (a.weight / zoneWeight[a.zone - 1]!) * SIZES[size].weight * MUTATIONS[mutation].weight;
   return { slot: { animal: species, size, mutation }, oneIn: Math.max(1, Math.round(1 / p)) };
 }

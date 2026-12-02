@@ -87,6 +87,12 @@ export function upgradeTarget(s: GameState): EconResult {
   return { ok: true, state: { ...s, coins: s.coins - c, targetTier: (s.targetTier ?? 0) + 1 } };
 }
 
+/** 무료 상자 (참고작 FREE): 15분마다, 초당 수익 5분치 (최소 300) */
+export const FREE_CHEST_MS = 15 * 60_000;
+export function freeChestCoins(s: GameState): number {
+  return Math.max(300, Math.round(incomePerSec(s) * 300));
+}
+
 export function fenceTierCost(tier: number): number {
   return Math.round(500 * 4 ** tier);
 }

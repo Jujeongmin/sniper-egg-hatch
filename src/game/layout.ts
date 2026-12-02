@@ -88,6 +88,8 @@ export interface BaseLayout {
   sell: { x: number; z: number; reach: number };
   /** 현상금 사냥꾼 (일일 퀘스트): 사격장 가장자리 왼쪽 벽 앞 */
   quest: { x: number; z: number; reach: number };
+  /** 무료 상자: 사격장 가장자리 오른쪽 */
+  free: { x: number; z: number; reach: number };
 }
 
 function layoutFor(i: number): BaseLayout {
@@ -106,6 +108,7 @@ function layoutFor(i: number): BaseLayout {
     // 동물 팔기: 입구 왼쪽 앞 (총 상점과 마주 봄)
     sell: { x: -9.6, z: -15, reach: 1.7 },
     quest: { x: -24, z: -9.5, reach: 2.6 },
+    free: { x: 24, z: -9.5, reach: 2.4 },
   };
 }
 

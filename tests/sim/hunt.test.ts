@@ -106,3 +106,18 @@ test('starter range reaches a good share of zone-1 animals', () => {
   }
   assert.ok(inReach / total >= 0.4, `only ${inReach}/${total} in reach`);
 });
+
+test('world cycle: night closes, new day = new field, golden sun forces gold half the time', async () => {
+  const w = await import('../../src/sim/world.ts');
+  const day = w.worldPhase(5 * w.CYCLE_MS + 1000);
+  const night = w.worldPhase(5 * w.CYCLE_MS + w.DAY_MS + 1000);
+  assert.equal(day.night, false);
+  assert.equal(night.night, true);
+  const h = await import('../../src/sim/hunt.ts');
+  assert.notEqual(h.fieldSeed(5 * w.CYCLE_MS), h.fieldSeed(6 * w.CYCLE_MS));
+  let r = 3;
+  const rng = (): number => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  let gold = 0;
+  for (let i = 0; i < 4000; i++) if (h.rollCatch(rng, 'bunny', 1, true).slot.mutation === 'gold') gold++;
+  assert.ok(gold / 4000 > 0.45, String(gold));
+});

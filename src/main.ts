@@ -14,6 +14,8 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { AdShop } from './ui/AdShop';
 import { SellPanel } from './ui/SellPanel';
 import { QuestPanel } from './ui/QuestPanel';
+import { WorldClock } from './game/WorldClock';
+import { FreeChest } from './game/FreeChest';
 import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
@@ -81,7 +83,15 @@ async function boot(): Promise<void> {
   const gear = button('', () => settings.open(), 'h-gear ui-on');
   gear.append(icon('gear'), el('span', 'outline', t('set.title')));
   app.hud.root.append(gear);
-  app.onGate = () => { if (!pending.openIfPending()) void range.enter(); };
+  // 낮·밤 (참고작): 밤에는 사격장이 닫힘, 낮이 되면 다시 열리고 동물이 새로 나옴
+  const clock = new WorldClock(app);
+  new FreeChest(app);
+  clock.onNight = () => { if (app.place === 'range') void range.exit(); app.hud.showBanner(t('world.closed'), 2600); };
+  clock.onDay = () => app.hud.showBanner(t('world.open'), 2600);
+  app.onGate = () => {
+    if (clock.phase.night) { app.hud.toast(t('world.nightGate')); return; }
+    if (!pending.openIfPending()) void range.enter();
+  };
   pending.openIfPending();
   const reveal = new Reveal(app);
   range.onCatch = async (r, hit, from) => {

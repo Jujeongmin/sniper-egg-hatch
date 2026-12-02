@@ -89,5 +89,7 @@ export class Api {
   questInfo() { return this.call<{ ok: true; now: number; quests: QuestBook; luckEgg: number }>('questInfo'); }
   questReroll(i: number) { return this.call<{ ok: boolean; quests?: QuestBook }>('questReroll', i); }
   questClaim(tier: number) { return this.call<{ ok: boolean; state?: GameState; quests?: QuestBook; luckEgg?: number }>('questClaim', tier); }
+  freeInfo() { return this.call<{ ok: true; now: number; next: number }>('freeInfo'); }
+  claimFree() { return this.call<{ ok: boolean; coins?: number; next: number; state?: GameState }>('claimFree'); }
   adInfo() { return this.call<{ ok: true; now: number; ads: AdBook | null }>('adInfo'); }
 }

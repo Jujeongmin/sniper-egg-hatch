@@ -182,7 +182,8 @@ export class RangeScene {
   private startAutoZoom(): void {
     const max = maxShotDistance(this.app.state.range);
     const dz = max - EYE_Z;
-    const z1 = Math.min(this.maxZoom, Math.max(1, max / 42));
+    // 참고작: 줌 막대가 끝까지 올라가며 최대 사거리 선까지 당겨 봄 (총의 최대 배율)
+    const z1 = this.maxZoom;
     const p1 = -Math.atan2(EYE_Y - RANGE_Y, dz);
     this.autoZoom = { t: 0, z0: this.zoom, z1, p0: this.pitch, p1 };
   }
@@ -507,6 +508,8 @@ export class RangeScene {
         return;
       }
       this.app.place = 'reveal';
+      document.body.classList.remove('fps-aim');
+      this.app.controls.releaseLock();
       this.onCatch?.(r, hit, this.app.stage.camera.position.clone());
     } catch {
       this.app.hud.toast(t('range.busy'));
@@ -643,7 +646,13 @@ export class RangeScene {
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
     // 기지에서도 보이게 (미리보기 동물 포함)
     this.updateSparkles();
-    if (app.place !== 'range') { if (this.viewGun) this.viewGun.visible = false; return; }
+    if (app.place !== 'range') {
+      if (this.viewGun) this.viewGun.visible = false;
+      // 사격이 끝나면 마우스를 다시 풀어 줌 (숨긴 커서·포인터 잠금)
+      document.body.classList.remove('fps-aim');
+      app.controls.releaseLock();
+      return;
+    }
     // 조준 (던져 받기가 끝나면 한 번 자동 확대)
     if (this.autoPending && this.tossT >= 1) { this.autoPending = false; this.startAutoZoom(); }
     this.updateAutoZoom(dt);

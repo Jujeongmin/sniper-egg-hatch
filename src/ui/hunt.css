@@ -385,3 +385,18 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .btn.small.blue { background: linear-gradient(180deg, #74c0fc, #1c7ed6); color: #fff; }
 .sell-row { display: flex; gap: 1.6vh; align-items: center; justify-content: center; }
 .sell-row .btn.off { filter: grayscale(.8); }
+/* 카드 버튼을 늘 카드 맨 아래에 (이름 줄 수가 달라도 PICK UP·SELL 높이가 맞게) */
+.pen-card { display: flex; flex-direction: column; align-items: center; }
+.pen-card > .ma-btns, .pen-card > .btn { margin-top: auto; }
+.pen-card .nm { min-height: 2.4em; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+/* 낮·밤 (참고작: 오른쪽 아래 해 아이콘 + 시간, 위에 이벤트 카드) */
+.night-veil { position: absolute; inset: 0; pointer-events: none; background: #0b1238; mix-blend-mode: multiply; opacity: 0; }
+.night-veil.golden { background: #ffb020; mix-blend-mode: soft-light; opacity: .35 !important; }
+.wc-box { position: absolute; right: 1.2vw; bottom: 1.4vh; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.wc-ico .ico { width: 7vh; height: 7vh; filter: drop-shadow(0 .4vh 0 rgba(0,0,0,.3)); }
+.wc-time { font-size: 2.6vh; background: rgba(20,24,40,.7); border-radius: 1.2vh; padding: .2vh 1.2vh; margin-top: -1vh; }
+.wc-card { position: absolute; right: 10vh; bottom: 1.6vh; background: rgba(24,28,44,.92); border: .35vh solid #0d1020; border-radius: 2vh; padding: 1vh 2vh; text-align: center; max-width: 44vh; pointer-events: none; }
+.wc-card-title { color: #ffb020; font-size: 2.4vh; }
+.wc-card-body { font-size: 1.9vh; }
+.free-main { color: #ffd34d; font-size: 3.4vh; }
