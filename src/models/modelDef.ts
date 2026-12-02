@@ -8,7 +8,7 @@ export const PART_GROUPS: readonly PartGroup[] = ['body', 'legA', 'legB', 'head'
 
 export interface BrickPart {
   brick: BrickName;
-  /** 스터드 단위 (0.5 배수), 브릭 가운데 */
+  /** 스터드 단위 (0.25 배수), 브릭 가운데 */
   x: number;
   z: number;
   /** 플레이트 단위 (정수, 브릭 = 3), 브릭 바닥 */
@@ -29,8 +29,8 @@ export function validateModel(def: BrickModelDef): string[] {
   if (def.parts.length < 1 || def.parts.length > 400) errs.push(`parts count ${def.parts.length}`);
   def.parts.forEach((p, i) => {
     if (!BRICK_NAMES.includes(p.brick)) errs.push(`${i}: brick ${p.brick}`);
-    if (!Number.isInteger(p.x * 2) || !Number.isInteger(p.z * 2)) errs.push(`${i}: x/z not half-stud`);
-    if (!Number.isInteger(p.y)) errs.push(`${i}: y not integer`);
+    if (!Number.isInteger(p.x * 4) || !Number.isInteger(p.z * 4)) errs.push(`${i}: x/z not quarter-stud`);
+    if (!Number.isInteger(p.y * 4)) errs.push(`${i}: y not quarter-plate`);
     if (!/^#[0-9a-f]{6}$/i.test(p.color)) errs.push(`${i}: color ${p.color}`);
     if (p.rotY !== undefined && ![0, 1, 2, 3].includes(p.rotY)) errs.push(`${i}: rotY`);
     if (p.group !== undefined && !PART_GROUPS.includes(p.group)) errs.push(`${i}: group`);

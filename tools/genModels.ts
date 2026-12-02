@@ -31,6 +31,22 @@ class B {
 }
 
 const BLACK = '#2b2b33';
+const CHEEK = '#ff9eb5';
+const EAR_IN = '#ffc2d1';
+/** 색을 어둡게 (발굽·발바닥) */
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number): string => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0');
+  return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255);
+}
+/** 눈 한 쌍: 흰자 + 눈동자 + 반짝임 (머리 앞면에 반쯤 박힘) */
+function eyes(b: B, y: number, z: number, x = 0.5, big = false, group: PartGroup = 'head'): void {
+  for (const sx of [-x, x]) {
+    b.add('round-1x1', sx, y, z, { color: WHITE, group, scale: big ? 0.7 : 0.55 });
+    b.add('round-1x1', sx, y + 0.25, z + (big ? 0.25 : 0.25), { color: BLACK, group, scale: big ? 0.45 : 0.35 });
+    b.add('round-1x1', sx + 0.25, y + 1, z + 0.5, { color: WHITE, group, scale: 0.25 });
+  }
+}
 const WHITE = '#fffaf0';
 
 interface Quad {
@@ -47,6 +63,8 @@ interface Quad {
   earColor?: string;
   tail?: 'puff' | 'long' | 'big' | 'curl' | 'stripe' | 'none';
   tailColor?: string;
+  foot?: string;
+  cheeks?: boolean;
   extra?: (b: B, k: { legTop: number; bodyTop: number; headY: number; headTop: number; front: number; back: number }) => void;
 }
 
@@ -60,10 +78,11 @@ function quadruped(id: string, o: Quad): BrickModelDef {
   const legZ = long ? 1.5 : 0.5;
   const legColor = o.legColor ?? o.color;
   // 다리: 앞왼·뒤오 = legA, 앞오·뒤왼 = legB
-  b.stack('round-1x1', -0.5, 0, legZ, legH, { color: legColor, group: 'legA' });
-  b.stack('round-1x1', 0.5, 0, -legZ, legH, { color: legColor, group: 'legA' });
-  b.stack('round-1x1', 0.5, 0, legZ, legH, { color: legColor, group: 'legB' });
-  b.stack('round-1x1', -0.5, 0, -legZ, legH, { color: legColor, group: 'legB' });
+  const foot = o.foot ?? shade(legColor, 0.72);
+  for (const [x, z, g] of [[-0.5, legZ, 'legA'], [0.5, -legZ, 'legA'], [0.5, legZ, 'legB'], [-0.5, -legZ, 'legB']] as const) {
+    b.add('round-1x1', x, 0, z, { color: foot, group: g });
+    if (legH > 1) b.stack('round-1x1', x, 3, z, legH - 1, { color: legColor, group: g });
+  }
   const legTop = legH * 3;
   // 몸통
   for (let i = 0; i < bodyH; i++) {
@@ -79,20 +98,26 @@ function quadruped(id: string, o: Quad): BrickModelDef {
   b.stack('brick-2x2', 0, headY, front + 0.5, headH, { color: headColor, group: 'head' });
   const headTop = headY + headH * 3;
   // 눈: 머리 앞면 위쪽에 1x1 둥근 검정 두 개를 반쯤 앞으로
-  b.add('round-1x1', -0.5, headTop - 2, front + 1.5, { color: BLACK, group: 'head', scale: 0.4 });
-  b.add('round-1x1', 0.5, headTop - 2, front + 1.5, { color: BLACK, group: 'head', scale: 0.4 });
-  if (o.snout !== null) b.add('plate-1x2', 0, headY, front + 1.5, { color: o.snout ?? WHITE, group: 'head' });
+  eyes(b, headTop - 2.25, front + 1.25);
+  if (o.snout !== null) {
+    b.add('plate-1x2', 0, headY, front + 1.5, { color: o.snout ?? WHITE, group: 'head' });
+    // 코: 주둥이 끝 위
+    b.add('round-1x1', 0, headY + 1, front + 1.75, { color: BLACK, group: 'head', scale: 0.4 });
+  }
+  if (o.cheeks !== false) for (const sx of [-0.75, 0.75]) b.add('round-1x1', sx, headY + 0.5, front + 1.5, { color: CHEEK, group: 'head', scale: 0.3 });
   // 귀
   const earC = o.earColor ?? headColor;
   switch (o.ears ?? 'round') {
     case 'tall':
       b.stack('round-1x1', -0.5, headTop, front, 3, { color: earC, group: 'head' });
       b.stack('round-1x1', 0.5, headTop, front, 3, { color: earC, group: 'head' });
+      for (const sx of [-0.5, 0.5]) b.add('round-1x1', sx, headTop + 3, front + 0.25, { color: EAR_IN, group: 'head', scale: 0.6 });
       break;
     case 'pointy':
       b.add('plate-1x2', 0, headTop, front, { color: earC, group: 'head' });
       b.add('round-1x1', -0.5, headTop + 1, front, { color: earC, group: 'head' });
       b.add('round-1x1', 0.5, headTop + 1, front, { color: earC, group: 'head' });
+      for (const sx of [-0.5, 0.5]) b.add('round-1x1', sx, headTop + 1.5, front + 0.25, { color: EAR_IN, group: 'head', scale: 0.5 });
       break;
     case 'round':
       b.add('round-1x1', -0.5, headTop, front, { color: earC, group: 'head' });
@@ -138,8 +163,9 @@ function bird(id: string, o: Bird): BrickModelDef {
   b.add('brick-1x2', 1.5, top - 5, 0, { rot: 1, color: wing, group: 'tail' });
   b.add('brick-2x2', 0, top, 0, { color: o.color, group: 'head' });
   const eyeC = o.bigEyes ? '#ffd23f' : BLACK;
-  b.add('round-1x1', -0.5, top + 1, 1, { color: eyeC, group: 'head', scale: o.bigEyes ? 0.7 : 0.4 });
-  b.add('round-1x1', 0.5, top + 1, 1, { color: eyeC, group: 'head', scale: o.bigEyes ? 0.7 : 0.4 });
+  if (o.bigEyes) for (const sx of [-0.5, 0.5]) b.add('round-1x1', sx, top + 0.75, 0.75, { color: eyeC, group: 'head', scale: 0.85 });
+  eyes(b, top + 0.75, o.bigEyes ? 1 : 0.75, 0.5, !!o.bigEyes);
+  for (const sx of [-0.75, 0.75]) b.add('round-1x1', sx, top + 0.25, 0.75, { color: CHEEK, group: 'head', scale: 0.3 });
   if (o.bigEyes) { b.add('plate-1x2', 0, top + 4, 1, { color: BLACK, group: 'head' }); }
   b.add('plate-1x2', 0, top, 1.5, { rot: 1, color: o.beak ?? '#ff9f1c', group: 'head' });
   if (o.tuft) { b.add('round-1x1', -0.5, top + 3, 0, { color: o.tuft, group: 'head' }); b.add('round-1x1', 0.5, top + 3, -0.5, { color: o.tuft, group: 'head' }); }
