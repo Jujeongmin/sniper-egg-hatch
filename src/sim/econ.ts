@@ -1,6 +1,6 @@
 /** 경제 규칙 (클라이언트·서버 공유). 모든 함수는 입력 상태를 바꾸지 않고 새 상태를 돌려줌 */
 import { animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
-import { FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
+import { BACKPACK_MAX, FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
 
 export const TRAIN_MAX_CPS = 12;
 /** 훈련 x2: 가끔 뜨는 버튼을 누르면 BOOST_MS 동안 사격 속도 2배 (한 발 사거리는 그대로, 서버는 초당 TRAIN_MAX_CPS로만 막음). 다시 받으려면 BOOST_COOLDOWN_MS */
@@ -121,6 +121,8 @@ export function upgradeFence(s: GameState): EconResult {
 /** 칸이 남으면 울타리에, 꽉 찼으면 대기 칸에 (대기 칸이 이미 차 있는 경우는 서버가 사격장 입장에서 막음) */
 export function placeCatch(s: GameState, slot: PenSlot): GameState {
   if (s.pen.length < s.penCap) return { ...s, pen: [...s.pen, slot] };
+  // 울타리가 꽉 차면 가방으로 (참고작), 가방도 꽉 차면 대기 칸
+  if ((s.backpack?.length ?? 0) < BACKPACK_MAX) return { ...s, backpack: [...(s.backpack ?? []), slot] };
   return { ...s, pending: slot };
 }
 
@@ -134,6 +136,50 @@ export function sellSlot(s: GameState, index: number): EconResult {
   const pen = s.pen.slice();
   pen.splice(index, 1);
   return { ok: true, state: { ...s, pen, coins: s.coins + sellValue(slot, s.fenceTier) } };
+}
+
+/** 울타리 → 가방 (PICK UP) */
+export function pickUp(s: GameState, index: number): EconResult {
+  const slot = s.pen[index];
+  if (!slot) return fail('empty');
+  if ((s.backpack?.length ?? 0) >= BACKPACK_MAX) return fail('full');
+  const pen = s.pen.slice();
+  pen.splice(index, 1);
+  return { ok: true, state: { ...s, pen, backpack: [...(s.backpack ?? []), slot] } };
+}
+
+/** 가방 → 울타리 (EQUIP) */
+export function equipFromBackpack(s: GameState, index: number): EconResult {
+  const bp = s.backpack ?? [];
+  const slot = bp[index];
+  if (!slot) return fail('empty');
+  if (s.pen.length >= s.penCap) return fail('full');
+  const backpack = bp.slice();
+  backpack.splice(index, 1);
+  return { ok: true, state: { ...s, backpack, pen: [...s.pen, slot] } };
+}
+
+/** 가장 좋은 것 배치 (EQUIP BEST): 울타리 + 가방 전부에서 수익 높은 순으로 울타리를 채우고 나머지는 가방 */
+export function equipBest(s: GameState): EconResult {
+  const all = [...s.pen, ...(s.backpack ?? [])].sort((a, b) => slotIncome(b, s.fenceTier) - slotIncome(a, s.fenceTier));
+  return { ok: true, state: { ...s, pen: all.slice(0, s.penCap), backpack: all.slice(s.penCap, s.penCap + BACKPACK_MAX) } };
+}
+
+export function sellBackpack(s: GameState, index: number): EconResult {
+  const bp = s.backpack ?? [];
+  const slot = bp[index];
+  if (!slot) return fail('empty');
+  const backpack = bp.slice();
+  backpack.splice(index, 1);
+  return { ok: true, state: { ...s, backpack, coins: s.coins + sellValue(slot, s.fenceTier) } };
+}
+
+/** 가방 전부 팔기 (SELL ALL) */
+export function sellAllBackpack(s: GameState): EconResult {
+  const bp = s.backpack ?? [];
+  if (bp.length === 0) return fail('empty');
+  const sum = bp.reduce((a, p) => a + sellValue(p, s.fenceTier), 0);
+  return { ok: true, state: { ...s, backpack: [], coins: s.coins + sum } };
 }
 
 /** 대기 칸 처리: replace = 그 칸의 동물을 팔고 대기 동물을 넣음, sell = 대기 동물을 팖 */

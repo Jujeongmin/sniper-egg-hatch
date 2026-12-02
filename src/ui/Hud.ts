@@ -34,6 +34,10 @@ export class Hud {
   private toastTimer = 0;
   private readonly notes: HTMLElement;
   private readonly notesTop: HTMLElement;
+  /** 아래 가운데 칸 (참고작 핫바): 1 = 든 총, 2 = 안고 있는 동물 */
+  private readonly hotbar: HTMLElement;
+  private readonly hotGun: HTMLImageElement;
+  private readonly hotAnimal: HTMLElement;
   onShop: (() => void) | null = null;
   private shopBtn!: HTMLButtonElement;
   onDex: (() => void) | null = null;
@@ -82,16 +86,26 @@ export class Hud {
     this.notes = el('div', 'h-notes');
     // 업그레이드 가능 알림: 화면 가운데 조금 위 (참고작)
     this.notesTop = el('div', 'h-notes top');
+    this.hotbar = el('div', 'h-hotbar');
+    const s1 = el('div', 'h-slot on');
+    this.hotGun = el('img');
+    this.hotGun.alt = '';
+    s1.append(el('b', 'h-slot-n', '1'), this.hotGun);
+    this.hotAnimal = el('div', 'h-slot');
+    this.hotAnimal.hidden = true;
+    this.hotbar.append(s1, this.hotAnimal);
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hint);
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
 
   /** range = 표시용 사거리 (서버 값 + 아직 안 보낸 클릭), coins = 표시용 코인 */
   render(s: GameState, range: number, coins: number, boosted = false): void {
+    // 나가기 버튼(훈련)이 있을 땐 핫바를 숨김 (같은 자리)
+    this.hotbar.hidden = !this.leave.hidden;
     setText(this.rangeNum, boosted ? `${formatNum(range)} x2` : formatNum(range));
     setText(this.statRange, formatNum(range));
     const z = maxZoneFor(range);
@@ -137,6 +151,16 @@ export class Hud {
     while (box.children.length > (o.top ? 1 : 3)) box.lastElementChild!.remove();
     requestAnimationFrame(() => card.classList.add('on'));
     window.setTimeout(close, o.ms ?? 4500);
+  }
+
+  setHotbarGun(url: string): void {
+    if (url && this.hotGun.src !== url) this.hotGun.src = url;
+  }
+
+  /** 안고 있는 동물 그림 (없으면 칸 숨김) */
+  setHotbarAnimal(img: HTMLImageElement | null): void {
+    this.hotAnimal.hidden = !img;
+    if (img) this.hotAnimal.replaceChildren(el('b', 'h-slot-n', '2'), img);
   }
 
   /** 상점 버튼 그림을 게임 속 총 그림으로 */

@@ -368,3 +368,20 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .rv-speed i { position: absolute; right: 100%; height: .5vh; border-radius: 99px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95) 40%, rgba(255,255,255,0)); animation: rv-streak linear infinite; }
 @keyframes rv-streak { from { transform: translateX(0); } to { transform: translateX(160vw); } }
 .h-ibtn .gun-img { width: 78%; margin: 4% 0 0; }
+
+/* 핫바 (참고작: 아래 가운데 작은 네모 칸, 왼쪽 위 숫자) */
+.h-hotbar { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); display: flex; gap: .8vh; pointer-events: none; }
+.h-slot { position: relative; width: 7vh; height: 7vh; border-radius: 1.2vh; background: rgba(20,24,40,.7); border: .35vh solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; }
+.h-slot.on { border-color: #ffffff; }
+.h-slot img { width: 82%; height: 82%; object-fit: contain; }
+.h-slot-n { position: absolute; left: .4vh; top: .1vh; font-size: 1.5vh; color: #fff; }
+
+/* My Animals (참고작: 노란 머리띠, 칸 제목 + 숫자, 오른쪽에 버튼 둘, 아래 큰 초록 버튼) */
+.my-animals .mdl-head { background: linear-gradient(180deg, #ffd34d, #f5a300); }
+.ma-head { display: flex; gap: 1vh; align-items: baseline; font-size: 2vh; padding: 1vh .4vh .6vh; }
+.ma-head b { color: #7ef06a; }
+.ma-btns { display: flex; flex-direction: column; gap: .5vh; }
+.ma-best { width: 100%; margin-top: 1.4vh; font-size: 3vh; }
+.btn.small.blue { background: linear-gradient(180deg, #74c0fc, #1c7ed6); color: #fff; }
+.sell-row { display: flex; gap: 1.6vh; align-items: center; justify-content: center; }
+.sell-row .btn.off { filter: grayscale(.8); }

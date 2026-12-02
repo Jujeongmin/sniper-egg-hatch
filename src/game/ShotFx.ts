@@ -33,7 +33,19 @@ export function glowTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** 총 등급별 총알 모양 (좋은 총일수록 굵고 화려하게): 궤적 색·굵기·섬광 색·크기 배율 */
+export const TRACER_STYLE: Record<string, { color: string; width: number; flash: string; flashMul: number; rainbow?: boolean }> = {
+  common: { color: '#fff3c4', width: 1, flash: '#ffffff', flashMul: 1 },
+  uncommon: { color: '#8ef07a', width: 1.4, flash: '#c8ffb8', flashMul: 1.15 },
+  rare: { color: '#5ab8ff', width: 1.9, flash: '#bfe4ff', flashMul: 1.3 },
+  epic: { color: '#c77dff', width: 2.6, flash: '#e6c8ff', flashMul: 1.5 },
+  legendary: { color: '#ffd34d', width: 3.4, flash: '#fff0b0', flashMul: 1.8 },
+  mythic: { color: '#ff6ad5', width: 4.2, flash: '#ffffff', flashMul: 2.1, rainbow: true },
+};
+
 export class ShotFx {
+  /** 지금 든 총의 등급 (GameApp이 상태가 바뀔 때 맞춤) */
+  tier = 'common';
   private readonly flash: THREE.Sprite;
   private readonly tracer: THREE.Mesh;
   private readonly dust: THREE.Sprite;
@@ -42,6 +54,7 @@ export class ShotFx {
   private readonly pos: THREE.Vector3[] = [];
   private flashT = 1;
   private tracerT = 1;
+  private tracerW = 1;
   private shardT = -1;
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
@@ -116,7 +129,12 @@ export class ShotFx {
     this.from.copy(muzzle);
     this.to.copy(hit);
     this.flash.position.copy(muzzle);
-    this.flash.scale.setScalar(opts.flashSize ?? 0.6);
+    const st = TRACER_STYLE[this.tier] ?? TRACER_STYLE.common!;
+    this.tracerW = st.width;
+    const tm = this.tracer.material as THREE.MeshBasicMaterial;
+    if (st.rainbow) tm.color.setHSL(Math.random(), 1, 0.65); else tm.color.set(st.color);
+    this.flash.material.color.set(st.flash);
+    this.flash.scale.setScalar((opts.flashSize ?? 0.6) * st.flashMul);
     this.flash.material.rotation = Math.random() * Math.PI;
     this.flash.visible = true;
     this.flashT = 0;
@@ -155,7 +173,8 @@ export class ShotFx {
         const len = _d.length();
         this.tracer.position.copy(this.from);
         this.tracer.quaternion.setFromUnitVectors(_s.set(0, 1, 0), _d.normalize());
-        this.tracer.scale.set(1 + this.tracerT * 2, len, 1 + this.tracerT * 2);
+        const w = this.tracerW * (1 + this.tracerT * 2);
+        this.tracer.scale.set(w, len, w);
         (this.tracer.material as THREE.MeshBasicMaterial).opacity = 1 - this.tracerT;
       }
     }

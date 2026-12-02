@@ -75,6 +75,11 @@ export class Api {
   upgradeTarget() { return this.call<StateReply>('upgradeTarget'); }
   upgradeFence() { return this.call<StateReply>('upgradeFence'); }
   sell(index: number) { return this.call<StateReply>('sell', index); }
+  pickUp(index: number) { return this.call<StateReply>('pickUp', index); }
+  equip(index: number) { return this.call<StateReply>('equip', index); }
+  equipBest() { return this.call<StateReply>('equipBest'); }
+  sellBag(index: number) { return this.call<StateReply>('sellBag', index); }
+  sellAllBag() { return this.call<StateReply>('sellAllBag'); }
   resolvePending(action: PendingAction) { return this.call<StateReply>('resolvePending', action); }
   rankTop() { return this.call<{ caught: Array<{ nick: string; v: number }>; best: Array<{ nick: string; v: number }>; income: Array<{ nick: string; v: number }> }>('rankTop'); }
   nickGet() { return this.call<{ ok: boolean; nick: string | null }>('nickGet', lang); }

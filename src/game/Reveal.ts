@@ -1,3 +1,4 @@
+import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
 /**
  * 공개 연출 (스펙 6.4, 참고작 흐름): 검은 띠 → 탄환 추적 + 행운 배율 → 주사위 굴림 → 등급 색 브릭 알 + 1/N + 크기
@@ -196,6 +197,10 @@ export class Reveal {
     // 1) 탄환이 몇 m 나간 자리에서 멈추고, 카메라가 탄환 옆으로 → 바람 소용돌이 속에 주사위 (행운 x1에서 시작)
     const outAt = _mz.clone().addScaledVector(dir, 7);
     this.cam = null;
+    // 날아가는 총알도 총 등급 모양 (색·굵기)
+    const bst = TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!;
+    (this.bullet.material as THREE.MeshBasicMaterial).color.set(bst.color);
+    this.bullet.scale.set(bst.width, 1 + bst.width * 0.3, bst.width);
     this.bullet.visible = true;
     this.bullet.position.copy(outAt);
     this.bullet.lookAt(look);

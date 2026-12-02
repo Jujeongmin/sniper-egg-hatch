@@ -9,6 +9,8 @@ export interface GameState {
   gun: number;
   gunsOwned: number[];
   pen: PenSlot[];
+  /** 가방 (참고작 BACKPACK): 울타리가 꽉 찼을 때 잡은 동물·꺼낸 동물. 수익 없음, 팔거나 울타리에 넣음 */
+  backpack: PenSlot[];
   penCap: number;
   fenceTier: number;
   /** 훈련 과녁 단계 (참고작 KNIGHT > PIRATE): 한 발 사거리 배율 */
@@ -25,13 +27,14 @@ export interface GameState {
 
 export const PEN_CAP_MIN = 6;
 export const PEN_CAP_MAX = 20;
+export const BACKPACK_MAX = 30;
 export const FENCE_TIER_MAX = 20;
 export const TARGET_TIER_MAX = 10;
 export const SHOT_IDS_MAX = 32;
 const NUM_MAX = 1e300;
 
 export function newState(now: number): GameState {
-  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
+  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], backpack: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -56,6 +59,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
   const gunRaw = int(raw.gun, 0, 0, GUNS.length - 1);
   const penCap = int(raw.penCap, PEN_CAP_MIN, PEN_CAP_MIN, PEN_CAP_MAX);
   const pen = Array.isArray(raw.pen) ? raw.pen.map(normalizeSlot).filter((s): s is PenSlot => s !== null).slice(0, penCap) : [];
+  const backpack = Array.isArray(raw.backpack) ? raw.backpack.map(normalizeSlot).filter((s): s is PenSlot => s !== null).slice(0, BACKPACK_MAX) : [];
   const dex: Record<string, number> = {};
   if (isObj(raw.dex)) for (const [k, v] of Object.entries(raw.dex)) if (animalById(k) && Number.isInteger(v)) dex[k] = (v as number) & 0xfff;
   const shotIds = Array.isArray(raw.shotIds) ? raw.shotIds.filter((s): s is string => typeof s === 'string' && s.length <= 64).slice(-SHOT_IDS_MAX) : [];
@@ -69,6 +73,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
     penCap,
     fenceTier: int(raw.fenceTier, 0, 0, FENCE_TIER_MAX),
     targetTier: int(raw.targetTier, 0, 0, TARGET_TIER_MAX),
+    backpack,
     pending: normalizeSlot(raw.pending),
     dex,
     char: typeof raw.char === 'string' && (CHAR_IDS as readonly string[]).includes(raw.char) ? raw.char : 'blue',

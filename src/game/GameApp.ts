@@ -5,6 +5,7 @@ import { Controls, type Tap } from '../core/Controls';
 import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
 import { t } from '../i18n/i18n';
+import { portraitImg } from '../ui/PenPanel';
 import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry, hasGunModel, makeGun, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
@@ -154,6 +155,9 @@ export class GameApp {
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
+    // 총알 모양 = 든 총 등급
+    this.onState((s) => { this.fx.tier = GUNS[s.gun]?.rarity ?? 'common'; });
+    this.fx.tier = GUNS[this.state.gun]?.rarity ?? 'common';
     this.base.setTargetTier(this.state.targetTier ?? 0);
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
@@ -482,6 +486,7 @@ export class GameApp {
     this.carry = { slot, index, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3() };
     this.avatar.setCarry(true);
     this.hud.showBanner(t('carry.hint'), 2600);
+    this.hud.setHotbarAnimal(portraitImg(slot.animal));
     if (!this.placeKeyHooked) {
       this.placeKeyHooked = true;
       window.addEventListener('keydown', (e) => { if (this.carry && (e.code === 'KeyE' || e.code === 'Space')) this.placeReq = true; });
@@ -538,6 +543,7 @@ export class GameApp {
       const { index, to } = c;
       this.baseCrowd.remove(c.h);
       this.carry = null;
+      this.hud.setHotbarAnimal(null);
       this.director.kick(0.5);
       this.onCarryDone?.(index, to.x, to.z);
     }

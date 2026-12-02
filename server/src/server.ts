@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -258,6 +258,30 @@ export class Server {
 
   async upgradeFence() {
     return withState((s) => econ(upgradeFence(s), s));
+  }
+
+  // 가방 (참고작 My Animals): 꺼내기·넣기·가장 좋은 것 배치·가방 팔기
+  async pickUp(index: unknown) {
+    if (!isIdx(index)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(pickUp(s, index), s));
+  }
+
+  async equip(index: unknown) {
+    if (!isIdx(index)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(equipFromBackpack(s, index), s));
+  }
+
+  async equipBest() {
+    return withState((s) => econ(equipBest(s), s));
+  }
+
+  async sellBag(index: unknown) {
+    if (!isIdx(index)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(sellBackpack(s, index), s));
+  }
+
+  async sellAllBag() {
+    return withState((s) => econ(sellAllBackpack(s), s));
   }
 
   async sell(index: unknown) {

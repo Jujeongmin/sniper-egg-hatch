@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import { animalById } from '../sim/content.ts';
-import { sellValue, slotIncome } from '../sim/econ.ts';
+import { slotIncome } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import type { PenSlot } from '../sim/state.ts';
 import type { GameApp } from '../game/GameApp';
@@ -31,7 +31,7 @@ export function slotCard(slot: PenSlot, fenceTier: number, action?: HTMLElement)
   return card;
 }
 
-/** 내 동물 목록 (오른쪽 버튼): 칸마다 팔기 */
+/** 내 동물 (참고작 My Animals): 위 = 울타리(꺼내기·팔기), 아래 = 가방(넣기·팔기), 맨 아래 = 가장 좋은 것 배치 */
 export class PenPanel {
   private readonly modal: Modal;
   private readonly app: GameApp;
@@ -41,6 +41,7 @@ export class PenPanel {
     this.app = app;
     setPortraitKit(app.kit);
     this.modal = new Modal(app.ui, t('pen.title'));
+    this.modal.body.parentElement?.classList.add('my-animals');
     app.onState(() => { if (this.modal.isOpen) this.render(); });
   }
 
@@ -51,21 +52,35 @@ export class PenPanel {
 
   private render(): void {
     const s = this.app.state;
-    const head = el('div', 'mdl-desc', t('pen.slots', { n: s.pen.length, cap: s.penCap }));
-    if (s.pen.length === 0) { this.modal.body.replaceChildren(head, el('div', 'mdl-desc', t('pen.empty'))); return; }
-    const list = el('div', 'pen-list');
+    const sec = (label: string, n: string): HTMLElement => { const h = el('div', 'ma-head outline'); h.append(el('span', '', label), el('b', '', n)); return h; };
+    const two = (a: HTMLElement, b: HTMLElement): HTMLElement => { const d = el('div', 'ma-btns'); d.append(a, b); return d; };
+    const plot = el('div', 'pen-list');
     s.pen.forEach((slot, i) => {
-      list.append(slotCard(slot, s.fenceTier, button(t('pen.sell', { n: formatNum(sellValue(slot, s.fenceTier)) }), () => void this.sell(i), 'btn small')));
+      plot.append(slotCard(slot, s.fenceTier, two(
+        button(t('pen.pickUp'), () => void this.act(() => this.app.api.pickUp(i)), 'btn small blue'),
+        button(t('pen.sellShort'), () => void this.act(() => this.app.api.sell(i)), 'btn small red'),
+      )));
     });
-    this.modal.body.replaceChildren(head, list);
+    if (s.pen.length === 0) plot.append(el('div', 'mdl-desc', t('pen.empty')));
+    const bag = el('div', 'pen-list');
+    const bp = s.backpack ?? [];
+    bp.forEach((slot, i) => {
+      bag.append(slotCard(slot, s.fenceTier, two(
+        button(t('pen.equip'), () => void this.act(() => this.app.api.equip(i)), `btn small ${s.pen.length < s.penCap ? 'blue' : 'gray'}`),
+        button(t('pen.sellShort'), () => void this.act(() => this.app.api.sellBag(i)), 'btn small red'),
+      )));
+    });
+    const best = button(t('pen.equipBest'), () => void this.act(() => this.app.api.equipBest()), 'btn green big ma-best');
+    this.modal.body.replaceChildren(sec(t('pen.onPlot'), `${s.pen.length}/${s.penCap}`), plot, sec(t('pen.backpack'), String(bp.length)), bag, best);
   }
 
-  private async sell(i: number): Promise<void> {
+  private async act(call: () => Promise<{ ok?: boolean; reason?: string; state: import('../sim/state.ts').GameState }>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     try {
-      const r = await this.app.api.sell(i);
+      const r = await call();
       this.app.setState(r.state);
+      if (r.ok === false && r.reason === 'full') this.app.hud.toast(t('pen.full'));
     } catch {
       this.app.hud.toast(t('range.busy'));
     } finally {

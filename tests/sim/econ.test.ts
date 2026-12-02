@@ -44,8 +44,8 @@ test('buyGun rejects when poor and when owned', () => {
 test('equipGun requires ownership', () => {
   assert.deepEqual(equipGun(st(), 3), { ok: false, reason: 'locked' });
 });
-test('placeCatch goes to pending when pen full', () => {
-  const full = st({ pen: Array.from({ length: 6 }, () => slot()) });
+test('placeCatch goes to pending when pen and backpack are full', () => {
+  const full = st({ pen: Array.from({ length: 6 }, () => slot()), backpack: Array.from({ length: 30 }, () => slot()) });
   const s = placeCatch(full, slot({ mutation: 'gold' }));
   assert.equal(s.pen.length, 6);
   assert.deepEqual(s.pending, slot({ mutation: 'gold' }));
@@ -117,4 +117,20 @@ test('target upgrade multiplies training gain', async () => {
     assert.equal(shotGain(r.state), shotGain(s0) * 2);
     assert.equal(applyTraining(r.state, 3, 1000).state.range, r.state.range + 3 * shotGain(r.state));
   }
+});
+
+test('full pen sends catches to the backpack; pick up, equip, equip best, sell all', async () => {
+  const e = await import('../../src/sim/econ.ts');
+  const slot = (animal: string): import('../../src/sim/state.ts').PenSlot => ({ animal, size: 'normal', mutation: 'none' });
+  let s: import('../../src/sim/state.ts').GameState = { ...st(), penCap: 6, pen: Array.from({ length: 6 }, () => slot('bunny')), backpack: [] };
+  s = e.placeCatch(s, slot('golden_goose'));
+  assert.equal(s.backpack.length, 1);
+  assert.equal(s.pending, null);
+  const best = e.equipBest(s);
+  assert.ok(best.ok && best.state.pen.some((p) => p.animal === 'golden_goose') && best.state.backpack[0]!.animal === 'bunny');
+  const up = e.pickUp(s, 0);
+  assert.ok(up.ok && up.state.pen.length === 5 && up.state.backpack.length === 2);
+  if (up.ok) { const eq = e.equipFromBackpack(up.state, 0); assert.ok(eq.ok && eq.state.pen.length === 6); }
+  const all = e.sellAllBackpack(s);
+  assert.ok(all.ok && all.state.backpack.length === 0 && all.state.coins > s.coins);
 });

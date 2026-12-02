@@ -70,6 +70,9 @@ async function boot(): Promise<void> {
   void spawnKeepers(app);
   // HUD 상점 버튼 그림 = 게임에 있는 총 (번개 총)
   app.hud.setShopImage(gunIcons(app.kit)[7] ?? '');
+  // 아래 가운데 핫바: 든 총 그림
+  app.hud.setHotbarGun(gunIcons(app.kit)[app.state.gun] ?? '');
+  app.onState((s) => app.hud.setHotbarGun(gunIcons(app.kit)[s.gun] ?? ''));
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
@@ -87,6 +90,14 @@ async function boot(): Promise<void> {
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }
+    // 울타리가 꽉 차서 가방으로 갔으면: 안지 않고 알림만
+    const bp = app.state.backpack ?? [];
+    const lastBag = bp[bp.length - 1];
+    if (app.state.pen.length >= app.state.penCap && lastBag && lastBag.animal === r.slot.animal && lastBag.size === r.slot.size && lastBag.mutation === r.slot.mutation) {
+      app.arriveAtPen();
+      app.hud.notify({ top: true, icon: 'heart', title: t('pen.toBag'), body: t(`animal.${r.slot.animal}`), ms: 3000 });
+      return;
+    }
     const idx = app.state.pen.length - 1;
     // 참고작: 울타리 앞에서 잡은 동물을 안고 있고, 바닥 원(흰 = 놓을 수 있음, 빨강 = 못 놓음)을 보고 탭해서 놓음
     app.arriveAtPen();
