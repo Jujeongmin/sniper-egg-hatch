@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
 import { asCharacterId, type CharacterId } from '../config/characters';
-import { Controls } from '../core/Controls';
+import { Controls, type Tap } from '../core/Controls';
 import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
 import { t } from '../i18n/i18n';
@@ -74,7 +74,7 @@ export class GameApp {
   onGate: (() => void) | null = null;
   onShopReach: (() => void) | null = null;
   /** 기지에서 탭을 먼저 받는 쪽 (표지판 구매 등). 처리했으면 true */
-  tapHandler: (() => boolean) | null = null;
+  tapHandler: ((tap: Tap) => boolean) | null = null;
   private wasNear = { gate: false, shop: false };
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
@@ -191,7 +191,8 @@ export class GameApp {
     this.cam.turn(look.x, look.y);
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
     let taps = this.controls.drainTaps();
-    if (taps.length > 0 && !this.training && this.tapHandler?.()) taps = [];
+    // 월드 버튼(표지판)을 맞힌 탭은 먼저 처리하고 나머지만 훈련으로
+    if (taps.length > 0 && !this.training && this.tapHandler) taps = taps.filter((tp) => !this.tapHandler!(tp));
     if (this.training) {
       for (const _tap of taps) this.trainShot(now);
     } else if (nearDummy && taps.length > 0) {

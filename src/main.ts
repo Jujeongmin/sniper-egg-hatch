@@ -32,7 +32,7 @@ async function boot(): Promise<void> {
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
   app.stage.onFrame((dt) => pen.update(dt));
-  app.tapHandler = () => pen.handleTap();
+  app.tapHandler = (tap) => pen.handleTap(tap);
   const shop = new GunShop(app);
   const penPanel = new PenPanel(app);
   const pending = new PendingPanel(app);

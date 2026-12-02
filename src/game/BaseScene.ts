@@ -97,7 +97,8 @@ export class BaseScene {
     }
 
     // 기지 자리 8칸: 울타리 (입구 = 길 쪽 가운데)
-    for (let pi = 0; pi < PLOTS.length; pi++) this.buildPlotFence(pi, add);
+    // 내 자리 울타리는 PenView가 재질 단계 색으로 따로 만듦
+    for (let pi = 0; pi < PLOTS.length; pi++) if (pi !== L.myPlot) this.buildPlotFence(pi, add);
 
     // 내 자리: 훈련 과녁 받침 + 책상
     const dmy = L.dummy;

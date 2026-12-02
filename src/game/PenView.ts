@@ -1,46 +1,80 @@
 /**
- * 기지 울타리: 잡은 동물이 칸마다 어슬렁 (AnimalCrowd 인스턴스), 머리 위 이름표(이름·크기·초당 수익),
- * 울타리 앞 업그레이드 표지판 2개 (칸 수, 울타리 등급) — 가까이 가서 탭하면 구매.
+ * 내 울타리: 잡은 동물이 칸마다 어슬렁 (AnimalCrowd 인스턴스), 머리 위 이름표(이름·크기·초당 수익),
+ * 울타리 앞 3D 나무 표지판 2개 (칸 수, 울타리 재질) — 표지판의 가격 버튼을 탭(광선 판정)하면 구매.
+ * 울타리 재질을 올리면 내 울타리 브릭 색이 바뀜 (내 울타리만 여기서 만들고 다시 만듦).
  */
 import * as THREE from 'three';
-import { t } from '../i18n/i18n';
+import { fontFamily, t } from '../i18n/i18n';
 import { SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
 import { fenceTierCost, penCapCost, slotIncome } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from '../sim/state.ts';
 import { el } from '../ui/dom';
-import { icon } from '../ui/icons';
+import type { Tap } from '../core/Controls';
 import { BrickBatch } from '../world/kit';
-import { BUILD_SCALE } from './BaseScene';
+import { BUILD_SCALE, PALETTE } from './BaseScene';
 import type { GameApp } from './GameApp';
-import { BASE_LAYOUT as L } from './layout';
+import { BASE_LAYOUT as L, PLOT_LOCAL, plotToWorld } from './layout';
 
 interface Walker { key: string; h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number; tag: HTMLDivElement }
 const _v = new THREE.Vector3();
-const SIGN_REACH = 2.4;
+const _ndc = new THREE.Vector2();
+const STUD = 0.079 * BUILD_SCALE;
+const BRICK_H = 0.096 * BUILD_SCALE;
+
+/** 울타리 재질 단계 (FENCE_TIER_MAX + 1개): [몸통, 윗줄, 기둥] 색 */
+export const FENCE_LOOKS: ReadonlyArray<readonly [string, string, string]> = [
+  ['#b98b5a', '#9c7246', '#6e4a2a'], ['#c0503a', '#a8432f', '#7a2f22'], ['#9aa0a8', '#868c95', '#5f646b'],
+  ['#9bc26a', '#7fa856', '#5a7c3a'], ['#ff9ec4', '#ffffff', '#e05a8f'], ['#d9a066', '#f4d6a0', '#8b5a2b'],
+  ['#bfe6ff', '#e8f7ff', '#7fb8e0'], ['#ff8a5b', '#ffd166', '#c0503a'], ['#4f9a8a', '#7fd1c0', '#2f6b5e'],
+  ['#d00000', '#ffba08', '#370617'], ['#c77dff', '#e0aaff', '#7b2cbf'], ['#f2f5f8', '#ffffff', '#aab9cc'],
+  ['#c0c0c8', '#e8e8f0', '#8a8a96'], ['#ffd23f', '#fff3b0', '#c99a00'], ['#e63946', '#ff8fa3', '#9d0208'],
+  ['#3a86ff', '#8ecae6', '#023e8a'], ['#2d9a5b', '#80ed99', '#1b5e20'], ['#ff595e', '#8ac926', '#1982c4'],
+  ['#ffe066', '#ffffff', '#f4a259'], ['#3c096c', '#c77dff', '#10002b'], ['#ffffff', '#ffd700', '#ffb703'],
+];
+
+type SignKind = 'cap' | 'fence';
+interface Sign { kind: SignKind; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }
 
 export class PenView {
   private readonly app: GameApp;
   private walkers: Walker[] = [];
   private readonly tagLayer: HTMLDivElement;
-  private readonly signs: Array<{ x: number; z: number; tag: HTMLDivElement; kind: 'cap' | 'fence' }>;
+  private readonly signs: Sign[];
+  private fence: THREE.Group | null = null;
+  private fenceTier = -1;
   private busy = false;
+  private readonly ray = new THREE.Raycaster();
+  private readonly owned: Array<{ dispose(): void }> = [];
 
   constructor(app: GameApp) {
     this.app = app;
     this.tagLayer = el('div', 'r-ui');
     app.ui.prepend(this.tagLayer);
-    this.signs = ([['cap', L.signs[0]!], ['fence', L.signs[1]!]] as const).map(([kind, at]) => {
-      const x = at.x, sz = at.z;
-      const tag = el('div', 'sign-tag outline ui-on');
-      tag.addEventListener('pointerup', (e) => { e.preventDefault(); this.buy(kind); });
-      this.tagLayer.append(tag);
-      return { x, z: sz, tag, kind };
+    // 표지판: 나무 기둥 2개(브릭) + 판(캔버스 텍스처). 판은 길 쪽을 봄
+    const posts = new BrickBatch();
+    const geo = new THREE.PlaneGeometry(3.6, 2.1);
+    this.owned.push(geo);
+    this.signs = (['cap', 'fence'] as const).map((kind, i) => {
+      const at = L.signs[i]!;
+      for (const dz of [-1.5, 1.5]) for (let k = 0; k < 7; k++) posts.add('round-1x1', at.x - 0.15, k * BRICK_H, at.z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 300;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: true });
+      this.owned.push(tex, mat);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(at.x, 2.15, at.z);
+      mesh.rotation.y = Math.PI / 2; // 길 쪽(+x)을 봄
+      mesh.castShadow = true;
+      app.base.root.add(mesh);
+      return { kind, mesh, canvas, tex };
     });
-    // 표지판 기둥 (브릭)
-    const b = new BrickBatch();
-    for (const s of this.signs) for (let i = 0; i < 4; i++) b.add('round-1x1', s.x, i * 0.096 * BUILD_SCALE, s.z, '#8b5a2b', 0, BUILD_SCALE);
-    app.base.root.add(b.build(app.kit));
+    const postMesh = posts.build(app.kit);
+    app.base.root.add(postMesh);
     app.onState((s) => this.sync(s));
     this.sync(app.state);
   }
@@ -69,22 +103,91 @@ export class PenView {
       const size = w.slot.size !== 'normal' ? `<div class="sz">${t(`size.${w.slot.size}`)}</div>` : '';
       w.tag.innerHTML = `<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
     }
-    const [cap, fence] = this.signs;
-    this.fillSign(cap!.tag, 'heart', s.penCap >= PEN_CAP_MAX ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`, s.penCap >= PEN_CAP_MAX ? null : penCapCost(s.penCap));
-    this.fillSign(fence!.tag, 'star', s.fenceTier >= FENCE_TIER_MAX ? `Lv.${s.fenceTier + 1}` : `Lv.${s.fenceTier + 1} > ${s.fenceTier + 2}`, s.fenceTier >= FENCE_TIER_MAX ? null : fenceTierCost(s.fenceTier));
+    const capMax = s.penCap >= PEN_CAP_MAX, fenceMax = s.fenceTier >= FENCE_TIER_MAX;
+    this.drawSign(this.signs[0]!, 'paw', capMax ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`, capMax ? null : penCapCost(s.penCap));
+    this.drawSign(this.signs[1]!, null, fenceMax ? t(`fence.${s.fenceTier}`) : `${t(`fence.${s.fenceTier}`)} > ${t(`fence.${s.fenceTier + 1}`)}`, fenceMax ? null : fenceTierCost(s.fenceTier));
+    if (s.fenceTier !== this.fenceTier) this.buildFence(s.fenceTier);
   }
 
-  /** 표지판: 큰 아이콘 + 변화 숫자 + 가격(코인 아이콘). 글자 최소 */
-  private fillSign(tag: HTMLDivElement, ico: 'heart' | 'star', change: string, price: number | null): void {
-    const row = el('div', 'row');
-    row.append(icon(ico), el('span', '', change));
-    const p = el('span', `price${price === null ? ' max' : ''}`);
-    if (price === null) p.textContent = t('pen.max');
-    else p.append(icon('coin'), el('span', '', formatNum(price)));
-    tag.replaceChildren(row, p);
+  /** 나무 판 + 제목(흰 외곽선 글자) + 빨간 가격 버튼 (참고작 표지판 구성, 그림은 새로) */
+  private drawSign(sign: Sign, ico: 'paw' | null, title: string, price: number | null): void {
+    const c = sign.canvas, g = c.getContext('2d')!;
+    const W = c.width, H = c.height;
+    g.clearRect(0, 0, W, H);
+    const round = (x: number, y: number, w: number, h: number, r: number): void => {
+      g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+    };
+    // 판
+    round(6, 6, W - 12, H - 12, 26); g.fillStyle = '#6e4a2a'; g.fill();
+    round(18, 18, W - 36, H - 36, 18); g.fillStyle = '#b98b5a'; g.fill();
+    g.strokeStyle = 'rgba(110,74,42,.35)'; g.lineWidth = 4;
+    for (const y of [100, 180]) { g.beginPath(); g.moveTo(30, y); g.lineTo(W - 30, y); g.stroke(); }
+    // 제목
+    g.font = `64px ${fontFamily}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    let tx = W / 2;
+    if (ico === 'paw') {
+      const px = W / 2 - g.measureText(title).width / 2 - 28, py = 92;
+      g.fillStyle = '#3a86ff';
+      g.beginPath(); g.arc(px, py + 10, 20, 0, Math.PI * 2); g.fill();
+      for (const [dx, dy] of [[-20, -16], [-7, -26], [7, -26], [20, -16]] as const) { g.beginPath(); g.arc(px + dx, py + dy, 8, 0, Math.PI * 2); g.fill(); }
+      tx += 22;
+    }
+    g.lineWidth = 12; g.strokeStyle = '#2b3a67'; g.lineJoin = 'round';
+    g.strokeText(title, tx, 92, W - 70);
+    g.fillStyle = '#ffffff';
+    g.fillText(title, tx, 92, W - 70);
+    // 가격 버튼
+    round(96, 166, W - 192, 92, 22);
+    g.fillStyle = price === null ? '#8a93ab' : '#e2445c'; g.fill();
+    g.lineWidth = 6; g.strokeStyle = price === null ? '#5d6680' : '#9d1f33'; g.stroke();
+    const label = price === null ? t('pen.max') : formatNum(price);
+    g.font = `56px ${fontFamily}`;
+    let lx = W / 2;
+    if (price !== null) {
+      const cx = W / 2 - g.measureText(label).width / 2 - 14;
+      g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(cx, 212, 20, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#c99a00'; g.lineWidth = 4; g.stroke();
+      lx += 18;
+    }
+    g.lineWidth = 8; g.strokeStyle = '#2b3a67';
+    g.strokeText(label, lx, 214);
+    g.fillStyle = '#ffffff';
+    g.fillText(label, lx, 214);
+    sign.tex.needsUpdate = true;
   }
 
-  private buy(kind: 'cap' | 'fence'): void {
+  /** 내 울타리 (재질 단계 색으로). 바뀔 때만 다시 만듦: 옛 InstancedMesh는 인스턴스 버퍼만 해제 (키트 지오메트리·재질 공유) */
+  private buildFence(tier: number): void {
+    this.fenceTier = tier;
+    if (this.fence) {
+      this.fence.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
+      this.fence.removeFromParent();
+    }
+    const [body, top, post] = FENCE_LOOKS[Math.min(tier, FENCE_LOOKS.length - 1)]!;
+    const b = new BrickBatch();
+    const p = PLOT_LOCAL.pen;
+    const len = 4 * STUD;
+    const put = (lx: number, lz: number, row: number, alongX: boolean): void => {
+      const w = plotToWorld(L.myPlot, lx, lz);
+      b.add('brick-1x4', w.x, row * BRICK_H, w.z, row ? top : body, alongX ? 0 : Math.PI / 2, BUILD_SCALE);
+    };
+    for (let row = 0; row < 2; row++) {
+      for (let x = p.x - p.hx + len / 2; x <= p.x + p.hx - len / 2 + 0.01; x += len) { put(x, p.z - p.hz, row, true); put(x, p.z + p.hz, row, true); }
+      for (let z = p.z - p.hz + len / 2; z <= p.z + p.hz - len / 2 + 0.01; z += len) {
+        put(p.x - p.hx, z, row, false);
+        if (Math.abs(z - p.z) > len) put(p.x + p.hx, z, row, false);
+      }
+    }
+    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const w = plotToWorld(L.myPlot, p.x + cx * p.hx, p.z + cz * p.hz);
+      for (let i = 0; i < 3; i++) b.add('round-1x1', w.x, i * BRICK_H, w.z, post, 0, BUILD_SCALE);
+    }
+    this.fence = b.build(this.app.kit);
+    this.app.base.root.add(this.fence);
+  }
+
+  private buy(kind: SignKind): void {
     if (this.busy || this.app.place !== 'base') return;
     this.busy = true;
     const call = kind === 'cap' ? this.app.api.upgradePen() : this.app.api.upgradeFence();
@@ -99,23 +202,15 @@ export class PenView {
     return [p.x + (Math.random() * 2 - 1) * (p.hx - 1.2), p.z + (Math.random() * 2 - 1) * (p.hz - 1.2)];
   }
 
-  /** 가까운 표지판을 탭하면 구매. 처리했으면 true (훈련 탭으로 안 넘김) */
-  handleTap(): boolean {
-    const near = this.nearSign();
-    if (!near || this.busy) return !!near;
-    this.busy = true;
-    const call = near.kind === 'cap' ? this.app.api.upgradePen() : this.app.api.upgradeFence();
-    void call.then((r) => {
-      this.app.setState(r.state);
-      if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason === 'max' ? t('pen.max') : r.reason ?? '');
-    }).finally(() => { this.busy = false; });
-    return true;
-  }
-
-  private nearSign(): (typeof this.signs)[number] | null {
-    const p = this.app.pos;
-    for (const s of this.signs) if (Math.hypot(p.x - s.x, p.z - s.z) < SIGN_REACH) return s;
-    return null;
+  /** 탭 위치에서 광선을 쏴 표지판을 맞혔으면 구매. 처리했으면 true (훈련 탭으로 안 넘김) */
+  handleTap(tap: Tap): boolean {
+    const cam = this.app.stage.camera;
+    _ndc.set((tap.x / innerWidth) * 2 - 1, -(tap.y / innerHeight) * 2 + 1);
+    this.ray.setFromCamera(_ndc, cam);
+    for (const s of this.signs) {
+      if (this.ray.intersectObject(s.mesh, false).length > 0) { this.buy(s.kind); return true; }
+    }
+    return false;
   }
 
   update(dt: number): void {
@@ -146,14 +241,6 @@ export class PenView {
       const on = _v.z < 1;
       w.tag.style.display = on ? '' : 'none';
       if (on) w.tag.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
-    }
-    const near = this.nearSign();
-    for (const s of this.signs) {
-      _v.set(s.x, 1.7, s.z).project(cam);
-      const on = _v.z < 1;
-      s.tag.style.display = on ? '' : 'none';
-      s.tag.classList.toggle('near', s === near);
-      if (on) { s.tag.style.left = `${(_v.x * 0.5 + 0.5) * W}px`; s.tag.style.top = `${(-_v.y * 0.5 + 0.5) * H}px`; }
     }
   }
 }
