@@ -26,6 +26,11 @@ export class HuntAvatar {
     };
   }
 
+  /** 손에 든 총 보이기/숨기기 (던져 받기 연출) */
+  setGunVisible(v: boolean): void {
+    this.gun.visible = v;
+  }
+
   setGun(model: THREE.Object3D): void {
     const old = this.gun;
     this.avatar.setWeapon(model, SNIPER_MOUNT);

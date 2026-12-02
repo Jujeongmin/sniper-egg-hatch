@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BrickBatch, type BrickName, type KitModel } from '../world/kit';
 import { studGround } from '../world/studTexture';
-import { BASE_LAYOUT as L, ENTRANCE, HUB, PERCH_X, PLOT_LOCAL, PLOTS, plotToWorld } from './layout';
+import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
 
 /** 기지 구조물 스케일: 동물과 같은 배율 (스터드 ≈ 0.32m) */
 export const BUILD_SCALE = 4;
@@ -33,11 +33,31 @@ export const PALETTE = {
  * 기지 구역: 스터드 바닥, 가운데 길, 양옆·뒤 체크 브릭 언덕, 기지 자리 8칸(울타리), 내 자리 훈련 과녁,
  * 총 상점, 저격대 계단, 사냥터 입구 큰 아치. 정적 브릭은 BrickBatch 두 개(작은·큰 스케일).
  */
+/** 흰 점선 원 텍스처 (고리 UV를 따라 끊긴 줄) */
+function dashTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 8;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,.95)'; g.fillRect(i * 16, 0, 16, 8); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export class BaseScene {
   readonly root = new THREE.Group();
   /** 훈련 표적 몸통 (맞으면 흔들림) */
   readonly dummyBody = new THREE.Group();
   private dummyShake = 0;
+  /** 표적+받침 (훈련 들어가면 뒤로 물러남), 책상+의자 (솟아오름) */
+  private readonly dummyGroup = new THREE.Group();
+  private readonly deskGroup = new THREE.Group();
+  private ring: THREE.Mesh | null = null;
+  /** 0 = 평소, 1 = 훈련 자리 (애니메이션 목표·현재) */
+  private trainGoal = 0;
+  private trainK = 0;
+  private edge: THREE.Mesh | null = null;
+  private edgeT = 0;
   private readonly owned: Array<{ dispose(): void }> = [];
 
   constructor(kit: Record<BrickName, KitModel>) {
@@ -72,45 +92,59 @@ export class BaseScene {
         for (let r = 0; r < hillRows; r++) addBig('brick-2x4', x, r * BIG_H, z, r === hillRows - 1 ? ((i + r) % 2 ? PALETTE.hillTop : PALETTE.hillTop2) : (i + r) % 2 ? PALETTE.hillA : PALETTE.hillB);
       }
     };
-    wallAlongZ(HUB.x0 - 1.2, HUB.z0, ENTRANCE.z);
-    wallAlongZ(HUB.x1 + 1.2, HUB.z0, ENTRANCE.z);
+    wallAlongZ(HUB.x0 - 1.2, HUB.z0, EDGE_Z);
+    wallAlongZ(HUB.x1 + 1.2, HUB.z0, EDGE_Z);
     wallAlongX(HUB.z0 - 1.2, HUB.x0, HUB.x1);
     // 입구 양옆: 기지 폭(±32)에서 사냥터 폭(±15)으로 막는 벽
-    wallAlongX(ENTRANCE.z, HUB.x0, -ENTRANCE.pillarX - 1.5);
-    wallAlongX(ENTRANCE.z, ENTRANCE.pillarX + 1.5, HUB.x1);
+    wallAlongX(EDGE_Z - 1.2, HUB.x0, -ENTRANCE.pillarX - 2.5);
+    wallAlongX(EDGE_Z - 1.2, ENTRANCE.pillarX + 2.5, HUB.x1);
 
     // 사냥터 입구 큰 아치: 돌 기둥 두 개 + 가로대 + 지붕 경사
     for (const sx of [-1, 1]) {
-      for (let r = 0; r * BIG_H < ENTRANCE.height; r++) {
-        addBig('brick-2x2', sx * ENTRANCE.pillarX, r * BIG_H, ENTRANCE.z, r % 2 ? PALETTE.stone : PALETTE.stone2);
+      for (let r = 0; RANGE_Y + r * BIG_H < ENTRANCE.height; r++) {
+        addBig('brick-2x2', sx * ENTRANCE.pillarX, RANGE_Y + r * BIG_H, ENTRANCE.z, r % 2 ? PALETTE.stone : PALETTE.stone2);
       }
     }
-    const topY = Math.ceil(ENTRANCE.height / BIG_H) * BIG_H;
+    const topY = RANGE_Y + Math.ceil((ENTRANCE.height - RANGE_Y) / BIG_H) * BIG_H;
     for (let x = -ENTRANCE.pillarX; x <= ENTRANCE.pillarX + 0.01; x += BIG_LEN) {
       addBig('brick-2x4', x, topY, ENTRANCE.z, PALETTE.woodDark);
       addBig('brick-2x4', x, topY + BIG_H, ENTRANCE.z, PALETTE.post);
-    }
-    // 저격대 계단 (기지 쪽에서 저격대로 오르는 모양, 실제로는 아래에 닿으면 연출로 올라감)
-    const steps = 6;
-    for (let i = 0; i < steps; i++) {
-      for (let h = 0; h <= i; h++) addBig('brick-2x4', PERCH_X, h * BIG_H, -8 + i * 1.0, h === i ? PALETTE.wood : PALETTE.woodDark);
     }
 
     // 기지 자리 8칸: 울타리 (입구 = 길 쪽 가운데)
     // 내 자리 울타리는 PenView가 재질 단계 색으로 따로 만듦
     for (let pi = 0; pi < PLOTS.length; pi++) if (pi !== L.myPlot) this.buildPlotFence(pi, add);
 
-    // 내 자리: 훈련 과녁 받침 + 책상
+    // 내 자리 훈련: 평소엔 받침 위 로봇 표적만. 점선 원에 들어가면 표적이 뒤로 물러나고 책상·의자가 솟아오름 (setTraining)
     const dmy = L.dummy;
-    add('brick-2x4', dmy.x, 0, dmy.z, PALETTE.woodDark);
-    add('brick-2x2', dmy.x, BRICK_H, dmy.z, PALETTE.wood);
-    add('round-1x1', dmy.x, 2 * BRICK_H, dmy.z, PALETTE.wood);
-    // 연파랑 브릭 책상 + 의자 (참고작 훈련 자리)
-    for (const dx of [-0.65, 0.65]) add('brick-2x2', dmy.x + dx, 0, dmy.z + dmy.seat - 1.1, '#8fbce8');
-    add('brick-2x4', dmy.x, BRICK_H, dmy.z + dmy.seat - 1.1, '#c9a878');
-    add('brick-2x2', dmy.x, 0, dmy.z + dmy.seat + 0.7, '#8fbce8');
-    add('brick-2x2', dmy.x, BRICK_H, dmy.z + dmy.seat + 1.3, '#7aa9d9');
-    add('brick-2x2', dmy.x, BRICK_H * 2, dmy.z + dmy.seat + 1.3, '#7aa9d9');
+    const pedestal = new BrickBatch();
+    pedestal.add('brick-2x4', 0, 0, 0, PALETTE.woodDark, 0, BUILD_SCALE);
+    pedestal.add('brick-2x2', 0, BRICK_H, 0, PALETTE.wood, 0, BUILD_SCALE);
+    pedestal.add('round-1x1', 0, 2 * BRICK_H, 0, PALETTE.wood, 0, BUILD_SCALE);
+    this.dummyGroup.add(pedestal.build(kit));
+    this.dummyGroup.position.set(dmy.x, 0, dmy.z);
+    this.root.add(this.dummyGroup);
+    const desk = new BrickBatch();
+    for (const dx of [-0.65, 0.65]) desk.add('brick-2x2', dx, 0, -1.1, '#8fbce8', 0, BUILD_SCALE);
+    desk.add('brick-2x4', 0, BRICK_H, -1.1, '#c9a878', 0, BUILD_SCALE);
+    desk.add('brick-2x2', 0, 0, 0.7, '#8fbce8', 0, BUILD_SCALE);
+    desk.add('brick-2x2', 0, BRICK_H, 1.3, '#7aa9d9', 0, BUILD_SCALE);
+    desk.add('brick-2x2', 0, BRICK_H * 2, 1.3, '#7aa9d9', 0, BUILD_SCALE);
+    this.deskGroup.add(desk.build(kit));
+    this.deskGroup.position.set(dmy.x, 0, dmy.z + dmy.seat);
+    this.deskGroup.scale.set(1, 0.001, 1);
+    this.deskGroup.visible = false;
+    this.root.add(this.deskGroup);
+    // 점선 원 (훈련 자리 표시)
+    const ringGeo = new THREE.RingGeometry(1.45, 1.7, 64, 1);
+    // UV를 원둘레 각도로 (점선이 고리를 따라 돌게)
+    const rp = ringGeo.getAttribute('position'), ruv = ringGeo.getAttribute('uv');
+    for (let i = 0; i < rp.count; i++) ruv.setXY(i, (Math.atan2(rp.getY(i), rp.getX(i)) / (Math.PI * 2) + 0.5) * 2, 0.5);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: dashTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(dmy.x, 0.02, dmy.z + dmy.seat);
+    this.ring = ring;
+    this.addOwned(ring);
 
     // 총 상점 가판대: 카운터 + 기둥 + 줄무늬 차양
     const s = L.shop;
@@ -119,6 +153,12 @@ export class BaseScene {
     for (let x = -3; x <= 3.01; x += 2 * STUD) add('slope-2x4', s.x + x, 8 * BRICK_H, s.z - 0.6, Math.round((x + 3) / (2 * STUD)) % 2 ? '#c0503a' : PALETTE.fence, 0);
 
     for (const bt of [small, big]) this.root.add(bt.build(kit));
+    // 기지 끝 가장자리 노란 빛 선 (여기 닿으면 사격 시작)
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(ENTRANCE.pillarX * 2, 0.9), new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(0, 0.01, EDGE_Z - 0.6);
+    this.edge = edge;
+    this.addOwned(edge);
 
     // 표적: 받침대 위 작은 브릭 로봇 (흰·파랑 몸, 가슴 빨간 십자, XX 눈, 안테나). 맞으면 뒤로 젖혀졌다 흔들림
     const tb = new BrickBatch();
@@ -140,8 +180,8 @@ export class BaseScene {
     tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
     tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
     this.dummyBody.add(tb.build(kit));
-    this.dummyBody.position.set(dmy.x, BRICK_H * 3, dmy.z);
-    this.root.add(this.dummyBody);
+    this.dummyBody.position.set(0, BRICK_H * 3, 0);
+    this.dummyGroup.add(this.dummyBody);
   }
 
   private addOwned(m: THREE.Mesh): void {
@@ -173,6 +213,11 @@ export class BaseScene {
     }
   }
 
+  /** 훈련 자리 펼치기/접기 */
+  setTraining(on: boolean): void {
+    this.trainGoal = on ? 1 : 0;
+  }
+
   /** 표적 맞음 → 흔들림 */
   hitDummy(): void {
     this.dummyShake = 1;
@@ -180,10 +225,25 @@ export class BaseScene {
 
   /** 표적 가운데 (숫자 팝업·탄착 자리) */
   dummyTop(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(L.dummy.x + 0.6, BRICK_H * 7.5, L.dummy.z + 0.4);
+    return out.set(this.dummyGroup.position.x + 0.6, BRICK_H * 7.5, this.dummyGroup.position.z + 0.4);
   }
 
   update(dt: number): void {
+    // 가장자리 선 반짝임
+    this.edgeT += dt;
+    if (this.edge) (this.edge.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(this.edgeT * 4) * 0.3;
+    // 훈련 자리 애니메이션: 표적이 뒤로 3m 미끄러지고, 책상은 바닥에서 튀어오르듯 솟음
+    if (this.trainK !== this.trainGoal) {
+      const sp = dt / 0.55;
+      this.trainK = this.trainGoal > this.trainK ? Math.min(1, this.trainK + sp) : Math.max(0, this.trainK - sp);
+      const k = this.trainK;
+      const e = 1 - (1 - k) ** 3;
+      this.dummyGroup.position.z = L.dummy.z - 3 * e;
+      const pop = k < 1 ? Math.min(1.12, e * 1.12) - Math.max(0, e - 0.88) * 0.9 : 1;
+      this.deskGroup.visible = k > 0.01;
+      this.deskGroup.scale.set(1, Math.max(0.001, pop), 1);
+      if (this.ring) (this.ring.material as THREE.MeshBasicMaterial).opacity = 1 - k;
+    }
     if (this.dummyShake > 0) {
       this.dummyShake = Math.max(0, this.dummyShake - dt * 3);
       const k = this.dummyShake;

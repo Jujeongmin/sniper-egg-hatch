@@ -16,15 +16,15 @@ import { studGround } from '../world/studTexture';
 import { hashSeed } from '../sim/rng.ts';
 import { maxZoneFor } from '../sim/econ.ts';
 import { BASE_CAMERA_FAR, type GameApp } from './GameApp';
-import { PERCH_X } from './layout';
+import { EDGE_Z, RANGE_Y } from './layout';
 
-const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** 사격장에서는 멀리서도 보이게 동물을 키움 */
 export const RANGE_ANIMAL_SCALE = 2;
 /** 저격대 높이: 협곡 입구의 높은 발판에서 아래 동물을 내려다보며 쏨 (참고작 구도) */
-const PERCH_H = 8;
-const EYE_Y = PERCH_H + 1.6;
+/** 사격 시점: 기지 가장자리에 선 캐릭터 눈높이 (사냥터 바닥보다 9.6m 위) */
+const EYE_Y = 1.6;
+const EYE_Z = EDGE_Z - 0.6;
 const CANYON_LEN = 2160;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
@@ -177,15 +177,9 @@ export class RangeScene {
     // 입장 연출 1: 카메라가 캐릭터 뒤에서 문 안으로 돌진 (시야각이 넓어지며 속도감) → 흰 화면
     app.place = 'transition';
     app.hud.setVisible(false);
-    // 계단을 따라 저격대 눈높이로 솟구치며 사냥터 쪽으로
-    const fly = app.director.move({
-      pos: new THREE.Vector3(PERCH_X, EYE_Y, 0),
-      look: new THREE.Vector3(PERCH_X, EYE_Y - 3, 60),
-      fov: 78,
-    }, 0.8, { curve: (k) => k * k * k });
-    await wait(520);
-    await app.director.fade(true, '#ffffff', 260);
-    await fly;
+    // 총 던져 받기 연출 (내 캐릭터) → 눈높이로 들어가며 사냥터 쪽으로 → 흰 화면
+    await app.playGunToss(new THREE.Vector3(0, EYE_Y, EYE_Z), new THREE.Vector3(0, EYE_Y - 3, 60));
+    await app.director.fade(true, '#ffffff', 180);
     this.build();
     app.director.release();
     app.place = 'range';
@@ -368,10 +362,10 @@ export class RangeScene {
       }
     }
     // 저격대: 발판 아래 기둥 블록 + 앞 난간 (1인칭 화면 아래쪽에 보임)
-    for (let y = 0; y < PERCH_H; y += brickH) {
-      b.add('brick-2x4', PERCH_X, y, -1.2, Math.round(y / brickH) % 2 ? '#7a4e33' : '#8a5a3c', Math.PI / 2, S);
+    // 절벽 앞면: 기지 끝(EDGE_Z) 아래 사냥터 바닥에서 기지 높이까지 (체크 갈색)
+    for (let x = -WALL_X; x <= WALL_X + 0.01; x += brickLen) {
+      for (let r = 0; (r + 1) * brickH <= -RANGE_Y + 0.01; r++) b.add('brick-2x4', x, r * brickH, EDGE_Z + 1.2, (Math.round(x / brickLen) + r) % 2 ? '#8a5a3c' : '#7a4e33', 0, S);
     }
-    b.add('plate-2x4', PERCH_X, PERCH_H, -1.2, '#a0703f', Math.PI / 2, S);
     root.add(b.build(kit));
     // 최대 사거리 선
     this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), decalMaterial('#e2445c', 0.85));
@@ -382,6 +376,7 @@ export class RangeScene {
     this.crowd = new AnimalCrowd(kit);
     root.add(this.crowd.root);
     this.root = root;
+    root.position.y = RANGE_Y;
     this.app.stage.scene.add(root);
   }
 
@@ -403,11 +398,11 @@ export class RangeScene {
     let bestD = Infinity;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
-      _c.set(a.x, 0.55 * s, a.z).project(cam);
+      _c.set(a.x, RANGE_Y + 0.55 * s, a.z).project(cam);
       if (_c.z >= 1) continue;
       const px = (_c.x * 0.5 + 0.5) * W, py = (-_c.y * 0.5 + 0.5) * H;
       // 동물 반지름의 화면 크기
-      _v.set(a.x, 1.3 * s, a.z).project(cam);
+      _v.set(a.x, RANGE_Y + 1.3 * s, a.z).project(cam);
       const rad = Math.max(26, Math.abs((-_v.y * 0.5 + 0.5) * H - py) * 1.3);
       const d = Math.hypot(px - sx, py - sy);
       if (d <= rad && d < bestD) { bestD = d; best = a; }
@@ -480,11 +475,11 @@ export class RangeScene {
     // 탄환은 커서(탭) 방향으로
     _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
-      _hitP.set(target.x, 0.55 * RANGE_ANIMAL_SCALE, target.z);
+      _hitP.set(target.x, RANGE_Y + 0.55 * RANGE_ANIMAL_SCALE, target.z);
       this.app.fx.fire(_muzzle, _hitP, { shardColor: '#ffffff', flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     } else {
       // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
-      const tt = _dir.y < -0.001 ? -cam.position.y / _dir.y : 400;
+      const tt = _dir.y < -0.001 ? (RANGE_Y - cam.position.y) / _dir.y : 400;
       _hitP.copy(cam.position).addScaledVector(_dir, Math.min(tt, 2200));
       this.app.fx.fire(_muzzle, _hitP, { dust: _dir.y < -0.001, flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     }
@@ -532,7 +527,7 @@ export class RangeScene {
     if (this.keys.has('KeyW')) this.setZoom(this.zoom * (1 + dt * 2.5));
     if (this.keys.has('KeyS')) this.setZoom(this.zoom / (1 + dt * 2.5));
     const cam = app.stage.camera;
-    cam.position.set(PERCH_X, EYE_Y, 0);
+    cam.position.set(0, EYE_Y, EYE_Z);
     _v.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     cam.lookAt(_v.add(cam.position));
     // lookAt은 바꾸기 전 행렬을 남김 → 이번 프레임 조준·화면 투영이 맞게 바로 갱신
@@ -587,7 +582,7 @@ export class RangeScene {
       if (this.caught.has(a.fid)) continue;
       const def = animalById(a.species);
       if (!def || RARITY_ORDER.indexOf(def.rarity) < 2) continue;
-      _v.set(a.x, 3.6, a.z).project(cam);
+      _v.set(a.x, RANGE_Y + 3.6, a.z).project(cam);
       if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
       const tg = this.rarityTags[ti++]!;
       tg.hidden = false;
@@ -598,7 +593,7 @@ export class RangeScene {
     }
     for (; ti < this.rarityTags.length; ti++) this.rarityTags[ti]!.hidden = true;
     // 최대 사거리 표시 위치
-    _v.set(0, 2, max).project(cam);
+    _v.set(0, RANGE_Y + 2, max).project(cam);
     const vis = _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;
     this.maxTag.hidden = !vis;
     if (vis) this.maxTag.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`, this.maxTag.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;

@@ -33,7 +33,7 @@ export const STRINGS = {
   'range.dist': { ko: '{d}m', en: '{d}m' },
   'hud.pen': { ko: '내 동물', en: 'Animals' },
   'train.leave': { ko: '나가기', en: 'Leave' },
-  'train.enter': { ko: '표적을 눌러 훈련 시작', en: 'Tap the target to train' },
+  'train.enter': { ko: '점선 원에 들어가면 훈련 시작', en: 'Step into the circle to train' },
   'animal.bunny': { ko: '솜솜토끼', en: 'Puff Bunny' },
   'animal.chick': { ko: '삐약이', en: 'Peep Chick' },
   'animal.piglet': { ko: '꿀꿀돼지', en: 'Oink Piglet' },

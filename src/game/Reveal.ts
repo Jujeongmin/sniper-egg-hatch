@@ -15,6 +15,7 @@ import { el, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
 import type { GameApp } from './GameApp';
 import { RANGE_ANIMAL_SCALE } from './RangeScene';
+import { RANGE_Y } from './layout';
 
 export { RARITY_COLOR } from './rarity';
 import { RARITY_COLOR } from './rarity';
@@ -117,7 +118,7 @@ export class Reveal {
     void this.ui.offsetWidth;
     this.ui.classList.add('on');
     const sizeScale = SIZE_SCALE[r.slot.size];
-    this.at.set(hit.x, 0, hit.z);
+    this.at.set(hit.x, RANGE_Y, hit.z);
     // 1) 주사위 (행운 x1에서 시작)
     setText(this.luckText, t('reveal.luck', { n: 1 }));
     this.show(this.luck, true);
@@ -134,7 +135,7 @@ export class Reveal {
     this.show(this.dice, false);
     this.show(this.slash, false);
     // 2) 탄환 비행: 카메라가 탄환 뒤에 붙어 날아감. 날아간 거리만큼 행운이 오르고, 지역 경계마다 지역 이름이 바뀜
-    const look = new THREE.Vector3(hit.x, 1.1, hit.z);
+    const look = new THREE.Vector3(hit.x, RANGE_Y + 1.1, hit.z);
     const dir = look.clone().sub(from).normalize();
     const fit = RANGE_ANIMAL_SCALE * sizeScale;
     const flightMs = Math.min(2600, 700 + r.distance * 1.4);
@@ -149,7 +150,7 @@ export class Reveal {
     // 맞음: 하얀 섬광 + 브릭 파편, 카메라는 대상 앞에서 멈춤
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
-    const stop = look.clone().addScaledVector(dir, -(6 + fit * 3.2)).setY(1.4 + fit * 0.9);
+    const stop = look.clone().addScaledVector(dir, -(6 + fit * 3.2)).setY(RANGE_Y + 1.4 + fit * 0.9);
     this.cam = { from: this.app.stage.camera.position.clone(), to: stop, look, t: 0, dur: 0.35 };
     await wait(380);
     // 3) 알 + 1/N + 크기
@@ -162,7 +163,7 @@ export class Reveal {
     this.egg.rotation.set(0, 0, 0);
     this.egg.visible = true;
     this.eggShake = 0;
-    this.cam.look.set(this.at.x, eggScale * 0.45, this.at.z);
+    this.cam.look.set(this.at.x, this.at.y + eggScale * 0.45, this.at.z);
     this.show(this.luck, false);
     this.show(this.odds, true);
     this.odds.style.color = rarityColor;
@@ -184,7 +185,7 @@ export class Reveal {
     requestAnimationFrame(() => this.flash.classList.remove('on'));
     this.egg.visible = false;
     for (let i = 0; i < SHARDS; i++) {
-      this.shardPos[i]!.set(this.at.x, eggScale * 0.45, this.at.z);
+      this.shardPos[i]!.set(this.at.x, this.at.y + eggScale * 0.45, this.at.z);
       this.shardVel[i]!.set((Math.random() - 0.5) * 10, 4 + Math.random() * 7, (Math.random() - 0.5) * 10).multiplyScalar(this.animalScale * 0.45);
       this.shards.setColorAt(i, _c.set(i % 2 ? rarityColor : '#ffffff'));
     }
@@ -193,7 +194,7 @@ export class Reveal {
     this.shardT = 0;
     this.handle = this.crowd.add(r.slot.animal, r.slot.mutation);
     this.spin = Math.PI;
-    this.crowd.setTransform(this.handle, this.at.x, 0, this.at.z, this.spin, this.animalScale);
+    this.crowd.setTransform(this.handle, this.at.x, this.at.y, this.at.z, this.spin, this.animalScale);
     this.show(this.odds, false);
     this.show(this.size, false);
     // 5) 이름·등급·수익
@@ -274,7 +275,7 @@ export class Reveal {
       // 점점 세게 흔들림 (좌우로 기울고 살짝 뜀)
       const k = this.eggShake, tt = performance.now() * 0.001;
       this.egg.rotation.z = Math.sin(tt * (14 + k * 26)) * 0.2 * k;
-      this.egg.position.set(this.at.x, Math.abs(Math.sin(tt * 12)) * 0.15 * k * this.animalScale, this.at.z);
+      this.egg.position.set(this.at.x, this.at.y + Math.abs(Math.sin(tt * 12)) * 0.15 * k * this.animalScale, this.at.z);
     }
     if (this.shardT >= 0) {
       this.shardT += dt;
@@ -290,7 +291,7 @@ export class Reveal {
     }
     if (this.handle) {
       this.spin += dt * 0.8;
-      this.crowd.setTransform(this.handle, this.at.x, 0, this.at.z, this.spin, this.animalScale);
+      this.crowd.setTransform(this.handle, this.at.x, this.at.y, this.at.z, this.spin, this.animalScale);
     }
   }
 }

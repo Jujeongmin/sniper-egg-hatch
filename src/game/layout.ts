@@ -11,8 +11,10 @@ export const HUB = {
   pathHalf: 5,
 } as const;
 
-/** 저격대 x: 입구 왼쪽 옆 (가운데를 비워 기지에서 사냥터가 쭉 보이게) */
-export const PERCH_X = -8;
+/** 사냥터 바닥 높이: 기지(고원, y 0)보다 8m 아래. 기지 끝 절벽 가장자리(노란 빛 선)에서 내려다보며 쏨 */
+export const RANGE_Y = -8;
+/** 기지 끝 가장자리 (z): 여기 닿으면 사격 시작 */
+export const EDGE_Z = -6;
 
 /** 사냥터 입구 아치 (z), 기둥 x, 높이 */
 export const ENTRANCE = { z: 3, pillarX: 13.5, height: 17 } as const;
@@ -33,7 +35,7 @@ export function plotToWorld(i: number, lx: number, lz: number): { x: number; z: 
 export const PLOT_LOCAL = {
   pen: { x: -3.5, z: 0.5, hx: 5.5, hz: 5 },
   dummy: { x: 6, z: -5.5 },
-  signs: [{ x: 3.5, z: 3.2 }, { x: 3.5, z: -1.2 }],
+  signs: [{ x: 2.4, z: 3.4 }, { x: 2.4, z: -1.4 }],
   spawn: { x: 6.5, z: 2 },
 } as const;
 
@@ -50,6 +52,7 @@ export const BASE_LAYOUT = {
   signs: PLOT_LOCAL.signs.map((s) => plotToWorld(MY, s.x, s.z)),
   dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 3.8 },
   /** 저격대 계단 아래: 여기 닿으면 사냥 시작 */
-  gate: { x: PERCH_X, z: -9.5, reach: 2.8 },
+  /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
+  gate: { x: 0, z: -7.6, reach: 12 },
   shop: { x: 0, z: -74, reach: 3.4 },
 } as const;

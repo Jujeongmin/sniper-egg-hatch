@@ -197,6 +197,13 @@ export class GameApp {
     AnimalCrowd.tick(dt);
     const directed = this.director.update(dt);
     this.fx.update(dt);
+    if (this.place === 'transition') {
+      // 연출 중에도 캐릭터는 숨 쉬고 서 있음 (카메라는 연출이 잡음)
+      this.velocity.set(0, 0, 0);
+      this.avatar.update(dt, this.pos, this.yaw, this.velocity);
+      if (this.tossGun) this.updateToss(dt);
+      return;
+    }
     if (this.place !== 'base') return;
     const now = performance.now();
     const look = this.controls.drainLook(_look);
@@ -205,12 +212,13 @@ export class GameApp {
     let taps = this.controls.drainTaps();
     // 월드 버튼(표지판)을 맞힌 탭은 먼저 처리하고 나머지만 훈련으로
     if (taps.length > 0 && !this.training && this.tapHandler) taps = taps.filter((tp) => !this.tapHandler!(tp));
+    const inRing = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - (L.dummy.z + L.dummy.seat)) < 1.6;
     if (this.training) {
       for (const _tap of taps) this.trainShot(now);
-    } else if (nearDummy && taps.length > 0) {
+    } else if (inRing && !this.wasInRing) {
       this.enterTraining();
-      this.trainShot(now);
     }
+    this.wasInRing = inRing || this.training;
     this.hud.hint.hidden = this.training || !nearDummy;
     if (nearDummy && !this.training) this.hud.hint.textContent = t('train.enter');
     const m = this.training ? { x: 0, y: 0 } : this.controls.move();
@@ -241,7 +249,8 @@ export class GameApp {
     this.base.update(dt);
     this.floats.update(dt);
     // 장소 닿음 (들어설 때 한 번)
-    const nearGate = Math.hypot(this.pos.x - L.gate.x, this.pos.z - L.gate.z) < L.gate.reach;
+    // 가장자리 노란 선에 닿으면 (협곡 폭 안)
+    const nearGate = this.pos.z > L.gate.z && Math.abs(this.pos.x - L.gate.x) < L.gate.reach;
     const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
     if (nearGate && !this.wasNear.gate) this.onGate?.();
     if (nearShop && !this.wasNear.shop) this.onShopReach?.();
@@ -297,17 +306,76 @@ export class GameApp {
     } catch { /* 다음에 다시 뜸 */ }
   }
 
+  /** 총 던져 받기 연출용 날아오는 총 */
+  private tossGun: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number; done: () => void } | null = null;
+  private cineBars: HTMLElement | null = null;
+
+  private updateToss(dt: number): void {
+    const tg = this.tossGun!;
+    tg.t = Math.min(1, tg.t + dt / 0.75);
+    const k = tg.t;
+    tg.obj.position.lerpVectors(tg.from, tg.to, k);
+    tg.obj.position.y += Math.sin(k * Math.PI) * 1.6;
+    tg.obj.rotation.set(k * Math.PI * 5, k * Math.PI * 1.5, k * Math.PI * 3);
+    if (k >= 1) { const d = tg.done; d(); }
+  }
+
+  /**
+   * 사격 입장 연출 (참고작): 검은 띠 → 캐릭터가 돌아서고 카메라가 정면으로 → 총이 빙글빙글 날아와 손에 착 →
+   * 카메라가 캐릭터 눈높이로 들어가며 사냥터 쪽으로. 끝나면 resolve (화면 전환은 부르는 쪽이)
+   */
+  async playGunToss(eye: THREE.Vector3, lookAhead: THREE.Vector3): Promise<void> {
+    if (!this.cineBars) {
+      this.cineBars = document.createElement('div');
+      this.cineBars.className = 'rv';
+      this.cineBars.innerHTML = '<div class="rv-bar top"></div><div class="rv-bar bot"></div>';
+      this.ui.append(this.cineBars);
+    }
+    const bars = this.cineBars;
+    void bars.offsetWidth;
+    bars.classList.add('on');
+    // 사냥터를 등지고 서서 정면을 보여줌
+    this.pos.set(THREE.MathUtils.clamp(this.pos.x, -6, 6), 0, -8.6);
+    this.yaw = Math.PI;
+    this.avatar.setGunVisible(false);
+    const p = this.pos;
+    const front = new THREE.Vector3(p.x + 1.1, 1.7, p.z - 3.4);
+    const chest = new THREE.Vector3(p.x, 1.25, p.z);
+    await this.director.move({ pos: front, look: chest, fov: 46 }, 0.6, { hold: true });
+    // 총이 오른쪽 위에서 날아옴 → 손에 착
+    const gun = makeGun(GUNS[this.state.gun]!.model, this.kit);
+    gun.scale.setScalar(0.85);
+    this.stage.scene.add(gun);
+    const hand = new THREE.Vector3(p.x - 0.35, 1.05, p.z - 0.35);
+    await new Promise<void>((resolve) => {
+      this.tossGun = { obj: gun, from: new THREE.Vector3(p.x - 5, 4.5, p.z - 2), to: hand, t: 0, done: resolve };
+    });
+    this.tossGun = null;
+    gun.removeFromParent(); // 지오메트리·재질은 총 캐시 공유
+    this.avatar.setGunVisible(true);
+    this.director.kick(1.2);
+    this.floats.show('!', chest.clone().setY(2.4), 'train');
+    await new Promise((r) => setTimeout(r, 450));
+    // 캐릭터 눈높이로 들어가며 사냥터 쪽으로 돌아봄
+    this.yaw = 0;
+    await this.director.move({ pos: eye, look: lookAhead, fov: 70 }, 0.65);
+    bars.classList.remove('on');
+  }
+
   /** 훈련 자리 (표적 앞 책상 뒤) */
   training = false;
+  /** 훈련 원 안에 있었음 (나간 뒤 다시 들어와야 다시 시작) */
+  private wasInRing = false;
 
   enterTraining(): void {
     if (this.training) return;
     this.training = true;
+    this.base.setTraining(true);
     // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
     this.walkTo = new THREE.Vector3(L.dummy.x, 0, L.dummy.z + L.dummy.seat);
     const seat = this.walkTo;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + 1.7, 3.3, seat.z + 4.8),
+      pos: new THREE.Vector3(seat.x + 2.6, 3.0, seat.z + 4.4),
       look: new THREE.Vector3(L.dummy.x - 0.4, 1.7, L.dummy.z),
       fov: 46,
     }, 0.9, { hold: true });
@@ -318,6 +386,7 @@ export class GameApp {
   leaveTraining(): void {
     if (!this.training) return;
     this.training = false;
+    this.base.setTraining(false);
     this.walkTo = null;
     // 추적 카메라가 지금 자리에서 이어받아 부드럽게 돌아감
     this.director.release();
@@ -333,7 +402,7 @@ export class GameApp {
   returnToBase(): void {
     this.place = 'base';
     // 저격대 계단 아래에서 기지 쪽을 보고 섬 (다시 바로 계단에 닿지 않게 조금 떨어져서)
-    this.pos.set(L.gate.x, 0, L.gate.z - L.gate.reach - 2);
+    this.pos.set(L.gate.x, 0, L.gate.z - 4);
     this.yaw = Math.PI;
     this.cam.snapTo(0);
     this.wasNear.gate = true;
