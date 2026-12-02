@@ -59,6 +59,8 @@ export class GameApp {
   /** 장소 훅: 문에 닿음, 상점에 닿음, 울타리 클릭 */
   onGate: (() => void) | null = null;
   onShopReach: (() => void) | null = null;
+  /** 기지에서 탭을 먼저 받는 쪽 (표지판 구매 등). 처리했으면 true */
+  tapHandler: (() => boolean) | null = null;
   private wasNear = { gate: false, shop: false };
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
@@ -156,7 +158,8 @@ export class GameApp {
     const look = this.controls.drainLook(_look);
     this.cam.turn(look.x, look.y);
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
-    const taps = this.controls.drainTaps();
+    let taps = this.controls.drainTaps();
+    if (taps.length > 0 && !this.training && this.tapHandler?.()) taps = [];
     if (this.training) {
       for (const _tap of taps) this.trainShot(now);
     } else if (nearDummy && taps.length > 0) {
@@ -231,7 +234,8 @@ export class GameApp {
     this.place = 'base';
     this.pos.set(L.gate.x, 0, L.gate.z + L.gate.reach + 2);
     this.yaw = 0;
-    this.cam.snapTo(Math.PI);
+    // 카메라는 문 쪽(뒤)이 아니라 기지 쪽을 보게: 플레이어 앞에서 기지를 내려다봄
+    this.cam.snapTo(0);
     this.wasNear.gate = true;
     this.base.root.visible = this.avatar.root.visible = this.baseCrowd.root.visible = true;
     this.hud.setVisible(true);

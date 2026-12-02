@@ -7,7 +7,11 @@ import './ui/hunt.css';
 import { GameApp } from './game/GameApp';
 import { RangeScene } from './game/RangeScene';
 import { Reveal } from './game/Reveal';
+import { PenView } from './game/PenView';
 import { applyLang } from './i18n/i18n';
+import { GunShop } from './ui/GunShop';
+import { PendingPanel } from './ui/PendingPanel';
+import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
 
 async function boot(): Promise<void> {
@@ -18,11 +22,22 @@ async function boot(): Promise<void> {
   await app.start();
   const range = new RangeScene(app);
   app.stage.onFrame((dt) => range.update(dt));
-  app.onGate = () => void range.enter();
+  const pen = new PenView(app);
+  app.stage.onFrame((dt) => pen.update(dt));
+  app.tapHandler = () => pen.handleTap();
+  const shop = new GunShop(app);
+  const penPanel = new PenPanel(app);
+  const pending = new PendingPanel(app);
+  app.hud.onShop = () => shop.open();
+  app.onShopReach = () => shop.open();
+  app.hud.onPen = () => penPanel.open();
+  app.onGate = () => { if (!pending.openIfPending()) void range.enter(); };
+  pending.openIfPending();
   const reveal = new Reveal(app);
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     await reveal.play(r, hit, from);
+    if (app.state.pending) { range.exit(); pending.openIfPending(); return; }
     range.resume();
   };
   const w = window as unknown as Record<string, unknown>;

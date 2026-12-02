@@ -1,0 +1,77 @@
+import { t } from '../i18n/i18n';
+import { GUNS } from '../sim/content.ts';
+import { formatNum } from '../sim/format.ts';
+import type { GameState } from '../sim/state.ts';
+import type { GameApp } from '../game/GameApp';
+import { RARITY_COLOR } from '../game/Reveal';
+import { button, el } from './dom';
+import { gunIcons } from './gunIcons';
+import { Modal } from './Modal';
+
+/** 총 상점 (참고작 배치: 가로 카드 줄, 이름·등급·그림·능력치 칸·가격/장착 버튼) */
+export class GunShop {
+  private readonly modal: Modal;
+  private readonly row: HTMLDivElement;
+  private readonly app: GameApp;
+  private busy = false;
+
+  constructor(app: GameApp) {
+    this.app = app;
+    this.modal = new Modal(app.ui, t('shop.title'));
+    this.row = el('div', 'gun-row');
+    this.modal.body.append(this.row);
+    app.onState(() => { if (this.modal.isOpen) this.render(); });
+  }
+
+  open(): void {
+    this.render();
+    this.modal.open();
+    // 지금 장착한 총이 보이게
+    const cur = this.row.children[this.app.state.gun] as HTMLElement | undefined;
+    cur?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+
+  private render(): void {
+    const s: GameState = this.app.state;
+    const icons = gunIcons(this.app.kit);
+    const maxPer = GUNS[GUNS.length - 1]!.rangePerShot;
+    this.row.replaceChildren(...GUNS.map((g, i) => {
+      const card = el('div', 'gun-card');
+      const c = RARITY_COLOR[g.rarity];
+      card.style.background = `linear-gradient(180deg, ${c}, ${c}aa)`;
+      const img = el('img');
+      img.src = icons[i]!;
+      img.alt = '';
+      const pips = el('div', 'pips');
+      const lvl = Math.max(1, Math.round((Math.log(g.rangePerShot) / Math.log(maxPer)) * 8));
+      for (let k = 0; k < 8; k++) pips.append(el('i', k < lvl ? 'on' : ''));
+      const owned = s.gunsOwned.includes(i);
+      const btn = owned
+        ? button(s.gun === i ? t('shop.equipped') : t('shop.equip'), () => void this.act(i, 'equip'), `btn ${s.gun === i ? 'on' : 'eq'}`)
+        : button(formatNum(g.price), () => void this.act(i, 'buy'), 'btn buy');
+      if (!owned && s.coins < g.price) btn.style.opacity = '.75';
+      card.append(
+        el('div', 'nm outline', t(`gun.${g.id}`)),
+        el('div', 'rr outline', t(`rarity.${g.rarity}`)),
+        img, pips,
+        el('div', 'st', `${t('shop.perShot', { n: formatNum(g.rangePerShot) })} · ${t('shop.zoom', { n: g.maxZoom })}`),
+        btn,
+      );
+      return card;
+    }));
+  }
+
+  private async act(i: number, kind: 'buy' | 'equip'): Promise<void> {
+    if (this.busy) return;
+    if (kind === 'buy' && this.app.state.coins < GUNS[i]!.price) { this.app.hud.toast(t('shop.noCoins')); return; }
+    this.busy = true;
+    try {
+      const r = kind === 'buy' ? await this.app.api.buyGun(i) : await this.app.api.equipGun(i);
+      this.app.setState(r.state);
+      if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason ?? '');
+      else if (kind === 'buy') this.app.hud.toast(t('shop.bought', { name: t(`gun.${GUNS[i]!.id}`) }));
+    } finally {
+      this.busy = false;
+    }
+  }
+}

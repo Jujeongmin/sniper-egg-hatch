@@ -85,3 +85,41 @@
 @keyframes rv-blink { 50% { opacity: .4; } }
 .rv-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s; }
 .rv-flash.on { opacity: .85; transition: none; }
+/* ===== 창 (참고작: 가운데 창, 초록 머리띠 + X) ===== */
+.mdl-back { position: absolute; inset: 0; background: rgba(20,26,50,.35); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.mdl { width: min(92vw, 860px); max-height: 82vh; display: flex; flex-direction: column; background: #3a4566; border-radius: 2.4vh; box-shadow: 0 1vh 0 rgba(0,0,0,.35); overflow: hidden; border: .5vh solid #232b47; }
+.mdl-head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.6vh; background: linear-gradient(180deg, #8fe07a, #4caf50); }
+.mdl-title { font-size: 4.2vh; }
+.mdl-x { width: 5.4vh; height: 5.4vh; border: 0; border-radius: 1.4vh; background: #ff4d55; color: #fff; font: inherit; font-size: 3.4vh; cursor: pointer; box-shadow: 0 .5vh 0 #a3222a; }
+.mdl-body { padding: 1.6vh; overflow: auto; }
+.mdl-desc { color: #fff; font-size: 2.6vh; margin-bottom: 1.2vh; text-align: center; }
+/* 총 카드 가로 줄 */
+.gun-row { display: flex; gap: 1.4vh; overflow-x: auto; padding-bottom: 1vh; scroll-snap-type: x mandatory; }
+.gun-card { flex: 0 0 auto; width: 19vh; min-width: 120px; border-radius: 1.8vh; padding: 1vh; display: flex; flex-direction: column; align-items: center; gap: .6vh; scroll-snap-align: start; border: .4vh solid rgba(0,0,0,.25); }
+.gun-card .nm { font-size: 2.6vh; text-align: center; line-height: 1.1; }
+.gun-card .rr { font-size: 1.9vh; margin-top: -.4vh; }
+.gun-card img { width: 100%; aspect-ratio: 1.3; object-fit: contain; background: rgba(255,255,255,.18); border-radius: 1.2vh; }
+.gun-card .st { font-size: 1.8vh; color: #fff; text-align: center; }
+.gun-card .pips { display: flex; gap: .4vh; } .gun-card .pips i { width: 1.6vh; height: 1.6vh; border-radius: .4vh; background: rgba(0,0,0,.35); } .gun-card .pips i.on { background: #ffd34d; }
+.gun-card .btn { width: 100%; font-size: 2.4vh; padding: .8vh 0; }
+.gun-card .btn.buy { background: #ff4d55; color: #fff; box-shadow: 0 .5vh 0 #a3222a; }
+.gun-card .btn.eq { background: #fff; }
+.gun-card .btn.on { background: #3a7be0; color: #fff; box-shadow: 0 .5vh 0 #234f99; }
+/* 울타리 목록 */
+.pen-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(18vh, 1fr)); gap: 1.2vh; }
+.pen-card { background: #fffaf0; border-radius: 1.6vh; padding: 1vh; display: flex; flex-direction: column; gap: .5vh; align-items: center; text-align: center; border: .4vh solid; }
+.pen-card .nm { font-size: 2.4vh; }
+.pen-card .tg { font-size: 1.8vh; color: var(--ink2); }
+.pen-card .inc { font-size: 2.2vh; color: #2f9e44; }
+.pen-card .btn { font-size: 2vh; padding: .6vh 1.2vh; }
+.pen-new { display: flex; justify-content: center; margin-bottom: 1.4vh; }
+.pen-new .pen-card { width: 26vh; }
+/* 울타리 동물 머리 위 이름표 */
+.pen-tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; font-size: 2vh; line-height: 1.1; white-space: nowrap; pointer-events: none; }
+.pen-tag .inc { color: #8af07a; }
+.pen-tag .sz { color: #7ef06a; font-size: 1.7vh; }
+/* 세계 표지판 */
+.sign-tag { position: absolute; transform: translate(-50%, -100%); background: #fffaf0; border: .5vh solid #8b5a2b; border-radius: 1.4vh; padding: .8vh 1.6vh; text-align: center; font-size: 2.8vh; white-space: nowrap; pointer-events: none; box-shadow: 0 .6vh 0 rgba(0,0,0,.25); }
+.sign-tag .price { display: block; margin-top: .6vh; background: #ff4d55; color: #fff; border-radius: 1vh; padding: .3vh 1.2vh; font-size: 2.6vh; }
+.sign-tag .price.max { background: #8a93ab; }
+.sign-tag.near { border-color: #ffd34d; transform: translate(-50%, -100%) scale(1.08); }
