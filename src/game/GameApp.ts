@@ -59,6 +59,11 @@ export class GameApp {
   private kick = 0;
   /** 아직 서버에 안 보낸 훈련 클릭 / 보내는 중인 클릭 */
   private pendingClicks = 0;
+  /** 훈련 x2가 끝나는 시각 (서버가 준 값, 내 시계 기준으로 변환) */
+  boostUntil = 0;
+  private boostBtn: HTMLButtonElement | null = null;
+  /** x2 버튼이 다음에 뜰 수 있는 시각 */
+  private boostNextAt = performance.now() + 6000;
   private inflightClicks = 0;
   private lastTrainShot = 0;
   private flushTimer = 0;
@@ -137,7 +142,11 @@ export class GameApp {
 
   /** 표시용 사거리 = 서버 값 + 아직 반영 안 된 클릭 */
   get displayRange(): number {
-    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot;
+    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot * (this.boosted ? 2 : 1);
+  }
+
+  get boosted(): boolean {
+    return performance.now() < this.boostUntil;
   }
 
   get displayCoins(): number {
@@ -170,7 +179,7 @@ export class GameApp {
     this.base.hitDummy();
     this.director.kick(0.6);
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
-    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot)}`, this.base.dummyTop(_v), 'train');
+    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot * (this.boosted ? 2 : 1))}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train');
   }
 
   private frame(dt: number): void {
@@ -227,12 +236,52 @@ export class GameApp {
     this.wasNear.shop = nearShop;
     // HUD·지역 해금
     const range = this.displayRange;
-    this.hud.render(this.state, range, this.displayCoins);
+    this.hud.render(this.state, range, this.displayCoins, this.boosted);
+    this.updateBoostButton(now);
     const z = maxZoneFor(range);
     if (z > this.lastZoneShown) {
       this.lastZoneShown = z;
       this.hud.showBanner(t('zone.unlocked', { zone: t(`zone.${ZONES[z - 1]!.key}`) }));
     }
+  }
+
+  /**
+   * 훈련 x2 버튼 (참고작: 클릭을 유도하려고 표적 근처에 가끔 뜸). 훈련 중일 때만, 쿨다운이 끝난 뒤 몇 초 지나 뜸.
+   * 누르면 서버가 판정해서 10초 동안 2배 (서버 쿨다운 20초).
+   */
+  private updateBoostButton(now: number): void {
+    if (!this.boostBtn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'x2-btn ui-on';
+      b.innerHTML = '<span class="hand"></span><b class="outline">x2</b>';
+      b.hidden = true;
+      b.addEventListener('pointerup', (e) => { e.preventDefault(); void this.claimBoost(); });
+      this.ui.append(b);
+      this.boostBtn = b;
+    }
+    const show = this.training && !this.boosted && now >= this.boostNextAt;
+    this.boostBtn.hidden = !show;
+    if (show) {
+      this.base.dummyTop(_v).project(this.stage.camera);
+      this.boostBtn.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth + 70}px`;
+      this.boostBtn.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight - 30}px`;
+    }
+  }
+
+  private async claimBoost(): Promise<void> {
+    if (!this.boostBtn || this.boostBtn.hidden) return;
+    this.boostBtn.hidden = true;
+    this.boostNextAt = performance.now() + 4000;
+    try {
+      const r = await this.api.claimBoost();
+      this.setState(r.state);
+      if (r.ok) {
+        this.boostUntil = performance.now() + (r.boostUntil - (Date.now() + this.api.clockOffset));
+        this.boostNextAt = this.boostUntil + 10_000 + Math.random() * 6000;
+        this.hud.showBanner('x2!', 1200);
+      }
+    } catch { /* 다음에 다시 뜸 */ }
   }
 
   /** 훈련 자리 (표적 앞 책상 뒤) */

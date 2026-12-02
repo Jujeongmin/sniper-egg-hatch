@@ -50,6 +50,7 @@ export class Api {
     this.clockOffset = r.now - (sent + Date.now()) / 2;
     return r;
   }
+  claimBoost() { return this.call<{ ok: boolean; boostUntil: number; state: GameState }>('claimBoost'); }
   train(clicks: number) { return this.call<{ ok: boolean; state: GameState; accepted: number }>('train', clicks); }
   rangeEnter() { return this.call<{ ok: true; session: SessionInfo } | Fail>('rangeEnter'); }
   shoot(shotId: string, fid: string, t: number) { return this.call<ShootOk | Fail>('shoot', shotId, fid, t); }

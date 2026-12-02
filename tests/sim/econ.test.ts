@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, buyGun, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
+  accrue, applyTraining, BOOST_COOLDOWN_MS, buyGun, canClaimBoost, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
   placeCatch, resolvePending, sellSlot, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
 } from '../../src/sim/econ.ts';
 import { newState, type GameState, type PenSlot } from '../../src/sim/state.ts';
@@ -94,4 +94,15 @@ test('econ functions do not mutate input', () => {
   const before = JSON.stringify(s);
   buyGun(s, 1); applyTraining(s, 3, 1000); placeCatch(s, slot()); accrue(s, 99999);
   assert.equal(JSON.stringify(s), before);
+});
+
+test('training boost doubles range gain while active', () => {
+  const r = applyTraining(st(), 10, 1000, true);
+  assert.equal(r.accepted, 10);
+  assert.equal(r.state.range, 10 * GUNS[0]!.rangePerShot * 2);
+});
+test('boost can be claimed only after its cooldown', () => {
+  assert.equal(canClaimBoost(0, 100_000), true);
+  assert.equal(canClaimBoost(100_000, 100_000 + BOOST_COOLDOWN_MS - 1), false);
+  assert.equal(canClaimBoost(100_000, 100_000 + BOOST_COOLDOWN_MS), true);
 });

@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, buyGun, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, luckMult, rollCatch, type RangeSession } from '../../src/sim/hunt.ts';
@@ -21,6 +21,9 @@ interface Stored {
   lastShot?: { shotId: string; result: Omit<ShootOk, 'state'> };
   /** 마지막 발사 시각: 계정 단위 (사격장에 다시 들어가도 쿨다운 유지) */
   lastShotAt?: number;
+  /** 훈련 x2: 마지막으로 받은 시각, 끝나는 시각 */
+  boostAt?: number;
+  boostUntil?: number;
 }
 
 /** 훈련 한 번에 인정하는 최대 경과 시간 (클라이언트는 1초마다 보냄) */
@@ -73,8 +76,16 @@ export class Server {
     return withState((s, st, now) => {
       // 쉬는 동안 훈련 시간이 쌓이지 않게: 마지막 훈련 뒤 최대 TRAIN_WINDOW_MS까지만 인정
       const elapsed = typeof st.trainAt === 'number' ? Math.min(now - st.trainAt, TRAIN_WINDOW_MS) : 1000;
-      const r = applyTraining(s, n, elapsed);
+      const r = applyTraining(s, n, elapsed, typeof st.boostUntil === 'number' && now < st.boostUntil);
       return { out: { ok: true, state: r.state, accepted: r.accepted }, save: r.state, extra: { trainAt: now } };
+    });
+  }
+
+  async claimBoost(): Promise<{ ok: boolean; boostUntil: number; state: GameState }> {
+    return withState<{ ok: boolean; boostUntil: number; state: GameState }>((s, st, now) => {
+      if (!canClaimBoost(st.boostAt ?? 0, now)) return { out: { ok: false, boostUntil: st.boostUntil ?? 0, state: s } };
+      const until = now + BOOST_MS;
+      return { out: { ok: true, boostUntil: until, state: s }, extra: { boostAt: now, boostUntil: until } };
     });
   }
 

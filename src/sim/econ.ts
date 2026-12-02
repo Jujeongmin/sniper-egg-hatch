@@ -3,6 +3,13 @@ import { animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.
 import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from './state.ts';
 
 export const TRAIN_MAX_CPS = 12;
+/** 훈련 x2: 가끔 뜨는 버튼을 누르면 BOOST_MS 동안 2배, 다시 받으려면 BOOST_COOLDOWN_MS */
+export const BOOST_MS = 10_000;
+export const BOOST_COOLDOWN_MS = 20_000;
+
+export function canClaimBoost(lastClaimAt: number, now: number): boolean {
+  return now - lastClaimAt >= BOOST_COOLDOWN_MS;
+}
 export const OFFLINE_CAP_MS = 4 * 3600_000;
 /** 팔 때 = 초당 수익 × 이 초 */
 export const SELL_SECONDS = 60;
@@ -23,12 +30,12 @@ export function incomePerSec(s: GameState): number {
   return sum;
 }
 
-export function applyTraining(s: GameState, clicks: number, elapsedMs: number): { state: GameState; accepted: number } {
+export function applyTraining(s: GameState, clicks: number, elapsedMs: number, boost = false): { state: GameState; accepted: number } {
   const want = Number.isFinite(clicks) ? Math.max(0, Math.floor(clicks)) : 0;
   const cap = Number.isFinite(elapsedMs) && elapsedMs > 0 ? Math.floor((elapsedMs / 1000) * TRAIN_MAX_CPS) : 0;
   const accepted = Math.min(want, cap);
   if (accepted === 0) return { state: s, accepted };
-  return { state: { ...s, range: s.range + accepted * GUNS[s.gun]!.rangePerShot }, accepted };
+  return { state: { ...s, range: s.range + accepted * GUNS[s.gun]!.rangePerShot * (boost ? 2 : 1) }, accepted };
 }
 
 export function zoneUnlocked(s: GameState, zone: number): boolean {

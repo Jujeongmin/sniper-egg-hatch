@@ -104,8 +104,12 @@ export class BaseScene {
     add('brick-2x4', dmy.x, 0, dmy.z, PALETTE.woodDark);
     add('brick-2x2', dmy.x, BRICK_H, dmy.z, PALETTE.wood);
     add('round-1x1', dmy.x, 2 * BRICK_H, dmy.z, PALETTE.wood);
-    for (const dx of [-0.65, 0.65]) add('brick-2x2', dmy.x + dx, 0, dmy.z + dmy.seat - 1.1, PALETTE.wood);
-    add('brick-2x4', dmy.x, BRICK_H, dmy.z + dmy.seat - 1.1, PALETTE.post);
+    // 연파랑 브릭 책상 + 의자 (참고작 훈련 자리)
+    for (const dx of [-0.65, 0.65]) add('brick-2x2', dmy.x + dx, 0, dmy.z + dmy.seat - 1.1, '#8fbce8');
+    add('brick-2x4', dmy.x, BRICK_H, dmy.z + dmy.seat - 1.1, '#c9a878');
+    add('brick-2x2', dmy.x, 0, dmy.z + dmy.seat + 0.7, '#8fbce8');
+    add('brick-2x2', dmy.x, BRICK_H, dmy.z + dmy.seat + 1.3, '#7aa9d9');
+    add('brick-2x2', dmy.x, BRICK_H * 2, dmy.z + dmy.seat + 1.3, '#7aa9d9');
 
     // 총 상점 가판대: 카운터 + 기둥 + 줄무늬 차양
     const s = L.shop;
@@ -115,19 +119,25 @@ export class BaseScene {
 
     for (const bt of [small, big]) this.root.add(bt.build(kit));
 
-    // 과녁판 (흔들리게 따로): 7×7 픽셀 과녁
+    // 표적: 받침대 위 작은 브릭 로봇 (흰·파랑 몸, 가슴 빨간 십자, XX 눈, 안테나). 맞으면 뒤로 젖혀졌다 흔들림
     const tb = new BrickBatch();
-    const TS = BUILD_SCALE * 0.65, TSTUD = 0.079 * TS, TH = 0.096 * TS;
-    const RINGS = ['#ffd34d', '#d9433f', '#f4efe6', '#d9433f', '#f4efe6'];
-    for (let row = 0; row < 7; row++) {
-      for (let col = 0; col < 7; col++) {
-        const dx = col - 3, dy = row - 3;
-        const r = Math.round(Math.hypot(dx, dy * (TH / TSTUD)));
-        if (r > 4) continue;
-        tb.add('brick-1x2', dx * TSTUD, row * TH, 0, RINGS[Math.min(r, 4)]!, Math.PI / 2, TS);
-      }
+    const RS = BUILD_SCALE * 0.7, RST = 0.079 * RS, RH = 0.096 * RS;
+    const BODY = '#eef2f7', BLUE = '#7fb2e5', DARK = '#3d4a63', RED = '#d9433f';
+    for (const sx of [-0.5, 0.5]) tb.add('round-1x1', sx * RST, 0, 0, BLUE, 0, RS); // 다리
+    tb.add('brick-2x2', 0, RH, 0, BLUE, 0, RS); // 골반
+    tb.add('brick-2x2', 0, RH * 2, 0, BODY, 0, RS); // 몸통
+    tb.add('brick-2x2', 0, RH * 3, 0, BODY, 0, RS);
+    for (const sx of [-1.5, 1.5]) { tb.add('round-1x1', sx * RST, RH * 3, 0, BLUE, 0, RS); tb.add('round-1x1', sx * RST, RH * 2, 0, BLUE, 0, RS * 0.9); } // 팔
+    // 가슴 빨간 십자 (앞면 = +z)
+    tb.add('plate-1x2', 0, RH * 2.5, RST * 1.05, RED, Math.PI / 2, RS * 0.45);
+    tb.add('plate-1x2', 0, RH * 2.62, RST * 1.05, RED, 0, RS * 0.45);
+    tb.add('brick-2x2', 0, RH * 4, 0, BODY, 0, RS); // 머리
+    // XX 눈: 점 다섯 개씩 X 모양
+    for (const ex of [-0.5, 0.5]) for (const [dx, dy] of [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]] as const) {
+      tb.add('round-1x1', (ex + dx * 0.16) * RST, RH * 4.45 + dy * RH * 0.16, RST * 1.0, DARK, 0, RS * 0.14);
     }
-    for (const side of [-1, 1]) for (let row = 1; row < 6; row++) tb.add('round-1x1', side * 4 * TSTUD, row * TH, -0.5 * TSTUD, PALETTE.wood, 0, TS);
+    tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
+    tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
     this.dummyBody.add(tb.build(kit));
     this.dummyBody.position.set(dmy.x, BRICK_H * 3, dmy.z);
     this.root.add(this.dummyBody);
@@ -169,7 +179,7 @@ export class BaseScene {
 
   /** 표적 가운데 (숫자 팝업·탄착 자리) */
   dummyTop(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(L.dummy.x, BRICK_H * 8.5, L.dummy.z + 0.4);
+    return out.set(L.dummy.x + 0.6, BRICK_H * 7.5, L.dummy.z + 0.4);
   }
 
   update(dt: number): void {

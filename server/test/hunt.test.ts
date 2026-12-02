@@ -141,3 +141,18 @@ describe('review fixes', () => {
     expect(after).toBe(before);
   });
 });
+
+describe('training boost', () => {
+  test('claimBoost grants x2 once per cooldown', async (server) => {
+    server.connect({ account: 'booster' });
+    await server.load();
+    const a = await server.claimBoost();
+    expect(a.ok).toBe(true);
+    expect(a.boostUntil > Date.now()).toBe(true);
+    const b = await server.claimBoost();
+    expect(b.ok).toBe(false);
+    spin(300);
+    const r = await server.train(2);
+    expect(r.state.range).toBe(r.accepted * 2);
+  });
+});

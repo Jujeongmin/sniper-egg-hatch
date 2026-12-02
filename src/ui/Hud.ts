@@ -81,8 +81,8 @@ export class Hud {
   }
 
   /** range = 표시용 사거리 (서버 값 + 아직 안 보낸 클릭), coins = 표시용 코인 */
-  render(s: GameState, range: number, coins: number): void {
-    setText(this.rangeNum, formatNum(range));
+  render(s: GameState, range: number, coins: number, boosted = false): void {
+    setText(this.rangeNum, boosted ? `${formatNum(range)} x2` : formatNum(range));
     setText(this.statRange, formatNum(range));
     const z = maxZoneFor(range);
     const nz = ZONES[z];
