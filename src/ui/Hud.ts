@@ -44,6 +44,9 @@ export class Hud {
   onShop: (() => void) | null = null;
   private shopBtn!: HTMLButtonElement;
   onDex: (() => void) | null = null;
+  /** 환생 버튼 (마지막 지역을 열었거나 환생한 적 있을 때만 보임) */
+  onRebirth: (() => void) | null = null;
+  private rebBtn!: HTMLButtonElement;
   onPen: (() => void) | null = null;
   onLeave: (() => void) | null = null;
 
@@ -64,7 +67,9 @@ export class Hud {
     side.append(
       (this.shopBtn = iconButton('gun', t('hud.shop'), 'red', () => this.onShop?.())),
       iconButton('book', t('hud.dex'), 'blue', () => this.onDex?.()),
+      (this.rebBtn = iconButton('reb', t('reb.title'), 'purple', () => this.onRebirth?.())),
     );
+    this.rebBtn.hidden = true;
     const right = el('div', 'h-right');
     const paw = button('', () => this.onPen?.(), 'h-ibtn yellow ui-on');
     const pi = el('span', 'ico ico-paw');
@@ -118,6 +123,8 @@ export class Hud {
     setText(this.rangeNum, boosted ? `${formatNum(range)} x2` : formatNum(range));
     setText(this.statRange, formatNum(range));
     const z = maxZoneFor(range);
+    this.rebBtn.hidden = !(z >= ZONES.length || (s.rebirths ?? 0) > 0);
+    this.rebBtn.classList.toggle('ready', z >= ZONES.length);
     const nz = ZONES[z];
     if (nz) {
       const cur = ZONES[z - 1]!.rangeNeed;

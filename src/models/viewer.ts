@@ -15,7 +15,8 @@ const crowd = new AnimalCrowd(kit);
 stage.scene.add(crowd.root);
 const gold = new URLSearchParams(location.search).has('gold');
 const one = new URLSearchParams(location.search).get('gun');
-const list = ANIMALS.filter((a) => hasAnimalModel(a.model));
+// ?from=64 = 그 번호부터 (새로 넣은 지역만 볼 때)
+const list = ANIMALS.filter((a) => hasAnimalModel(a.model)).slice(Number(new URLSearchParams(location.search).get('from') ?? 0));
 const handles = (one !== null ? [] : list).map((a, i) => {
   const h = crowd.add(a.model, gold ? 'gold' : 'none');
   crowd.setTransform(h, (i % 6) * 2.6 - 6.5, 0, Math.floor(i / 6) * -3, 0.5, 1);

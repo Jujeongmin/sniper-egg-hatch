@@ -83,6 +83,7 @@ export class Api {
   claimZone(zone: number) { return this.call<StateReply>('claimZone', zone); }
   setTrail(zone: number) { return this.call<StateReply>('setTrail', zone); }
   upgradeTarget() { return this.call<StateReply>('upgradeTarget'); }
+  rebirth() { return this.call<StateReply>('rebirth'); }
   upgradeFence() { return this.call<StateReply>('upgradeFence'); }
   sell(index: number) { return this.call<StateReply>('sell', index); }
   pickUp(index: number) { return this.call<StateReply>('pickUp', index); }

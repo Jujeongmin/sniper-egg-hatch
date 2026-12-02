@@ -26,16 +26,18 @@ export interface ZoneDef { id: number; key: string; rangeNeed: number; distFrom:
 /** 거리 = 사격장에서 플레이어로부터 m. 지역 구간은 이어짐 */
 export const ZONES: readonly ZoneDef[] = [
   { id: 1, key: 'meadow', rangeNeed: 0, distFrom: 20, distTo: 150 },
-  { id: 2, key: 'woods', rangeNeed: 750, distFrom: 150, distTo: 330 },
-  { id: 3, key: 'dunes', rangeNeed: 3000, distFrom: 330, distTo: 540 },
-  { id: 4, key: 'jungle', rangeNeed: 12000, distFrom: 540, distTo: 780 },
-  { id: 5, key: 'snow', rangeNeed: 50000, distFrom: 780, distTo: 1050 },
-  { id: 6, key: 'swamp', rangeNeed: 200000, distFrom: 1050, distTo: 1350 },
-  { id: 7, key: 'sky', rangeNeed: 800000, distFrom: 1350, distTo: 1700 },
-  { id: 8, key: 'volcano', rangeNeed: 3200000, distFrom: 1700, distTo: 2100 },
+  { id: 2, key: 'woods', rangeNeed: 1000, distFrom: 150, distTo: 330 },
+  { id: 3, key: 'dunes', rangeNeed: 4500, distFrom: 330, distTo: 540 },
+  { id: 4, key: 'jungle', rangeNeed: 20000, distFrom: 540, distTo: 780 },
+  { id: 5, key: 'snow', rangeNeed: 90000, distFrom: 780, distTo: 1050 },
+  { id: 6, key: 'swamp', rangeNeed: 400000, distFrom: 1050, distTo: 1350 },
+  { id: 7, key: 'sky', rangeNeed: 1800000, distFrom: 1350, distTo: 1700 },
+  { id: 8, key: 'volcano', rangeNeed: 8000000, distFrom: 1700, distTo: 2100 },
+  { id: 9, key: 'candy', rangeNeed: 36000000, distFrom: 2100, distTo: 2550 },
+  { id: 10, key: 'space', rangeNeed: 160000000, distFrom: 2550, distTo: 3050 },
 ];
 /** 마지막 지역 끝까지 닿는 사거리 */
-export const RANGE_MAX = 13000000;
+export const RANGE_MAX = 720000000;
 
 export interface AnimalDef { id: string; zone: number; rarity: Rarity; weight: number; income: number; model: string }
 
@@ -60,12 +62,14 @@ const ZONE_ANIMALS: readonly (readonly string[])[] = [
   ['newt', 'duck', 'turtle', 'beaver', 'heron', 'crocodile', 'hippo', 'swamp_hydra'],
   ['cloud_sheep', 'bluebird', 'cloud_bat', 'star_bunny', 'pegasus', 'griffin', 'thunder_eagle', 'sky_whale'],
   ['lava_toad', 'magma_beetle', 'ember_boar', 'fire_salamander', 'flame_ram', 'obsidian_drake', 'sun_lion', 'jelly_dragon'],
+  ['gummy_bear', 'lolli_bird', 'cookie_turtle', 'cotton_lamb', 'donut_pig', 'mint_fox', 'candy_unicorn', 'gummy_king'],
+  ['moon_rabbit', 'comet_bird', 'ufo_frog', 'astro_pup', 'meteor_beetle', 'nebula_cat', 'planet_turtle', 'star_whale'],
 ];
 
 export const ANIMALS: readonly AnimalDef[] = ZONE_ANIMALS.flatMap((ids, zi) =>
   ids.map((id, k) => {
     const l = LADDER[k]!;
-    return { id, zone: zi + 1, rarity: l.rarity, weight: l.weight, income: l.income * 8 ** zi, model: id };
+    return { id, zone: zi + 1, rarity: l.rarity, weight: l.weight, income: l.income * 6 ** zi, model: id };
   }),
 );
 
@@ -79,17 +83,19 @@ export interface GunDef { id: string; rarity: Rarity; price: number; rangePerSho
 const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number, hands: 1 | 2 = 2): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id, hands });
 export const GUNS: readonly GunDef[] = [
   gun('cork_popper', 'common', 0, 1, 3, 1),
-  gun('pea_shooter', 'common', 150, 2, 3, 1),
-  gun('bubble_rifle', 'common', 1200, 4, 4),
-  gun('twig_sniper', 'uncommon', 8000, 7, 4),
-  gun('candy_carbine', 'uncommon', 40000, 12, 5),
-  gun('frost_longshot', 'rare', 250000, 20, 6),
-  gun('star_marksman', 'rare', 1.5e6, 35, 6),
-  gun('thunder_bolt', 'epic', 1e7, 60, 7),
-  gun('comet_lancer', 'epic', 7e7, 100, 8),
-  gun('dragon_scope', 'legendary', 5e8, 180, 9),
-  gun('galaxy_piercer', 'legendary', 4e9, 320, 10),
-  gun('rainbow_ray', 'mythic', 3e10, 600, 12),
+  gun('pea_shooter', 'common', 200, 2, 3, 1),
+  gun('bubble_rifle', 'common', 2000, 3, 4),
+  gun('twig_sniper', 'uncommon', 15000, 5, 4),
+  gun('candy_carbine', 'uncommon', 120000, 8, 5),
+  gun('frost_longshot', 'rare', 1e+06, 13, 6),
+  gun('star_marksman', 'rare', 8e+06, 21, 6),
+  gun('thunder_bolt', 'epic', 6.5e+07, 34, 7),
+  gun('comet_lancer', 'epic', 5e+08, 55, 8),
+  gun('dragon_scope', 'legendary', 4e+09, 89, 9),
+  gun('galaxy_piercer', 'legendary', 3.2e+10, 144, 10),
+  gun('rainbow_ray', 'mythic', 3e+11, 233, 12),
+  gun('candy_cannon', 'mythic', 3e+12, 377, 13),
+  gun('nova_blaster', 'mythic', 3e+13, 610, 14),
 ];
 
 /** 고를 수 있는 캐릭터 (config/characters.ts의 id와 같아야 함) */

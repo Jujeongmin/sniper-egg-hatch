@@ -181,4 +181,15 @@ gun('rainbow_ray', (g) => {
   rb.forEach((c, i) => g.b('plate-1x2', 0, 3, 3 - i * 0.5, c, { rot: 1, s: 0.5 }));
 });
 
+// 13. 사탕 대포: 줄무늬 사탕 총열 + 둥근 사탕 총구
+gun('candy_cannon', (g) => {
+  frame(g, { body: '#ff4d6d', dark: '#590d22', accent: '#ffffff', barrel: 10, barrelColor: (i) => (i % 2 ? '#ffffff' : '#ff4d6d'), barrelS: 0.8, muzzle: '#ff8fc7', muzzleS: 1, stock: 'solid', stockLen: 5, mag: 'drum', magColor: '#70d6ff', scope: { color: '#590d22', lens: '#ffd670', len: 4 } });
+  for (const [x, y, z, c] of [[0.5, 4, -2, '#ffd670'], [-0.5, 4, -4, '#80ed99'], [0.5, 4, -6, '#70d6ff']] as const) g.b('round-1x1', x, y, z, c, { s: 0.4 });
+});
+// 14. 노바 블래스터: 남색 + 빛나는 별 총구
+gun('nova_blaster', (g) => {
+  frame(g, { body: '#1b1b3a', dark: '#0b0b1f', accent: '#4cc9f0', barrel: 11, barrelColor: (i) => (i % 3 === 0 ? '#4cc9f0' : '#2d2d6b'), barrelS: 0.7, muzzle: '#fff3b0', muzzleS: 1, stock: 'skeleton', stockLen: 5, mag: 'box', magColor: '#7209b7', scope: { color: '#0b0b1f', lens: '#4cc9f0', len: 5 } });
+  for (const [x, y, z] of [[0.5, 1, -3], [-0.5, 2, -5], [0.5, 1, -7], [-0.5, 2, -9]] as const) g.b('round-1x1', x, y, z, '#fff3b0', { s: 0.3 });
+});
+
 export const GUN_DESIGNS: BrickModelDef[] = designs.map((fn, i) => { const g = new G(ids[i]!); fn(g); return g.def(); });

@@ -22,6 +22,8 @@ export const PROJECTILE_COLORS: Record<string, ProjectileDef> = {
   dragon_scope: { trail: '#ff9a2e', glow: '#ffe0a0' },
   galaxy_piercer: { trail: '#b07dff', glow: '#e8d8ff' },
   rainbow_ray: { trail: '#ff6ad5', glow: '#ffffff' },
+  candy_cannon: { trail: '#ff4d6d', glow: '#ffe0ea' },
+  nova_blaster: { trail: '#4cc9f0', glow: '#fff3b0' },
 };
 
 const cache = new Map<string, THREE.Group>();
@@ -137,6 +139,31 @@ function build(id: string): THREE.Group {
       m.scale.set(0.9, 1.7, 0.9);
       break;
     }
+    case 'candy_cannon': {
+      // 줄무늬 사탕 공: 빨강·흰 줄 (세로 줄을 정점색으로)
+      const geo = new THREE.SphereGeometry(0.13, 20, 14).toNonIndexed();
+      const pos = geo.getAttribute('position');
+      const col = new Float32Array(pos.count * 3);
+      const red = new THREE.Color('#ff4d6d'), white = new THREE.Color('#ffffff');
+      for (let i = 0; i < pos.count; i++) {
+        const a = Math.atan2(pos.getZ(i), pos.getX(i)) + pos.getY(i) * 12;
+        const c = Math.sin(a * 3) > 0 ? red : white;
+        col.set([c.r, c.g, c.b], i * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      add(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, emissive: '#ff8fb3', emissiveIntensity: 0.2 }));
+      break;
+    }
+    case 'nova_blaster': {
+      add(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#4cc9f0', emissiveIntensity: 1.4, flatShading: true }));
+      add(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+      for (let i = 0; i < 4; i++) {
+        const st = add(new THREE.OctahedronGeometry(0.03, 0), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
+        const a = (i / 4) * Math.PI * 2;
+        st.position.set(Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2);
+      }
+      break;
+    }
     default: {
       // 기본: 황동 탄피 + 구리 탄두
       add(new THREE.CylinderGeometry(0.075, 0.075, 0.26, 20), std('#e0b04a', { metalness: 0.85, roughness: 0.28 }));
@@ -157,5 +184,5 @@ export function projectileFor(gunId: string): THREE.Group {
 }
 
 /** 도감 지역 보상 총알 꼬리 색 (지역 1~8: 건초, 나뭇잎, 모래, 덩굴, 눈송이, 늪 거품, 구름, 용암) */
-export const TRAIL_COLORS: readonly string[] = ['', '#f2d16b', '#7ed957', '#ffcf6b', '#3fbf6f', '#dff6ff', '#8fd18a', '#ffffff', '#ff6a2e'];
-export const TRAIL_KEYS: readonly string[] = ['', 'hay', 'leaf', 'sand', 'vine', 'snow', 'bubble', 'cloud', 'lava'];
+export const TRAIL_COLORS: readonly string[] = ['', '#f2d16b', '#7ed957', '#ffcf6b', '#3fbf6f', '#dff6ff', '#8fd18a', '#ffffff', '#ff6a2e', '#ff8fc7', '#b9a7ff'];
+export const TRAIL_KEYS: readonly string[] = ['', 'hay', 'leaf', 'sand', 'vine', 'snow', 'bubble', 'cloud', 'lava', 'sprinkle', 'stardust'];

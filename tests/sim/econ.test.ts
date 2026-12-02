@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIMALS, GUNS } from '../../src/sim/content.ts';
+import { ANIMALS, GUNS, ZONES } from '../../src/sim/content.ts';
 import {
   accrue, applyTraining, BOOST_COOLDOWN_MS, buyGun, canClaimBoost, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
-  placeCatch, resolvePending, sellSlot, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
+  placeCatch, rebirth, rebirthMult, resolvePending, sellSlot, shotGain, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
 } from '../../src/sim/econ.ts';
 import { newState, type GameState, type PenSlot } from '../../src/sim/state.ts';
 
@@ -24,16 +24,16 @@ test('training ignores negative/non-integer clicks', () => {
   assert.equal(applyTraining(st(), -4, 5000).accepted, 0);
   assert.equal(applyTraining(st(), 2.7, 5000).accepted, 2);
 });
-test('zone 2 unlocks at range 750', () => {
-  assert.equal(zoneUnlocked(st({ range: 749 }), 2), false);
-  assert.equal(zoneUnlocked(st({ range: 750 }), 2), true);
-  assert.equal(maxZone(st({ range: 3000 })), 3);
+test('zone 2 unlocks at range 1000', () => {
+  assert.equal(zoneUnlocked(st({ range: 999 }), 2), false);
+  assert.equal(zoneUnlocked(st({ range: 1000 }), 2), true);
+  assert.equal(maxZone(st({ range: 4500 })), 3);
 });
 test('max shot distance grows with range inside a zone', () => {
   assert.ok(maxShotDistance(0) >= 20);
   assert.ok(maxShotDistance(700) > maxShotDistance(100));
-  assert.equal(maxShotDistance(749.9) <= 150, true);
-  assert.equal(maxShotDistance(1e12), 2100);
+  assert.equal(maxShotDistance(999.9) <= 150, true);
+  assert.equal(maxShotDistance(1e12), 3050);
 });
 test('buyGun rejects when poor and when owned', () => {
   assert.deepEqual(buyGun(st({ coins: 0 }), 1), { ok: false, reason: 'coins' });
@@ -114,7 +114,7 @@ test('target upgrade multiplies training gain', async () => {
   assert.equal(r.ok, true);
   if (r.ok) {
     assert.equal(r.state.targetTier, 1);
-    assert.equal(shotGain(r.state), shotGain(s0) * 2);
+    assert.equal(shotGain(r.state), shotGain(s0) * 1.5);
     assert.equal(applyTraining(r.state, 3, 1000).state.range, r.state.range + 3 * shotGain(r.state));
   }
 });
@@ -150,4 +150,20 @@ test('zone completion reward: needs all 8, adds income bonus once', async () => 
     assert.ok(Math.abs(e.incomePerSec(r.state) - e.incomePerSec(s1) * 1.02) < 1e-9);
     assert.equal(e.claimZone(r.state, 1).ok, false);
   }
+});
+
+test('rebirth: locked before last zone, resets progress, keeps dex and rewards, +50% each', () => {
+  const last = ZONES[ZONES.length - 1]!.rangeNeed;
+  assert.deepEqual(rebirth(st({ range: last - 1 })), { ok: false, reason: 'locked' });
+  assert.deepEqual(rebirth(st({ range: last, pending: slot() })), { ok: false, reason: 'full' });
+  const before = st({ range: last, coins: 5e9, gun: 3, gunsOwned: [0, 1, 2, 3], pen: [slot()], backpack: [slot()], penCap: 9, fenceTier: 4, targetTier: 5, dex: { [A.id]: 1 }, zoneClaims: 3, trail: 2, char: 'pink' });
+  const r = rebirth(before);
+  assert.ok(r.ok);
+  const s = r.state;
+  assert.equal(s.rebirths, 1);
+  assert.deepEqual([s.range, s.coins, s.gun, s.gunsOwned, s.pen, s.backpack, s.penCap, s.fenceTier, s.targetTier], [0, 0, 0, [0], [], [], 6, 0, 0]);
+  assert.deepEqual([s.dex, s.zoneClaims, s.trail, s.char], [{ [A.id]: 1 }, 3, 2, 'pink']);
+  assert.equal(rebirthMult(s), 1.5);
+  assert.equal(shotGain(s), GUNS[0]!.rangePerShot * 1.5);
+  assert.equal(incomePerSec({ ...s, pen: [slot()] }), incomePerSec({ ...s, pen: [slot()], rebirths: 0 }) * 1.5);
 });

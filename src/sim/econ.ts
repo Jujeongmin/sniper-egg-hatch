@@ -1,6 +1,6 @@
 /** 경제 규칙 (클라이언트·서버 공유). 모든 함수는 입력 상태를 바꾸지 않고 새 상태를 돌려줌 */
 import { ANIMALS, animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
-import { BACKPACK_MAX, FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
+import { BACKPACK_MAX, FENCE_TIER_MAX, PEN_CAP_MAX, PEN_CAP_MIN, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
 
 export const TRAIN_MAX_CPS = 12;
 /** 훈련 x2: 가끔 뜨는 버튼을 누르면 BOOST_MS 동안 사격 속도 2배 (한 발 사거리는 그대로, 서버는 초당 TRAIN_MAX_CPS로만 막음). 다시 받으려면 BOOST_COOLDOWN_MS */
@@ -27,7 +27,34 @@ export function slotIncome(slot: PenSlot, fenceTier: number): number {
 export function incomePerSec(s: GameState): number {
   let sum = 0;
   for (const p of s.pen) sum += slotIncome(p, s.fenceTier);
-  return sum * (1 + zoneBonus(s));
+  return sum * (1 + zoneBonus(s)) * rebirthMult(s);
+}
+
+/** 환생 배율: 1회마다 수익·훈련 사거리 영구 +50% */
+export const REBIRTH_BONUS = 0.5;
+export function rebirthMult(s: GameState): number {
+  return 1 + REBIRTH_BONUS * (s.rebirths ?? 0);
+}
+
+/** 환생 조건: 마지막 지역 해금 */
+export function canRebirth(s: GameState): boolean {
+  return maxZone(s) >= ZONES.length;
+}
+
+/**
+ * 환생: 사거리·돈·총·과녁·울타리·목장·가방을 처음으로. 도감·지역 보상(꼬리 포함)·캐릭터는 유지.
+ * 대기 중인 동물이 있으면 먼저 정리해야 함 (울타리 정리 창이 막힌 채로 남지 않게).
+ */
+export function rebirth(s: GameState): EconResult {
+  if (!canRebirth(s)) return fail('locked');
+  if (s.pending) return fail('full');
+  return {
+    ok: true,
+    state: {
+      ...s, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], backpack: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0,
+      rebirths: (s.rebirths ?? 0) + 1,
+    },
+  };
 }
 
 /** 도감 지역 완성 보상 (참고작: 지역마다 꼬리 + 수익 %): 지역 n = +2n% 수익 */
@@ -100,18 +127,18 @@ export function penCapCost(cap: number): number {
   return Math.round(100 * 3 ** (cap - 6));
 }
 
-/** 과녁 단계 배율: 단계마다 한 발 사거리 +100% */
+/** 과녁 단계 배율: 단계마다 한 발 사거리 +50% */
 export function targetMult(tier: number): number {
-  return 1 + tier;
+  return 1 + 0.5 * tier;
 }
 
 /** 훈련 한 발에 오르는 사거리 = 총 × 과녁 */
 export function shotGain(s: GameState): number {
-  return (GUNS[s.gun]?.rangePerShot ?? 1) * targetMult(s.targetTier ?? 0);
+  return (GUNS[s.gun]?.rangePerShot ?? 1) * targetMult(s.targetTier ?? 0) * rebirthMult(s);
 }
 
 export function targetTierCost(tier: number): number {
-  return Math.round(300 * 5 ** tier);
+  return Math.round(500 * 6 ** tier);
 }
 
 export function upgradeTarget(s: GameState): EconResult {

@@ -204,3 +204,19 @@ describe('free chest', () => {
     expect((await server.claimFree()).ok).toBe(false);
   });
 });
+
+describe('rebirth', () => {
+  test('refused before last zone, resets after', async (server) => {
+    await seedSave('reb1', { range: 10, coins: 99 });
+    server.connect({ account: 'reb1' });
+    expect((await server.rebirth()).ok).toBe(false);
+    await seedSave('reb2', { range: 2e8, coins: 5e9, gun: 2, gunsOwned: [0, 1, 2], dex: { bunny: 1 } });
+    server.connect({ account: 'reb2' });
+    const r = await server.rebirth();
+    expect(r.ok).toBe(true);
+    expect(r.state.rebirths).toBe(1);
+    expect(r.state.range).toBe(0);
+    expect(r.state.gun).toBe(0);
+    expect(r.state.dex.bunny).toBe(1);
+  });
+});

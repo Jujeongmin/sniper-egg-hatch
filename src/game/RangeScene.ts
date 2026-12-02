@@ -29,10 +29,10 @@ const CANYON_LEN = 2160;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
 // 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산
-const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52'];
-const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338'];
-const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c'];
-const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8'];
+const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52', '#f7c6dc', '#2a2d4a'];
+const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338', '#c86b98', '#3c3f6b'];
+const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c', '#7ae7c7', '#ffd84d'];
+const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8', '#ffd6ec', '#5b5f9e'];
 
 const _dir = new THREE.Vector3();
 const _c = new THREE.Vector3();

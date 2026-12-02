@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -300,6 +300,11 @@ export class Server {
 
   async upgradeFence() {
     return withState((s) => econ(upgradeFence(s), s));
+  }
+
+  /** 환생: 마지막 지역 해금 후. 초기화·보너스는 econ.rebirth */
+  async rebirth() {
+    return withState((s) => econ(rebirth(s), s));
   }
 
   // 가방 (참고작 My Animals): 꺼내기·넣기·가장 좋은 것 배치·가방 팔기

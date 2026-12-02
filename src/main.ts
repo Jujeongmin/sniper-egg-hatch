@@ -20,6 +20,7 @@ import { Tutorial } from './game/Tutorial';
 import { Bgm } from './game/Bgm';
 import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
+import { RebirthPanel } from './ui/RebirthPanel';
 import { GunShop } from './ui/GunShop';
 import { button, el } from './ui/dom';
 import { icon } from './ui/icons';
@@ -88,6 +89,8 @@ async function boot(): Promise<void> {
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
+  const rebirthPanel = new RebirthPanel(app);
+  app.hud.onRebirth = () => rebirthPanel.open();
   // 설정(톱니): 닉네임 바꾸기 + 언어
   const settings = new SettingsPanel(app);
   // 배경음악 (PixelLab으로 만든 곡, 스트리밍)
@@ -187,7 +190,7 @@ function addNpcLabel(app: GameApp, pos: THREE.Vector3): void {
   const v = new THREE.Vector3();
   app.stage.onFrame(() => {
     const on = app.place === 'base';
-    v.set(pos.x, 2.4, pos.z).project(app.stage.camera);
+    v.set(pos.x, 1.55, pos.z).project(app.stage.camera);
     tag.hidden = !on || v.z >= 1;
     if (!tag.hidden) tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
   });

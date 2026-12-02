@@ -229,7 +229,8 @@ export function animalGeometry(id: string, kit: Record<BrickName, KitModel>): TH
 /** 종별 기본 크기: 앞 지역은 작고 뒤 지역일수록 큼 (1지역 0.75 → 8지역 1.8) */
 export function speciesScale(id: string): number {
   const z = animalById(id)?.zone ?? 1;
-  return 0.75 + (z - 1) * 0.15;
+  // 지역 8(×1.8)에서 멈춤: 9·10 지역 동물까지 더 키우면 울타리를 꽉 메움 (2026-12-02)
+  return 0.75 + Math.min(z - 1, 7) * 0.15;
 }
 
 /** 크기별 보이는 배율 */

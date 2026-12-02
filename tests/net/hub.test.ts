@@ -22,8 +22,8 @@ test('pen codec round trip and rejects unknown animals', () => {
 test('sanitize fields', () => {
   assert.equal(sanitizeHubField('c', 'pink'), 'pink');
   assert.equal(sanitizeHubField('c', 'hacker'), undefined);
-  assert.equal(sanitizeHubField('gun', 11), 11);
-  assert.equal(sanitizeHubField('gun', 12), undefined);
+  assert.equal(sanitizeHubField('gun', 13), 13);
+  assert.equal(sanitizeHubField('gun', 14), undefined);
   assert.equal(sanitizeHubField('s', 'range'), 'range');
   assert.equal(sanitizeHubField('s', 'fly'), undefined);
   assert.equal(sanitizeHubField('f', 20), 20);

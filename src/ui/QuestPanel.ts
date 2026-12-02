@@ -1,7 +1,7 @@
 import { Verse8Ads } from '@verse8/ads';
 import { t } from '../i18n/i18n';
 import type { GameApp } from '../game/GameApp';
-import { animalById } from '../sim/content.ts';
+import { animalById, ZONES } from '../sim/content.ts';
 import { formatNum } from '../sim/format.ts';
 import { questResetMs, questRewardCoins, questRewardRange, questsDone, QUEST_TIERS, type Quest, type QuestBook } from '../sim/quests.ts';
 import { button, el, setText } from './dom';
@@ -75,7 +75,7 @@ export class QuestPanel {
     if (q.kind === 'size') return t('quest.size', { n: q.n });
     if (q.kind === 'mut') return t('quest.mut', { n: q.n });
     const a = animalById(q.species ?? '');
-    return t('quest.species', { n: q.n, name: t(`animal.${q.species}`), zone: a ? t(`zone.${['meadow', 'woods', 'dunes', 'jungle', 'snow', 'swamp', 'sky', 'volcano'][a.zone - 1]}`) : '' });
+    return t('quest.species', { n: q.n, name: t(`animal.${q.species}`), zone: a ? t(`zone.${ZONES[a.zone - 1]?.key ?? 'meadow'}`) : '' });
   }
 
   private render(): void {

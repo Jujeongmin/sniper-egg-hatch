@@ -428,6 +428,31 @@ const animals: BrickModelDef[] = [
   quadruped('obsidian_drake', { color: '#22223b', belly: '#4a4e69', legH: 2, snout: '#4a4e69', ears: 'none', tail: 'long', tailColor: '#22223b', extra: combine(wings('#4a4e69', '#ff7b00'), horns('#ff7b00')) }),
   quadruped('sun_lion', { color: '#ffb703', belly: '#ffe8a3', legH: 2, snout: '#ffe8a3', ears: 'round', tail: 'long', tailColor: '#fb8500', extra: mane('#fb8500') }),
   quadruped('jelly_dragon', { color: '#ff4fa3', belly: '#ffc2e2', legH: 2, bodyH: 2, snout: '#ffc2e2', ears: 'none', tail: 'long', tailColor: '#c77dff', extra: combine(wings('#c77dff', '#80ffdb'), horns('#80ffdb')) }),
+  // 9. 사탕 왕국
+  quadruped('gummy_bear', { color: '#ff5d73', belly: '#ff8fa3', long: false, snout: '#ffb3c1', ears: 'round', tail: 'puff' }),
+  bird('lolli_bird', { color: '#ff70a6', belly: WHITE, beak: '#ffd670', bodyH: 1, wing: '#70d6ff', tuft: '#ffd670' }),
+  shelled('cookie_turtle', { color: '#c68b59', shell: '#a0662f', band: '#3d2314' }),
+  quadruped('cotton_lamb', { color: '#ffc8dd', headColor: '#bde0fe', legColor: '#bde0fe', long: false, snout: null, ears: 'round', tail: 'puff', extra: wool('#ffafcc') }),
+  quadruped('donut_pig', { color: '#f9c784', snout: '#ff8fab', ears: 'pointy', tail: 'curl', tailColor: '#ff8fab',
+    extra: (b, k) => { b.add('plate-2x4', 0, k.bodyTop, 0, { color: '#ff8fc7', rot: 1 }); for (const [x, z, c] of [[-0.5, -1, '#70d6ff'], [0.5, 0, '#ffd670'], [-0.5, 1, '#80ed99']] as const) b.add('round-1x1', x, k.bodyTop + 1, z, { color: c, scale: 0.35 }); } }),
+  quadruped('mint_fox', { color: '#7ae7c7', belly: WHITE, legColor: '#2b9e7f', snout: WHITE, ears: 'pointy', tail: 'big', tailColor: '#ff4d6d' }),
+  quadruped('candy_unicorn', {
+    color: WHITE, legH: 2, snout: '#ffd6e0', ears: 'round', tail: 'long', tailColor: '#ff8fc7',
+    extra: combine(mane('#ff8fc7'), (b, k) => { ['#ff4d6d', WHITE, '#ff4d6d'].forEach((c, i) => b.add('round-1x1', 0, k.headTop + i * 2, k.front + 1, { color: c, group: 'head', scale: 0.7 - i * 0.12 })); }),
+  }),
+  quadruped('gummy_king', { color: '#9b5de5', belly: '#c77dff', bodyH: 2, headH: 2, snout: '#e0aaff', ears: 'round', tail: 'puff',
+    extra: (b, k) => { for (const x of [-0.75, 0, 0.75]) b.add('round-1x1', x, k.headTop, k.front + 0.5, { color: '#ffd700', group: 'head', scale: 0.6 }); b.add('plate-2x2', 0, k.headTop, k.front + 0.5, { color: '#ffd700', group: 'head', scale: 0.9 }); } }),
+  // 10. 우주
+  quadruped('moon_rabbit', { color: '#d9d9e3', long: false, ears: 'tall', earColor: '#f1f1f6', snout: '#ffd6e0', tail: 'puff', tailColor: WHITE }),
+  bird('comet_bird', { color: '#4361ee', belly: '#caf0f8', beak: '#ffd60a', bodyH: 1, wing: '#ff9e00', tuft: '#ffd60a' }),
+  frog('ufo_frog', { color: '#80ed99', belly: '#c7f9cc', spot: '#38a3a5', eye: '#57cc99' }),
+  quadruped('astro_pup', { color: WHITE, long: false, ears: 'round', earColor: '#ffb703', snout: '#e9ecef', tail: 'curl', tailColor: '#ffb703',
+    extra: (b, k) => { b.add('plate-2x2', 0, k.headTop, k.front + 0.5, { color: '#90e0ef', group: 'head' }); b.add('round-1x1', 0, k.headTop + 1, k.front + 0.5, { color: '#ff4d6d', group: 'head', scale: 0.4 }); } }),
+  bug('meteor_beetle', { color: '#3d348b', shell: '#7678ed', glow: '#f7b801' }),
+  quadruped('nebula_cat', { color: '#7209b7', belly: '#f72585', long: false, snout: '#f8c4e8', ears: 'pointy', tail: 'long', tailColor: '#4cc9f0',
+    extra: (b, k) => { for (const [x, z] of [[-0.5, -0.5], [0.5, 0.5]] as const) b.add('round-1x1', x, k.bodyTop, z, { color: '#fff3b0', scale: 0.35 }); } }),
+  shelled('planet_turtle', { color: '#48cae4', shell: '#f4a261', band: '#e76f51' }),
+  whale('star_whale', { color: '#3a0ca3', belly: '#7209b7', lift: 6, spout: '#fff3b0', size: 2 }),
 ];
 
 const guns: BrickModelDef[] = GUN_DESIGNS;
