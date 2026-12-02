@@ -143,7 +143,7 @@ describe('review fixes', () => {
 });
 
 describe('training boost', () => {
-  test('claimBoost grants x2 once per cooldown', async (server) => {
+  test('claimBoost grants once per cooldown, gain per shot unchanged', async (server) => {
     server.connect({ account: 'booster' });
     await server.load();
     const a = await server.claimBoost();
@@ -153,6 +153,27 @@ describe('training boost', () => {
     expect(b.ok).toBe(false);
     spin(300);
     const r = await server.train(2);
-    expect(r.state.range).toBe(r.accepted * 2);
+    // x2는 사격 속도만 (한 발 사거리는 그대로)
+    expect(r.state.range).toBe(r.accepted);
+  });
+});
+
+describe('ad rewards', () => {
+  test('verified ad grants once, then cooldown; unknown placement refused', async (server) => {
+    (globalThis as any).__V8_LOCAL_ADS = true;
+    server.connect({ account: 'adviewer' });
+    await server.load();
+    expect((await server.adClaim('robux-pack', 'req-00000001')).ok).toBe(false);
+    const a = await server.adClaim('cash-pack', 'req-00000002');
+    expect(a.ok).toBe(true);
+    expect(a.state.coins >= 500).toBe(true);
+    const dup = await server.adClaim('cash-pack', 'req-00000002');
+    expect(dup.reason).toBe('dup');
+    const again = await server.adClaim('cash-pack', 'req-00000003');
+    expect(again.reason).toBe('cooldown');
+    const range = await server.adClaim('range-pack', 'req-00000004');
+    expect(range.ok).toBe(true);
+    expect(range.state.range >= 100).toBe(true);
+    (globalThis as any).__V8_LOCAL_ADS = false;
   });
 });

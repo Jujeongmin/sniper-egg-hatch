@@ -33,6 +33,7 @@ export class Hud {
   private bannerTimer = 0;
   private toastTimer = 0;
   private readonly notes: HTMLElement;
+  private readonly notesTop: HTMLElement;
   onShop: (() => void) | null = null;
   onDex: (() => void) | null = null;
   onPen: (() => void) | null = null;
@@ -78,10 +79,12 @@ export class Hud {
     this.banner = el('div', 'h-banner');
     this.toastEl = el('div', 'h-toast');
     this.notes = el('div', 'h-notes');
+    // 업그레이드 가능 알림: 화면 가운데 조금 위 (참고작)
+    this.notesTop = el('div', 'h-notes top');
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.hint);
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
@@ -117,7 +120,7 @@ export class Hud {
    * 오른쪽 아래 알림 카드 (참고작 이벤트 카드 모양: 어두운 둥근 판 + 노란 제목 + 흰 본문). 버튼이 있으면 누르면 onAction.
    * 쌓이면 위로 올라가고 3개까지. 방치 보상·업그레이드 가능 알림에 씀.
    */
-  notify(o: { icon?: IconName; title: string; body: string; action?: string; onAction?: () => void; ms?: number }): void {
+  notify(o: { top?: boolean; icon?: IconName; title: string; body: string; action?: string; onAction?: () => void; ms?: number }): void {
     const card = el('div', 'h-note ui-on');
     if (o.icon) { const ic = icon(o.icon); ic.classList.add('h-note-ico'); card.append(ic); }
     const txt = el('div', 'h-note-txt');
@@ -128,8 +131,9 @@ export class Hud {
       const b = button(o.action, () => { o.onAction!(); close(); }, 'btn green h-note-btn');
       card.append(b);
     }
-    this.notes.prepend(card);
-    while (this.notes.children.length > 3) this.notes.lastElementChild!.remove();
+    const box = o.top ? this.notesTop : this.notes;
+    box.prepend(card);
+    while (box.children.length > (o.top ? 1 : 3)) box.lastElementChild!.remove();
     requestAnimationFrame(() => card.classList.add('on'));
     window.setTimeout(close, o.ms ?? 4500);
   }

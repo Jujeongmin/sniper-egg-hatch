@@ -10,11 +10,10 @@ import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
 import { RARITY_COLOR } from './rarity';
 import { glowTexture } from './ShotFx';
 import { maxShotDistance } from '../sim/econ.ts';
-import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
+import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
 import { BrickBatch } from '../world/kit';
 import { studGround } from '../world/studTexture';
-import { hashSeed } from '../sim/rng.ts';
 import { maxZoneFor } from '../sim/econ.ts';
 import { BASE_CAMERA_FAR, type GameApp } from './GameApp';
 import { EDGE_Z, RANGE_Y } from './layout';
@@ -59,7 +58,8 @@ export class RangeScene {
   private readonly handles = new Map<string, { h: AnimalHandle; mark: number }>();
   private mark = 0;
   /** 기지에서 보이는 미리보기 동물 시드 (하루마다 바뀜, 서버 판정과 무관한 보기용) */
-  private readonly previewSeed = hashSeed('preview', Math.floor(Date.now() / 86_400_000));
+  /** 기지 미리보기 = 서버 사격장과 같은 오늘의 공용 시드 */
+  private get previewSeed(): number { return fieldSeed(Date.now() + this.app.api.clockOffset); }
   private shownSeed = -1;
   /** 이번 세션에 잡은 개체 (화면에서 뺌, 서버도 거부) */
   private readonly caught = new Set<string>();
@@ -454,7 +454,8 @@ export class RangeScene {
     const p = this.pick(sx, sy);
     this.onShot?.(p ? p.a : null);
     this.shotFx(p ? p.a : null, sx, sy);
-    if (!p) { this.showMsg(t('range.missed'), '#ffffff'); return; }
+    // 참고작: 동물이 아닌 곳을 쏘면 그냥 총만 쏨 (빗나감 글자 없음)
+    if (!p) return;
     if (p.dist > maxShotDistance(this.app.state.range)) { this.showMsg(t('range.tooFar')); return; }
     this.busy = true;
     const hit = { ...p.a };
@@ -478,8 +479,8 @@ export class RangeScene {
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
         if (r.reason === 'range') this.showMsg(t('range.tooFar'));
-        else if (r.reason === 'cooldown') this.showMsg(t('range.busy'), '#ffffff');
-        else this.showMsg(t('range.missed'), '#ffffff');
+        // cooldown·gone(이미 잡힘/사라짐)·time: 글자 없이 넘어감 (다음 발 쏘면 됨)
+        else if (import.meta.env.DEV) console.debug('shot rejected', r.reason);
         return;
       }
       this.app.place = 'reveal';

@@ -7,8 +7,9 @@ import {
   accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
   type EconResult,
 } from '../../src/sim/econ.ts';
-import { checkShot, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
+import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
+import { adLeftToday, adWaitMs, applyAdReward, isAdPlacement, recordAd, type AdBook } from '../../src/sim/ads.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
 import { HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
@@ -27,6 +28,42 @@ interface Stored {
   /** 훈련 x2: 마지막으로 받은 시각, 끝나는 시각 */
   boostAt?: number;
   boostUntil?: number;
+  /** 광고 보상: 오늘 횟수·종류별 마지막 시각·받은 requestId (최근 50개) */
+  ads?: AdBook;
+}
+
+const AD_STATUS_URL = 'https://ads-verifier.verse8.io/ads/status?requestId=';
+
+// 서버 런타임에 fetch·setTimeout이 있는지는 실행 때 확인 (타입 정의에는 없음)
+type FetchLike = (url: string) => Promise<{ status: number; json(): Promise<unknown> }>;
+const rt = globalThis as unknown as { fetch?: FetchLike; setTimeout?: (fn: () => void, ms: number) => unknown; __V8_LOCAL_ADS?: boolean };
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => { if (rt.setTimeout) rt.setTimeout(r, ms); else r(); });
+}
+
+/**
+ * Verse8 광고 검증 (docs.verse8.io/docs/ads/server-verification): verified일 때만 지급, pending(202)이면 조금 기다렸다 다시.
+ * 이 서버는 기록을 소비하지 않으므로 한 번만 지급은 우리 저장(ads.ids)으로 막음.
+ * 개발용 로컬 모드(브라우저 안 서버)만 __V8_LOCAL_ADS로 검증을 건너뜀 (배포 서버엔 이 값이 없음).
+ */
+async function adVerified(requestId: string): Promise<boolean> {
+  if (rt.__V8_LOCAL_ADS === true) return true;
+  const fetch = rt.fetch;
+  if (typeof fetch !== 'function') return false;
+  for (let i = 0; i < 5; i++) {
+    try {
+      const res = await fetch(AD_STATUS_URL + encodeURIComponent(requestId));
+      if (res.status === 202) { await sleep(1500); continue; }
+      if (res.status !== 200) return false;
+      const body = (await res.json()) as { status?: string };
+      if (body.status === 'pending') { await sleep(1500); continue; }
+      return body.status === 'verified';
+    } catch {
+      await sleep(800);
+    }
+  }
+  return false;
 }
 
 /** 훈련 한 번에 인정하는 최대 경과 시간 (클라이언트는 1초마다 보냄) */
@@ -79,9 +116,30 @@ export class Server {
     return withState((s, st, now) => {
       // 쉬는 동안 훈련 시간이 쌓이지 않게: 마지막 훈련 뒤 최대 TRAIN_WINDOW_MS까지만 인정
       const elapsed = typeof st.trainAt === 'number' ? Math.min(now - st.trainAt, TRAIN_WINDOW_MS) : 1000;
-      const r = applyTraining(s, n, elapsed, typeof st.boostUntil === 'number' && now < st.boostUntil);
+      const r = applyTraining(s, n, elapsed);
       return { out: { ok: true, state: r.state, accepted: r.accepted }, save: r.state, extra: { trainAt: now } };
     });
+  }
+
+  /** 광고 보고 받는 보상 (참고작 유료 상점 대신): 확인 → 한 번만 → 쿨다운·하루 횟수 → 지급 */
+  async adClaim(placement: unknown, requestId: unknown): Promise<{ ok: boolean; reason?: string; waitMs?: number; state?: GameState }> {
+    if (!isAdPlacement(placement) || !isStr(requestId) || requestId.length < 8 || requestId.length > 80) return { ok: false, reason: 'bad' };
+    if (!(await adVerified(requestId))) return { ok: false, reason: 'unverified' };
+    return withState<{ ok: boolean; reason?: string; waitMs?: number; state?: GameState }>((s, st, now) => {
+      const book = st.ads;
+      if (book?.ids.includes(requestId)) return { out: { ok: false, reason: 'dup', state: s } };
+      const wait = adWaitMs(book, placement, now);
+      if (wait > 0) return { out: { ok: false, reason: 'cooldown', waitMs: wait, state: s } };
+      if (adLeftToday(book, placement, now) <= 0) return { out: { ok: false, reason: 'daily', state: s } };
+      const next = applyAdReward(s, placement);
+      return { out: { ok: true, state: next }, save: next, extra: { ads: recordAd(book, placement, requestId, now) } };
+    });
+  }
+
+  /** 광고 상점 화면용: 종류별 남은 쿨다운·오늘 남은 횟수 */
+  async adInfo(): Promise<{ ok: true; now: number; ads: AdBook | null }> {
+    const st = ((await $global.getMyState()) || {}) as Stored;
+    return { ok: true, now: Date.now(), ads: st.ads ?? null };
   }
 
   async claimBoost(): Promise<{ ok: boolean; boostUntil: number; state: GameState }> {
@@ -96,7 +154,10 @@ export class Server {
     return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail>((s, st, now) => {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
       const id = `${$sender.account}:${now}`;
-      const sess: RangeSession = { id, seed: hashSeed($sender.account, now, Math.random()), t0: now, maxZone: maxZone(s), lastShotAt: st.lastShotAt ?? 0 };
+      // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
+      const seed = fieldSeed(now);
+      const killed = st.sess?.seed === seed ? st.sess.killed ?? [] : [];
+      const sess: RangeSession = { id, seed, t0: now, maxZone: maxZone(s), lastShotAt: st.lastShotAt ?? 0, killed };
       return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone } }, extra: { sess } };
     });
   }

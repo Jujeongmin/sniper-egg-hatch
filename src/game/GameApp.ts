@@ -76,6 +76,9 @@ export class GameApp {
   private boostBtn: HTMLButtonElement | null = null;
   /** x2 버튼이 다음에 뜰 수 있는 시각 */
   private boostNextAt = performance.now() + 6000;
+  /** 지금 떠 있는 x2 버튼이 사라지는 시각 (안 누르면 없어지고 나중에 다시 뜸) */
+  private boostShowUntil = 0;
+  private trainReadyAt = 0;
   private inflightClicks = 0;
   private lastTrainShot = 0;
   private flushTimer = 0;
@@ -87,7 +90,8 @@ export class GameApp {
   onShopReach: (() => void) | null = null;
   /** 기지에서 탭을 먼저 받는 쪽 (표지판 구매 등). 처리했으면 true */
   tapHandler: ((tap: Tap) => boolean) | null = null;
-  private wasNear = { gate: false, shop: false };
+  private wasNear = { gate: false, shop: false, sell: false };
+  onSellReach: (() => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.stage = new Stage3D(canvas);
@@ -186,7 +190,7 @@ export class GameApp {
 
   /** 표시용 사거리 = 서버 값 + 아직 반영 안 된 클릭 */
   get displayRange(): number {
-    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot * (this.boosted ? 2 : 1);
+    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot;
   }
 
   get boosted(): boolean {
@@ -229,7 +233,7 @@ export class GameApp {
     _hit.x += (Math.random() - 0.5) * 0.4;
     this.fx.fire(_muzzle, _hit, { shardColor: '#eef2f7', flashSize: 0.45 });
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
-    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot * (this.boosted ? 2 : 1))}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train');
+    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot)}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train');
   }
 
   private frame(dt: number): void {
@@ -259,7 +263,8 @@ export class GameApp {
     const inRing = Math.hypot(this.pos.x - (L.dummy.x + L.dummy.dx * L.dummy.seat), this.pos.z - (L.dummy.z + L.dummy.dz * L.dummy.seat)) < 1.6;
     if (this.training) {
       // 앉아 있으면 자동 사격 (참고작). 탭은 x2 버튼에만
-      if (!this.walkTo && now - this.lastTrainShot >= AUTO_TRAIN_MS) this.trainShot(now);
+      // 표적이 물러나는 동안은 안 쏨 (trainReadyAt). x2면 사격 속도 2배
+      if (!this.walkTo && now >= this.trainReadyAt && now - this.lastTrainShot >= AUTO_TRAIN_MS / (this.boosted ? 2 : 1)) this.trainShot(now);
     } else if (inRing && !this.wasInRing && !this.carry) {
       this.enterTraining();
     }
@@ -302,9 +307,12 @@ export class GameApp {
     if (nearShop && !this.wasNear.shop) this.onShopReach?.();
     this.wasNear.gate = nearGate;
     this.wasNear.shop = nearShop;
+    const nearSell = Math.hypot(this.pos.x - L.sell.x, this.pos.z - L.sell.z) < L.sell.reach;
+    if (nearSell && !this.wasNear.sell) this.onSellReach?.();
+    this.wasNear.sell = nearSell;
     // HUD·지역 해금
     const range = this.displayRange;
-    this.hud.render(this.state, range, this.displayCoins, this.boosted);
+    this.hud.render(this.state, range, this.displayCoins, false);
     this.updateBoostButton(now);
     const z = maxZoneFor(range);
     if (z > this.lastZoneShown) {
@@ -328,7 +336,13 @@ export class GameApp {
       this.ui.append(b);
       this.boostBtn = b;
     }
-    const show = this.training && !this.boosted && now >= this.boostNextAt;
+    let show = this.training && !this.boosted && now >= this.boostNextAt;
+    if (show && this.boostBtn.hidden) this.boostShowUntil = now + 4000;
+    if (show && now >= this.boostShowUntil) {
+      // 안 눌렀음: 사라지고 12~20초 뒤 다시
+      show = false;
+      this.boostNextAt = now + 12_000 + Math.random() * 8000;
+    }
     this.boostBtn.hidden = !show;
     if (show) {
       this.base.dummyTop(_v).project(this.stage.camera);
@@ -347,7 +361,7 @@ export class GameApp {
       if (r.ok) {
         this.boostUntil = performance.now() + (r.boostUntil - (Date.now() + this.api.clockOffset));
         this.boostNextAt = this.boostUntil + 10_000 + Math.random() * 6000;
-        this.hud.showBanner('x2!', 1200);
+        this.hud.showBanner(t('train.fast'), 1400);
       }
     } catch { /* 다음에 다시 뜸 */ }
   }
@@ -474,17 +488,19 @@ export class GameApp {
   enterTraining(): void {
     if (this.training) return;
     this.training = true;
+    this.trainReadyAt = performance.now() + 1100;
+    this.boostNextAt = Math.max(this.boostNextAt, performance.now() + 5000);
     // 참고작: 두 손 총이면 책상이 솟고, 한 손 권총이면 표적만 물러남
     this.base.setTraining(true, GUNS[this.state.gun]?.hands !== 1);
     // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
-    // 어깨 너머 (참고작 구도): 자리 바로 뒤 2.4m, 왼쪽 1m, 머리 조금 위 → 캐릭터는 화면 오른쪽 아래, 표적과 사격장이 가운데
+    // 어깨 너머 (참고작 구도): 자리 뒤 3.2m, 왼쪽 1.1m, 높이 2m, 아래로 내려다봄 → 캐릭터 전신이 화면 오른쪽 가운데, 표적은 앞 → 캐릭터 상반신이 화면 오른쪽 아래에 보이고 표적·사격장이 가운데
     const sideX = -d.dz, sideZ = d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 2.4 + sideX * 1.0, 2.0, seat.z + d.dz * 2.4 + sideZ * 1.0),
-      look: new THREE.Vector3(d.x - d.dx * 6, 1.0, d.z - d.dz * 6),
+      pos: new THREE.Vector3(seat.x + d.dx * 3.2 + sideX * 1.1, 2.0, seat.z + d.dz * 3.2 + sideZ * 1.1),
+      look: new THREE.Vector3(seat.x - d.dx * 3.5, 0.25, seat.z - d.dz * 3.5),
       fov: 46,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);

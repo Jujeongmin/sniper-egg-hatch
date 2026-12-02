@@ -19,6 +19,8 @@ let chain: Promise<unknown> = Promise.resolve();
 
 export function installLocalRuntime(): void {
   if (g.$global) return;
+  // 로컬 개발 서버만: 광고 검증 건너뜀 (배포 서버엔 없음)
+  g.__V8_LOCAL_ADS = true;
   g.$sender = { account: ACCOUNT, roomId: null };
   g.$global = {
     async getMyState(): Promise<Rec> { return readAll()[ACCOUNT] ?? {}; },

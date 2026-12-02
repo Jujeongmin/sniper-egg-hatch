@@ -9,7 +9,7 @@ import type { PenSlot } from './state.ts';
 
 export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
 
-export const ANIMALS_PER_ZONE_ON_FIELD = 4;
+export const ANIMALS_PER_ZONE_ON_FIELD = 7;
 export const SHOT_COOLDOWN_MS = 700;
 export const SHOT_T_SLACK_MS = 1500;
 export const SESSION_TTL_MS = 10 * 60_000;
@@ -17,6 +17,11 @@ export const SESSION_TTL_MS = 10 * 60_000;
 export const EPOCH_MS = 20_000;
 /** 협곡 반폭(m) */
 export const FIELD_HALF_WIDTH = 12;
+
+/** 사격장 동물 배치 시드: 하루(UTC)마다 하나, 모든 사람 같음 (기지에서 미리 보던 동물이 들어가도 그대로) */
+export function fieldSeed(now: number): number {
+  return hashSeed('field', Math.floor(now / 86_400_000));
+}
 
 export interface FieldAnimal { fid: string; zone: number; species: string; x: number; z: number; heading: number; moving: boolean }
 
@@ -43,8 +48,10 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
     for (let k = 0; k < ANIMALS_PER_ZONE_ON_FIELD; k++) {
       const r = mulberry32(hashSeed(seed, zd.id, k, epoch));
       const sp = pickSpecies(zd.id, r());
-      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = zMin + r() * zSpan;
-      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = zMin + r() * zSpan;
+      // 지역 앞쪽(가까운 쪽)에 더 많이: 처음 사거리로도 잡을 동물이 충분히 보이게 (r² 분포)
+      const n1 = r(), n2 = r();
+      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = zMin + n1 * n1 * zSpan;
+      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = zMin + n2 * n2 * zSpan;
       const speed = 1.5 + r() * 2.5;
       const pause = 1 + r() * 2;
       const len = Math.max(0.001, Math.hypot(x2 - x1, z2 - z1));

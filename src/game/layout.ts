@@ -82,7 +82,9 @@ export interface BaseLayout {
   /** 표적 위치, 앉는 자리까지 거리, 표적→자리 방향 (dx, dz) */
   dummy: { x: number; z: number; reach: number; seat: number; dx: number; dz: number };
   gate: { x: number; z: number; reach: number };
+  /** 상점·판매 발판 가운데 (가판대는 발판 뒤 2.6m) */
   shop: { x: number; z: number; reach: number };
+  sell: { x: number; z: number; reach: number };
 }
 
 function layoutFor(i: number): BaseLayout {
@@ -97,7 +99,9 @@ function layoutFor(i: number): BaseLayout {
     dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: 0, dz: -1 },
     /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
     gate: { x: 0, z: -7.6, reach: 12 },
-    shop: { x: 11, z: -15, reach: 3.4 },
+    shop: { x: 9.6, z: -15, reach: 1.7 },
+    // 동물 팔기: 입구 왼쪽 앞 (총 상점과 마주 봄)
+    sell: { x: -9.6, z: -15, reach: 1.7 },
   };
 }
 

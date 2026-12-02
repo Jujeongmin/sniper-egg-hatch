@@ -60,10 +60,15 @@ export class PenView {
     // 표지판: 나무 기둥 2개(브릭) + 판(캔버스 텍스처). 판은 길 쪽을 봄
     const posts = new BrickBatch();
     const geo = new THREE.PlaneGeometry(3.6, 2.1);
-    this.owned.push(geo);
+    // 뒷판: 뒤에서 봐도 나무 판이 보이게 (앞면 그림은 한쪽 면 평면이라 뒤에선 안 보였음)
+    const backGeo = new THREE.BoxGeometry(3.5, 2.0, 0.14);
+    const backMat = new THREE.MeshStandardMaterial({ color: '#6e4a2a', roughness: 0.9 });
+    this.owned.push(geo, backGeo, backMat);
     this.signs = (['cap', 'fence'] as const).map((kind, i) => {
       const at = L.signs[i]!;
-      for (const dz of [-1.5, 1.5]) for (let k = 0; k < 7; k++) posts.add('round-1x1', at.x - 0.15, k * BRICK_H, at.z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
+      // 길(x = 0) 쪽을 봄: 왼쪽 자리면 +x, 오른쪽 자리면 −x
+      const face = at.x < 0 ? 1 : -1;
+      for (const dz of [-1.5, 1.5]) for (let k = 0; k < 7; k++) posts.add('round-1x1', at.x - 0.15 * face, k * BRICK_H, at.z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 300;
@@ -74,9 +79,14 @@ export class PenView {
       this.owned.push(tex, mat);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(at.x, 2.15, at.z);
-      mesh.rotation.y = Math.PI / 2; // 길 쪽(+x)을 봄
+      mesh.rotation.y = face * Math.PI / 2;
       mesh.castShadow = true;
       app.base.root.add(mesh);
+      const back = new THREE.Mesh(backGeo, backMat);
+      back.position.set(at.x - 0.09 * face, 2.15, at.z);
+      back.rotation.y = face * Math.PI / 2;
+      back.castShadow = true;
+      app.base.root.add(back);
       return { kind, mesh, canvas, tex };
     });
     const postMesh = posts.build(app.kit);
@@ -136,6 +146,7 @@ export class PenView {
         this.notified.add(key);
         const kind: SignKind = i === 0 ? 'cap' : 'fence';
         this.app.hud.notify({
+          top: true,
           icon: i === 0 ? 'heart' : 'star', title: t('up.ready'), body: `${t(i === 0 ? 'up.cap' : 'up.fence')}  ${this.signTitle[i]}`,
           action: `${formatNum(p)}`, onAction: () => this.buy(kind), ms: 7000,
         });

@@ -267,3 +267,28 @@
 .h-note-title { color: #ffd34d; font-size: 2.3vh; }
 .h-note-body { color: #fff; font-size: 2vh; }
 .h-note-btn { font-size: 2vh; padding: .6vh 1.6vh; }
+
+/* 광고 상점 (참고작 상점 카드 모양: 보라 머리띠, 초록·빨강 카드) */
+.ad-shop .mdl-head { background: linear-gradient(180deg, #a06bff, #7b3fe4); }
+.ad-row { display: flex; gap: 2vh; justify-content: center; padding: 1vh 1vh 0; }
+.ad-card { width: 26vh; border-radius: 2vh; padding: 1.4vh; display: flex; flex-direction: column; align-items: center; gap: 1vh; border: .4vh solid rgba(0,0,0,.35); background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.35), transparent 60%), linear-gradient(180deg, #7ee26b, #3fae35); }
+.ad-card.range-pack { background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.35), transparent 60%), linear-gradient(180deg, #ff7a7a, #e23b3b); }
+.ad-name { color: #fff; font-size: 2.4vh; }
+.ad-art .ico { width: 11vh; height: 11vh; filter: drop-shadow(0 .6vh 0 rgba(0,0,0,.3)); }
+.ad-amount { color: #fff; font-size: 2.8vh; background: rgba(0,0,0,.35); border-radius: 1.4vh; padding: .4vh 1.6vh; }
+.ad-btn { display: flex; align-items: center; gap: .8vh; font-size: 2vh; padding: .8vh 1.4vh; }
+.ad-btn .ico { width: 3vh; height: 3vh; }
+.ad-btn.off { filter: grayscale(.8) brightness(.85); }
+.ad-note { color: #fff; font-size: 1.7vh; min-height: 2.2vh; text-shadow: 0 .2vh 0 rgba(0,0,0,.5); }
+.ad-foot { text-align: center; padding: 1.4vh 0 .6vh; }
+.h-notes.top { right: auto; left: 50%; bottom: auto; top: 17vh; transform: translateX(-50%); align-items: center; }
+.h-notes.top .h-note { transform: translateY(-60%) scale(.8); }
+.h-notes.top .h-note.on { transform: none; }
+
+/* 판매 창 (참고작: 빨간 머리띠, 위에 가치) */
+.sell-shop .mdl-head { background: linear-gradient(180deg, #ff7a7a, #e23b3b); }
+.sell-top { display: flex; flex-direction: column; align-items: center; gap: .6vh; padding: .6vh 0 1.2vh; }
+.sell-val { display: flex; align-items: center; gap: 1.6vh; background: rgba(0,0,0,.3); border-radius: 1.6vh; padding: .8vh 2vh; }
+.sell-label { color: #fff; font-size: 2vh; }
+.sell-sum { color: #7ef06a; font-size: 3.2vh; display: flex; align-items: center; gap: .6vh; }
+.sell-sum .ico { width: 3.4vh; height: 3.4vh; }

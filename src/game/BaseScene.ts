@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BrickBatch, type BrickName, type KitModel } from '../world/kit';
 import { studGround } from '../world/studTexture';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { buildShopStall } from './ShopStall';
+import { t } from '../i18n/i18n';
+import { buildPad, buildShopStall } from './ShopStall';
 import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, fenceBricks, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
 
 /** 기지 구조물 스케일: 동물과 같은 배율 (스터드 ≈ 0.32m) */
@@ -62,6 +63,7 @@ export class BaseScene {
   private readonly dummyGroup = new THREE.Group();
   private readonly deskGroup = new THREE.Group();
   private trainDesk = true;
+  private readonly pads: Array<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>> = [];
   private ring: THREE.Mesh | null = null;
   /** 0 = 평소, 1 = 훈련 자리 (애니메이션 목표·현재) */
   private trainGoal = 0;
@@ -173,9 +175,24 @@ export class BaseScene {
 
     // 총 상점 가판대 (브릭 아님): 사격장 입구 오른쪽 앞, 가운데 길 쪽(-x)을 봄
     const stall = buildShopStall(kit);
-    stall.position.set(L.shop.x + 1.2, 0, L.shop.z);
+    stall.position.set(L.shop.x + 2.6, 0, L.shop.z);
     stall.rotation.y = -Math.PI / 2;
     this.root.add(stall);
+    // 동물 팔기 가판대: 입구 왼쪽 앞, 길(+x) 쪽을 봄
+    const sellStall = buildShopStall(kit, 'sell');
+    sellStall.position.set(L.sell.x - 2.6, 0, L.sell.z);
+    sellStall.rotation.y = Math.PI / 2;
+    this.root.add(sellStall);
+    // 발판: 위에 서면 창이 열림
+    for (const [at, label, color] of [[L.shop, t('shop.title'), '#4cc94a'], [L.sell, t('sell.title'), '#ff5a5a']] as const) {
+      const pad = buildPad(label, color);
+      pad.position.x = at.x;
+      pad.position.z = at.z;
+      // 글자 위쪽이 가판대 쪽 (길에서 다가가며 읽힘)
+      pad.rotation.z = at.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+      this.root.add(pad);
+      this.pads.push(pad);
+    }
 
     for (const bt of [small, big]) this.root.add(bt.build(kit));
     // 기지 끝 가장자리 노란 빛 선 (여기 닿으면 사격 시작)
@@ -248,6 +265,7 @@ export class BaseScene {
     // 가장자리 선 반짝임
     this.edgeT += dt;
     if (this.edge) (this.edge.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(this.edgeT * 4) * 0.3;
+    for (const p of this.pads) p.material.opacity = 0.75 + Math.sin(this.edgeT * 3) * 0.25;
     // 훈련 자리 애니메이션: 표적이 뒤로 3m 미끄러지고, 책상은 바닥에서 튀어오르듯 솟음
     if (this.trainK !== this.trainGoal) {
       const sp = dt / 0.55;

@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { animalById, ZONES } from '../../src/sim/content.ts';
 import { maxShotDistance } from '../../src/sim/econ.ts';
-import { checkShot, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
+import { ANIMALS_PER_ZONE_ON_FIELD, checkShot, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
 import { mulberry32 } from '../../src/sim/rng.ts';
 
 test('fieldAt is deterministic', () => assert.deepEqual(fieldAt(123, 3, 45_000), fieldAt(123, 3, 45_000)));
-test('fieldAt spawns 4 per unlocked zone inside zone distance', () => {
+test('fieldAt spawns ANIMALS_PER_ZONE_ON_FIELD per unlocked zone inside zone distance', () => {
   for (const t of [0, 7_000, 63_000]) {
     const f = fieldAt(9, 2, t);
-    assert.equal(f.length, 8);
+    assert.equal(f.length, ANIMALS_PER_ZONE_ON_FIELD * 2);
     for (const a of f) {
       const z = ZONES[a.zone - 1]!;
       assert.ok(a.z >= z.distFrom && a.z <= z.distTo, `${a.fid} z=${a.z}`);
@@ -97,4 +97,12 @@ test('checkShot rejects expired session', () => {
 test('checkShot rejects an animal already caught in this session', () => {
   const t = 5_000, a = target(t);
   assert.deepEqual(checkShot(sess({ killed: [a.fid] }), a.fid, t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+});
+
+test('starter range reaches a good share of zone-1 animals', () => {
+  let inReach = 0, total = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    for (const a of fieldAt(seed, 1, 5000)) { total++; if (Math.hypot(a.x, a.z) <= maxShotDistance(0)) inReach++; }
+  }
+  assert.ok(inReach / total >= 0.4, `only ${inReach}/${total} in reach`);
 });

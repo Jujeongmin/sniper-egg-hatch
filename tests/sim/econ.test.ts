@@ -96,10 +96,10 @@ test('econ functions do not mutate input', () => {
   assert.equal(JSON.stringify(s), before);
 });
 
-test('training boost doubles range gain while active', () => {
-  const r = applyTraining(st(), 10, 1000, true);
+test('training gain per shot is fixed (x2 boost only doubles fire rate on the client)', () => {
+  const r = applyTraining(st(), 10, 1000);
   assert.equal(r.accepted, 10);
-  assert.equal(r.state.range, 10 * GUNS[0]!.rangePerShot * 2);
+  assert.equal(r.state.range, 10 * GUNS[0]!.rangePerShot);
 });
 test('boost can be claimed only after its cooldown', () => {
   assert.equal(canClaimBoost(0, 100_000), true);

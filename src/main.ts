@@ -11,6 +11,8 @@ import { PenView } from './game/PenView';
 import { PlotBadge } from './game/PlotBadge';
 import { RankBoards } from './game/RankBoards';
 import { SettingsPanel } from './ui/SettingsPanel';
+import { AdShop } from './ui/AdShop';
+import { SellPanel } from './ui/SellPanel';
 import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
@@ -44,8 +46,12 @@ async function boot(): Promise<void> {
   const shop = new GunShop(app);
   const penPanel = new PenPanel(app);
   const pending = new PendingPanel(app);
-  app.hud.onShop = () => shop.open();
+  // HUD 상점 = 광고 보상 상점 (참고작 유료 상점 대신). 총 상점은 월드 가판대
+  const adShop = new AdShop(app);
+  app.hud.onShop = () => adShop.open();
   app.onShopReach = () => shop.open();
+  const sellPanel = new SellPanel(app);
+  app.onSellReach = () => sellPanel.open();
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
