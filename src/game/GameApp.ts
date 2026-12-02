@@ -239,7 +239,7 @@ export class GameApp {
     this.pendingClicks++;
     this.kick = 1;
     this.base.hitDummy();
-    this.director.kick(0.6);
+    // 카메라 반동 없음: 초당 최대 12발이라 쌓이면 화면이 계속 출렁여 멀미 (사용자 2026-12-02). 반동은 캐릭터(this.kick)만
     // 총구 불꽃 + 궤적 + 로봇에 맞은 자리 파편 (탄착은 표적 가슴 근처로 조금씩 흩어짐)
     this.avatar.getMuzzle(_muzzle);
     this.base.dummyTop(_hit);
