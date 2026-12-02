@@ -9,8 +9,28 @@
 /* 사격장 */
 .r-ui { position: absolute; inset: 0; pointer-events: none; }
 .r-title { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 26px; color: #fff; text-shadow: 0 2px 0 rgba(43,58,103,.6); white-space: nowrap; }
-.r-scope { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s;
-  background: radial-gradient(circle at 50% 50%, transparent 0, transparent 34vmin, rgba(10,14,30,.92) 34.5vmin); }
+.r-scope { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; --sc: #1b2036; --r: 44vmin;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent var(--r), #05070d calc(var(--r) + .5vmin)); }
+/* 스코프 테두리·십자선 (총 등급마다: common 검은 선 → mythic 무지개) */
+.r-scope .sc-ring, .r-scope .sc-ring2 { position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box; border: 1.2vmin solid var(--sc); }
+.r-scope .sc-ring2 { display: none; }
+.r-scope .sc-h, .r-scope .sc-v { position: absolute; left: 50%; top: 50%; background: var(--sc); }
+.r-scope .sc-h { width: calc(var(--r) * 2); height: .35vmin; transform: translate(-50%, -50%); }
+.r-scope .sc-v { height: calc(var(--r) * 2); width: .35vmin; transform: translate(-50%, -50%); }
+.r-scope .sc-dot { position: absolute; left: 50%; top: 50%; width: 1vmin; height: 1vmin; border-radius: 50%; transform: translate(-50%, -50%); background: var(--sc); display: none; }
+.r-scope[data-tier=uncommon] { --sc: #2f9e44; } .r-scope[data-tier=uncommon] .sc-dot { display: block; background: #7ef06a; }
+.r-scope[data-tier=rare] { --sc: #1c7ed6; } .r-scope[data-tier=rare] .sc-dot { display: block; background: #74c0fc; box-shadow: 0 0 1vmin #74c0fc; }
+.r-scope[data-tier=rare] .sc-ring2 { display: block; width: 18vmin; height: 18vmin; border-width: .4vmin; border-style: dashed; }
+.r-scope[data-tier=epic] { --sc: #9b5cff; } .r-scope[data-tier=epic] .sc-ring { box-shadow: 0 0 3vmin #b98cff, inset 0 0 3vmin #b98cff; }
+.r-scope[data-tier=epic] .sc-ring2 { display: block; width: 20vmin; height: 20vmin; border-width: .5vmin; border-style: dashed; animation: sc-spin 6s linear infinite; }
+.r-scope[data-tier=epic] .sc-dot, .r-scope[data-tier=legendary] .sc-dot, .r-scope[data-tier=mythic] .sc-dot { display: block; background: #fff; box-shadow: 0 0 1.4vmin var(--sc); }
+.r-scope[data-tier=legendary] { --sc: #f5b70a; } .r-scope[data-tier=legendary] .sc-ring { border: 1.6vmin double var(--sc); box-shadow: 0 0 4vmin #ffd34d, inset 0 0 4vmin #ffd34d; }
+.r-scope[data-tier=legendary] .sc-ring2 { display: block; width: 22vmin; height: 22vmin; border: .6vmin dotted #fff3b0; animation: sc-spin 4s linear infinite; }
+.r-scope[data-tier=mythic] .sc-ring { border: 1.6vmin solid transparent; background: conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red) border-box; -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 1.6vmin), #000 calc(var(--r) - 1.5vmin)); animation: sc-spin 5s linear infinite; box-shadow: 0 0 4vmin #fff; }
+.r-scope[data-tier=mythic] .sc-h, .r-scope[data-tier=mythic] .sc-v { background: linear-gradient(90deg, #ff4d6d, #ffd34d, #7ef06a, #4fb3ff, #b98cff); }
+.r-scope[data-tier=mythic] .sc-ring2 { display: block; width: 24vmin; height: 24vmin; border: .6vmin dashed #fff; animation: sc-spin 3s linear infinite reverse; }
+@keyframes sc-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+body.fps-aim, body.fps-aim * { cursor: none !important; }
 .r-scope.on { opacity: 1; }
 .r-cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; pointer-events: none; }
 .r-cross::before, .r-cross::after { content: ''; position: absolute; background: rgba(255,255,255,.95); box-shadow: 0 0 0 1px rgba(43,58,103,.5); }
@@ -188,7 +208,7 @@
 .r-msg.on { animation: r-msg-pop .9s ease-out forwards; }
 @keyframes r-msg-pop { 0% { transform: translateX(-50%) scale(1.6); opacity: 0; } 15% { transform: translateX(-50%) scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateX(-50%) translateY(-1vh); opacity: 0; } }
 .r-title { font-size: 5vh; top: 1.6vh; }
-.r-scope { display: none; }
+/* (예전: 스코프 숨김 → FPS 스코프로 다시 씀) */
 /* 줌: 키캡 + 세로 막대 + 빨간 표적 손잡이 */
 .r-zoom { gap: 1.2vh; }
 .r-zoom .key { display: flex; align-items: center; gap: .8vh; background: none; padding: 0; font-size: 2.2vh; }
@@ -292,3 +312,4 @@
 .sell-label { color: #fff; font-size: 2vh; }
 .sell-sum { color: #7ef06a; font-size: 3.2vh; display: flex; align-items: center; gap: .6vh; }
 .sell-sum .ico { width: 3.4vh; height: 3.4vh; }
+.h-ibtn .gun-img { width: 120%; height: auto; margin: -10% -10% 0; object-fit: contain; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }

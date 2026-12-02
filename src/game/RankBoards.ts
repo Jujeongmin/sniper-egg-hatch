@@ -43,7 +43,16 @@ export class RankBoards {
     setInterval(() => void this.refresh(), 60_000);
   }
 
+  /** 로컬(개발) 모드: 서버 랭킹 대신 진짜 사람 같은 10명 (화면 확인용) */
+  private fakeBoard(): Board {
+    const names = ['토끼사냥꾼', 'erik55jkw', 'johnravengod', '별빛저격수', '13pkarl13', 'ELLELEpup', 'TheIllusionist', 'Urz_Beruu', '하루하루', 'SuperLuckyHoarder', 'D14U_SHAN', 'pbl200902', '노을빛', 'maverick2061', 'BombasticNation'];
+    const pick = (seed: number, top: number, decay: number): Array<{ nick: string; v: number }> =>
+      Array.from({ length: 10 }, (_, i) => ({ nick: names[(seed + i * 7) % names.length]!, v: Math.round(top * decay ** i) }));
+    return { caught: pick(1, 74_800, 0.83), best: pick(4, 2_400_000, 0.62), income: pick(9, 10.5e6, 0.7) };
+  }
+
   private async refresh(): Promise<void> {
+    if (this.app.api.mode === 'local') { this.draw(this.fakeBoard()); return; }
     try {
       const b = await this.app.api.rankTop();
       if (b) this.draw(b);
@@ -54,10 +63,11 @@ export class RankBoards {
     for (const bd of this.boards) {
       const g = bd.canvas.getContext('2d')!;
       const W = bd.canvas.width, H = bd.canvas.height;
-      g.fillStyle = '#6e4a2a'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#b98b5a'; g.fillRect(12, 12, W - 24, H - 24);
-      g.fillStyle = bd.kind === 'caught' ? '#4caf50' : bd.kind === 'best' ? '#b06cff' : '#ffb020';
-      g.fillRect(12, 12, W - 24, 70);
+      // 참고작 랭킹판: 주황 테두리, 어두운 판, 색 머리띠, 1~3위 금·은·동 줄, 나머지 파란 줄
+      g.fillStyle = '#ff9a1f'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1d2235'; g.fillRect(14, 14, W - 28, H - 28);
+      g.fillStyle = bd.kind === 'caught' ? '#ffb020' : bd.kind === 'best' ? '#9b5cff' : '#4cc94a';
+      g.fillRect(14, 14, W - 28, 70);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = `40px ${fontFamily}`;
       g.lineWidth = 8; g.strokeStyle = '#2b3a67'; g.lineJoin = 'round';
@@ -65,11 +75,13 @@ export class RankBoards {
       g.strokeText(title, W / 2, 48); g.fillStyle = '#fff'; g.fillText(title, W / 2, 48);
       const rows = b[bd.kind];
       g.font = `28px ${fontFamily}`;
-      if (!rows.length) { g.fillStyle = '#5d4630'; g.fillText(t('rank.empty'), W / 2, H / 2); }
+      if (!rows.length) { g.fillStyle = '#c9ced8'; g.fillText(t('rank.empty'), W / 2, H / 2); }
       rows.slice(0, 10).forEach((r, i) => {
         const y = 110 + i * 38;
+        g.fillStyle = i < 3 ? ['#f5b70a', '#c9ced8', '#d98b4a'][i]! : '#2f5fb8';
+        g.beginPath(); g.roundRect(22, y - 16, W - 44, 32, 8); g.fill();
         g.textAlign = 'left';
-        g.fillStyle = i < 3 ? ['#ffd34d', '#e8e8f0', '#e0a070'][i]! : '#fffaf0';
+        g.fillStyle = i < 3 ? '#1d2235' : '#ffffff';
         g.fillText(`${i + 1}. ${safeDisplayNick(r.nick) || '???'}`, 28, y, 230);
         g.textAlign = 'right';
         g.fillText(bd.kind === 'best' ? `1/${formatNum(r.v)}` : formatNum(r.v), W - 28, y);

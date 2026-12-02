@@ -52,6 +52,10 @@ export class GunShop {
     });
   }
 
+  close(): void {
+    this.modal.close();
+  }
+
   open(): void {
     this.render();
     this.modal.open();

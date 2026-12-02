@@ -35,6 +35,7 @@ export class Hud {
   private readonly notes: HTMLElement;
   private readonly notesTop: HTMLElement;
   onShop: (() => void) | null = null;
+  private shopBtn!: HTMLButtonElement;
   onDex: (() => void) | null = null;
   onPen: (() => void) | null = null;
   onLeave: (() => void) | null = null;
@@ -54,7 +55,7 @@ export class Hud {
 
     const side = el('div', 'h-side');
     side.append(
-      iconButton('gun', t('hud.shop'), 'red', () => this.onShop?.()),
+      (this.shopBtn = iconButton('gun', t('hud.shop'), 'red', () => this.onShop?.())),
       iconButton('book', t('hud.dex'), 'blue', () => this.onDex?.()),
     );
     const right = el('div', 'h-right');
@@ -136,6 +137,15 @@ export class Hud {
     while (box.children.length > (o.top ? 1 : 3)) box.lastElementChild!.remove();
     requestAnimationFrame(() => card.classList.add('on'));
     window.setTimeout(close, o.ms ?? 4500);
+  }
+
+  /** 상점 버튼 그림을 게임 속 총 그림으로 */
+  setShopImage(url: string): void {
+    if (!url) return;
+    const img = el('img', 'ico gun-img');
+    img.src = url;
+    img.alt = '';
+    this.shopBtn.querySelector('.ico')?.replaceWith(img);
   }
 
   toast(text: string, ms = 1800): void {

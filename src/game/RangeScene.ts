@@ -87,7 +87,6 @@ export class RangeScene {
   private readonly cursor = { x: 0, y: 0, has: false };
   private readonly reticle: HTMLElement;
   private readonly msg: HTMLElement;
-  private msgTimer = 0;
   private hoverFid = '';
   /** 희귀 이상 동물 머리 위 등급 표시 (DOM 풀 재사용) */
   private readonly rarityTags: HTMLDivElement[] = [];
@@ -121,7 +120,9 @@ export class RangeScene {
     this.app = app;
     this.uiRoot = el('div', 'r-ui');
     this.uiRoot.hidden = true;
-    this.scope = el('div', 'r-scope');
+    // 스코프 (참고작: 검은 원 + 가운데 십자선). 총 등급마다 조준선 모양이 다름 (data-tier)
+    this.scope = el('div', 'r-scope on');
+    for (const c of ['sc-ring', 'sc-ring2', 'sc-h', 'sc-v', 'sc-dot']) this.scope.append(el('div', c));
     const cross = el('div', 'r-cross');
     this.distEl = el('div', 'r-dist');
     this.maxTag = el('div', 'r-max', t('range.maxLine'));
@@ -149,6 +150,11 @@ export class RangeScene {
       this.cursor.x = e.clientX;
       this.cursor.y = e.clientY;
       this.cursor.has = true;
+      // FPS처럼: 마우스를 움직이면 카메라가 돌아감 (조준선은 늘 가운데). 줌할수록 천천히
+      if (this.app.place === 'range' && !this.app.controls.locked && this.tossT >= 0.85) {
+        this.yaw = THREE.MathUtils.clamp(this.yaw - e.movementX * 0.0024 / this.zoom, -0.9, 0.9);
+        this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0024 / this.zoom, -0.75, 0.2);
+      }
     });
     app.ui.append(this.uiRoot);
     // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
@@ -238,6 +244,7 @@ export class RangeScene {
     const app = this.app;
     // 나가기 연출: 검은 화면으로 덮고 바꾼 뒤 걷음
     this.uiRoot.hidden = true;
+    document.body.classList.remove('fps-aim');
     await app.director.fade(true, '#000000', 220);
     for (const e of this.handles.values()) this.crowd?.remove(e.h);
     this.handles.clear();
@@ -279,7 +286,8 @@ export class RangeScene {
     }
     const g = this.viewGun!;
     this.gunKick = Math.max(0, this.gunKick - dt * 6);
-    g.visible = this.app.place === 'range' && this.zoom <= 1.5;
+    // 스코프로 볼 때는 손에 든 총을 숨김 (참고작). 던져 받기 동안만 보임
+    g.visible = this.app.place === 'range' && this.tossT < 0.85;
     if (this.tossT < 1) {
       // 오른쪽 아래 화면 밖에서 빙글빙글 두 바퀴 돌며 날아와 손에 착 (마지막에 살짝 출렁)
       this.tossT = Math.min(1, this.tossT + dt / 0.7);
@@ -419,8 +427,11 @@ export class RangeScene {
     const W = innerWidth, H = innerHeight;
     let best: FieldAnimal | null = null;
     let bestD = Infinity;
+    // 최대 사거리 밖 동물은 아예 고르지 않음 (참고작: 맞히면 무조건 잡힘, "너무 멀어요" 없음). 서버 판정보다 2% 안쪽
+    const reach = maxShotDistance(this.app.state.range) * 0.98;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
+      if (Math.hypot(a.x, a.z) > reach) continue;
       const s = RANGE_ANIMAL_SCALE * speciesScale(a.species);
       _c.set(a.x, RANGE_Y + 0.55 * s, a.z).project(cam);
       if (_c.z >= 1) continue;
@@ -434,17 +445,6 @@ export class RangeScene {
     return best ? { a: best, dist: Math.hypot(best.x, best.z) } : null;
   }
 
-  /** 제목 아래 큰 외곽선 글자 (참고작 "Too Far!") */
-  private showMsg(text: string, color = '#ff4d55'): void {
-    this.msg.textContent = text;
-    this.msg.style.color = color;
-    this.msg.classList.remove('on');
-    void this.msg.offsetWidth;
-    this.msg.classList.add('on');
-    clearTimeout(this.msgTimer);
-    this.msgTimer = window.setTimeout(() => this.msg.classList.remove('on'), 1100);
-  }
-
   private async fire(sx = innerWidth / 2, sy = innerHeight / 2): Promise<void> {
     if (this.app.place !== 'range' || !this.session || this.busy || this.exiting || this.tossT < 0.85) return;
     const now = performance.now();
@@ -456,7 +456,6 @@ export class RangeScene {
     this.shotFx(p ? p.a : null, sx, sy);
     // 참고작: 동물이 아닌 곳을 쏘면 그냥 총만 쏨 (빗나감 글자 없음)
     if (!p) return;
-    if (p.dist > maxShotDistance(this.app.state.range)) { this.showMsg(t('range.tooFar')); return; }
     this.busy = true;
     const hit = { ...p.a };
     this.frozen = { ...hit };
@@ -478,9 +477,8 @@ export class RangeScene {
         this.frozen = null;
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
-        if (r.reason === 'range') this.showMsg(t('range.tooFar'));
-        // cooldown·gone(이미 잡힘/사라짐)·time: 글자 없이 넘어감 (다음 발 쏘면 됨)
-        else if (import.meta.env.DEV) console.debug('shot rejected', r.reason);
+        // range·cooldown·gone(이미 잡힘/사라짐)·time: 글자 없이 넘어감 (다음 발 쏘면 됨)
+        if (import.meta.env.DEV) console.debug('shot rejected', r.reason);
         return;
       }
       this.app.place = 'reveal';
@@ -508,10 +506,52 @@ export class RangeScene {
       // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
       const tt = _dir.y < -0.001 ? (RANGE_Y - cam.position.y) / _dir.y : 400;
       _hitP.copy(cam.position).addScaledVector(_dir, Math.min(tt, 2200));
+      // 최대 사거리 너머를 쏘면: 사거리 선에 반투명 빨간 벽이 잠깐 서고 탄환이 거기서 막힘 (참고작)
+      const reach = maxShotDistance(this.app.state.range);
+      if (_dir.z > 0.01 && (_dir.y >= -0.001 || Math.hypot(_hitP.x, _hitP.z) > reach)) {
+        const k = (reach - cam.position.z) / _dir.z;
+        if (k > 0) { _hitP.copy(cam.position).addScaledVector(_dir, k); this.showWall(reach); }
+      }
       this.app.fx.fire(_muzzle, _hitP, { dust: _dir.y < -0.001, flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     }
     // 반동: 조준이 살짝 튀었다 돌아옴
     this.pitch = Math.min(0.2, this.pitch + 0.012 / this.zoom);
+  }
+
+  private wall: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  private wallT = 0;
+
+  private showWall(dist: number): void {
+    if (!this.wall) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d')!;
+      const grd = g.createLinearGradient(0, 0, 0, 64);
+      grd.addColorStop(0, 'rgba(255,60,70,0)');
+      grd.addColorStop(0.5, 'rgba(255,60,70,.55)');
+      grd.addColorStop(1, 'rgba(255,60,70,.85)');
+      g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = 'rgba(255,255,255,.5)';
+      for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.repeat.set(8, 1);
+      this.wall = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF_WIDTH * 2 + 8, 7), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 }));
+      this.wall.rotation.y = Math.PI;
+      this.app.stage.scene.add(this.wall);
+    }
+    this.wall.position.set(0, RANGE_Y + 3.5, dist);
+    this.wall.visible = true;
+    this.wallT = 1;
+  }
+
+  private updateWall(dt: number): void {
+    if (!this.wall || this.wallT <= 0) return;
+    this.wallT = Math.max(0, this.wallT - dt / 0.7);
+    this.wall.material.opacity = Math.min(1, this.wallT * 1.6) * 0.8;
+    this.wall.scale.y = 0.6 + 0.4 * Math.min(1, (1 - this.wallT) * 5);
+    if (this.wallT === 0) this.wall.visible = false;
   }
 
   /** 영웅 이상 동물 주위로 빛 입자가 맴돎 (등급 색, 신화는 무지개) */
@@ -601,7 +641,11 @@ export class RangeScene {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.updateViewGun(dt);
     const locked = app.controls.locked;
-    for (const tap of app.controls.drainTaps()) void (locked ? this.fire() : this.fire(tap.x, tap.y));
+    // 탭·클릭은 늘 가운데(조준선)로 쏨
+    for (const _tap of app.controls.drainTaps()) void this.fire();
+    this.scope.dataset.tier = GUNS[app.state.gun]!.rarity;
+    document.body.classList.toggle('fps-aim', this.tossT >= 0.85);
+    this.scope.classList.toggle('on', this.tossT >= 0.85);
     // PC: 커서가 화면 가장자리에 가면 그쪽으로 천천히 돌아봄 (끌지 않아도)
     const c = this.cursor;
     if (c.has && !locked) {
@@ -611,8 +655,9 @@ export class RangeScene {
       this.pitch = THREE.MathUtils.clamp(this.pitch - edge(ey) * dt * 0.6 / this.zoom, -0.75, 0.2);
     }
     // 커서 조준선 + 겨눈 동물 하이라이트 + 이름·거리 (멀면 빨간 "너무 멀어요")
-    const ax = c.has && !locked ? c.x : innerWidth / 2, ay = c.has && !locked ? c.y : innerHeight / 2;
+    const ax = innerWidth / 2, ay = innerHeight / 2;
     this.reticle.style.transform = `translate(${ax}px, ${ay}px)`;
+    this.updateWall(dt);
     const p = this.pick(ax, ay);
     const max = maxShotDistance(app.state.range);
     const fid = p ? p.a.fid : '';

@@ -92,6 +92,9 @@ export class GameApp {
   tapHandler: ((tap: Tap) => boolean) | null = null;
   private wasNear = { gate: false, shop: false, sell: false };
   onSellReach: (() => void) | null = null;
+  /** 발판에서 내려오면 (창 닫기) */
+  onShopLeave: (() => void) | null = null;
+  onSellLeave: (() => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.stage = new Stage3D(canvas);
@@ -305,10 +308,12 @@ export class GameApp {
     const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
     if (nearGate && !this.wasNear.gate) { if (this.carry) this.hud.toast(t('carry.first')); else this.onGate?.(); }
     if (nearShop && !this.wasNear.shop) this.onShopReach?.();
+    if (!nearShop && this.wasNear.shop) this.onShopLeave?.();
     this.wasNear.gate = nearGate;
     this.wasNear.shop = nearShop;
     const nearSell = Math.hypot(this.pos.x - L.sell.x, this.pos.z - L.sell.z) < L.sell.reach;
     if (nearSell && !this.wasNear.sell) this.onSellReach?.();
+    if (!nearSell && this.wasNear.sell) this.onSellLeave?.();
     this.wasNear.sell = nearSell;
     // HUD·지역 해금
     const range = this.displayRange;
@@ -496,12 +501,12 @@ export class GameApp {
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
-    // 어깨 너머 (참고작 구도): 자리 뒤 3.2m, 왼쪽 1.1m, 높이 2m, 아래로 내려다봄 → 캐릭터 전신이 화면 오른쪽 가운데, 표적은 앞 → 캐릭터 상반신이 화면 오른쪽 아래에 보이고 표적·사격장이 가운데
+    // 어깨 너머 (참고작 구도): 자리 뒤 4.4m, 왼쪽 1.5m, 높이 3.4m에서 내려다봄 → 캐릭터 전신이 아래, 표적·사격장이 가운데
     const sideX = -d.dz, sideZ = d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 3.2 + sideX * 1.1, 2.0, seat.z + d.dz * 3.2 + sideZ * 1.1),
-      look: new THREE.Vector3(seat.x - d.dx * 3.5, 0.25, seat.z - d.dz * 3.5),
-      fov: 46,
+      pos: new THREE.Vector3(seat.x + d.dx * 4.4 + sideX * 1.5, 3.4, seat.z + d.dz * 4.4 + sideZ * 1.5),
+      look: new THREE.Vector3(seat.x - d.dx * 5.2, 0.35, seat.z - d.dz * 5.2),
+      fov: 52,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);
     this.hud.leave.hidden = false;

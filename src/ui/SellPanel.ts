@@ -21,6 +21,10 @@ export class SellPanel {
     app.onState(() => { if (this.modal.isOpen) this.render(); });
   }
 
+  close(): void {
+    this.modal.close();
+  }
+
   open(): void {
     this.render();
     this.modal.open();

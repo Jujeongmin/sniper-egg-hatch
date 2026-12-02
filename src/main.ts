@@ -21,6 +21,12 @@ import { icon } from './ui/icons';
 import { PendingPanel } from './ui/PendingPanel';
 import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
+import { gunIcons } from './ui/gunIcons';
+import { loadCharacter } from './assets/loadAssets';
+import { HuntAvatar } from './player/HuntAvatar';
+import { makeGun } from './models/brickModel';
+import { BASE_LAYOUT } from './game/layout';
+import * as THREE from 'three';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -52,6 +58,12 @@ async function boot(): Promise<void> {
   app.onShopReach = () => shop.open();
   const sellPanel = new SellPanel(app);
   app.onSellReach = () => sellPanel.open();
+  app.onSellLeave = () => sellPanel.close();
+  app.onShopLeave = () => shop.close();
+  // 가판대 주인: 데이즈팝 캐릭터 (총 상점 = 빨강, 팔기 = 노랑), 카운터 뒤에서 가만히 숨쉬기
+  void spawnKeepers(app);
+  // HUD 상점 버튼 그림 = 게임에 있는 총 (번개 총)
+  app.hud.setShopImage(gunIcons(app.kit)[7] ?? '');
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
@@ -96,3 +108,22 @@ function showOffline(ui: HTMLElement): void {
 }
 
 boot().catch((e) => console.error('[boot]', e));
+
+/** 가판대 주인 둘: 카운터 뒤(가판대 안쪽 0.3m), 길 쪽을 봄. 게임 내내 있음 (해제 없음) */
+async function spawnKeepers(app: GameApp): Promise<void> {
+  const spots = [
+    { char: 'red' as const, x: BASE_LAYOUT.shop.x + 2.6 + 0.35, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2 },
+    { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 2.6 - 0.35, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2 },
+  ];
+  for (const sp of spots) {
+    try {
+      const model = await loadCharacter(sp.char);
+      const av = new HuntAvatar(model, sp.char, makeGun('cork_popper', app.kit));
+      av.setGunVisible(false);
+      app.base.root.add(av.root);
+      const pos = new THREE.Vector3(sp.x, 0, sp.z);
+      const still = new THREE.Vector3();
+      app.stage.onFrame((dt) => { if (app.place === 'base') av.update(dt, pos, sp.yaw, still); });
+    } catch { /* 주인 없이 */ }
+  }
+}

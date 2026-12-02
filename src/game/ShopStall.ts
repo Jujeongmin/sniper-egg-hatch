@@ -64,26 +64,8 @@ export function buildShopStall(kit: Record<BrickName, KitModel>, kind: 'gun' | '
       gun.position.set(-1.4 + i * 1.4, 1.5 + (i % 2) * 0.5, -0.72);
       g.add(gun);
     });
-  } else {
-    // 가게 주인 (단순한 장난감 사람): 노란 머리, 파란 몸, 카운터 뒤
-    const skin = new THREE.MeshStandardMaterial({ color: '#ffd34d', roughness: 0.5 });
-    const shirt = new THREE.MeshStandardMaterial({ color: '#3a86ff', roughness: 0.6 });
-    box(0.9, 1.0, 0.5, shirt, 0, 1.6, -0.3, 0.1);
-    for (const x of [-0.62, 0.62]) box(0.32, 0.9, 0.36, skin, x, 1.62, -0.3, 0.1);
-    const head = box(0.62, 0.62, 0.6, skin, 0, 2.45, -0.3, 0.2);
-    const face = document.createElement('canvas');
-    face.width = 64; face.height = 64;
-    const fg = face.getContext('2d')!;
-    fg.fillStyle = '#ffd34d'; fg.fillRect(0, 0, 64, 64);
-    fg.fillStyle = '#1b2036';
-    fg.beginPath(); fg.arc(22, 26, 4, 0, Math.PI * 2); fg.arc(42, 26, 4, 0, Math.PI * 2); fg.fill();
-    fg.lineWidth = 4; fg.strokeStyle = '#1b2036'; fg.beginPath(); fg.arc(32, 36, 12, 0.15 * Math.PI, 0.85 * Math.PI); fg.stroke();
-    const ft = new THREE.CanvasTexture(face);
-    ft.colorSpace = THREE.SRGBColorSpace;
-    const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: ft }));
-    fm.position.set(0, 0, 0.31);
-    head.add(fm);
   }
+  // 팔기 가판대 주인은 데이즈팝 캐릭터 (main.ts spawnKeepers)
   // 기둥
   for (const x of [-2.15, 2.15]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.6, 12), white);
