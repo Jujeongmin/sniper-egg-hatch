@@ -235,3 +235,6 @@
 #ui .gun-row::-webkit-scrollbar-track { background: #1b2036; border-radius: 99px; }
 #ui .gun-row::-webkit-scrollbar-thumb { background: #ffd34d; border-radius: 99px; border: .3vh solid #1b2036; }
 #ui .gun-row img { pointer-events: none; -webkit-user-drag: none; }
+/* 다른 플레이어 이름표, 자리 배지 닉네임 */
+.peer-plate { position: absolute; left: 0; top: 0; font-size: 2.2vh; white-space: nowrap; pointer-events: none; }
+.plot-badge .nick { font-size: 2.4vh; margin-top: -.3vh; }

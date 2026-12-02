@@ -17,8 +17,12 @@ import { Hud } from '../ui/Hud';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
+import { HubPeers } from './HubPeers';
+import { HubClient } from '../net/HubClient';
+import { encodePen, type HubInfo } from '../net/shared/hub.ts';
+import { safeDisplayNick } from '../net/shared/nickFilter.ts';
 import { ShotFx } from './ShotFx';
-import { BASE_LAYOUT as L, HUB } from './layout';
+import { BASE_LAYOUT as L, BASE_LAYOUT as BASE_LAYOUT_REF, HUB, setMyPlot } from './layout';
 
 const WALK_SPEED = 7;
 export const BASE_CAMERA_FAR = 1000;
@@ -42,6 +46,8 @@ export class GameApp {
   readonly ui: HTMLElement;
   readonly api = new Api();
   director!: CameraDirector;
+  hub: HubClient | null = null;
+  peers: HubPeers | null = null;
   fx!: ShotFx;
   /** 훈련 자리로 걸어가는 중 (도착하면 앉음) */
   private walkTo: THREE.Vector3 | null = null;
@@ -94,6 +100,19 @@ export class GameApp {
     this.state = loaded.state;
     this.stateAt = performance.now();
     const char: CharacterId = asCharacterId(this.state.char) ?? 'blue';
+    // 멀티 허브: 서버 모드면 먼저 자리를 받아 내 자리 배치를 정함 (씬을 만들기 전, 최대 4초. 못 받으면 0번 자리로 시작하고 뒤에서 다시)
+    if (this.api.mode === 'server') {
+      this.hub = new HubClient(this.api.net, this.hubInfo(), {
+        onJoin: (p) => this.peers?.join(p),
+        onChange: (p) => this.peers?.change(p),
+        onLeave: (a) => this.peers?.leave(a),
+        onBrag: (nick, b, mine) => this.showBrag(nick, b, mine),
+        onSeat: (seat) => { if (this.base && seat !== BASE_LAYOUT_REF.myPlot) location.reload(); },
+      });
+      await Promise.race([this.hub.start(), new Promise((r) => setTimeout(r, 4000))]);
+      if (this.hub.seat >= 0) setMyPlot(this.hub.seat);
+      this.pos.set(BASE_LAYOUT_REF.spawn.x, 0, BASE_LAYOUT_REF.spawn.z);
+    }
     const [kit, charModel] = await Promise.all([loadBricks(), loadCharacter(char)]);
     this.kit = kit;
     this.base = new BaseScene(kit);
@@ -119,6 +138,9 @@ export class GameApp {
     this.cam.pitch = BASE_PITCH;
     this.cam.lookUp = BASE_LOOKUP;
     if (loaded.offlineGained >= 1) this.hud.showBanner(t('hud.offline', { n: formatNum(loaded.offlineGained) }), 3500);
+    this.peers = new HubPeers(this);
+    if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
+    this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
     this.flushTimer = window.setInterval(() => void this.flushTraining(), TRAIN_FLUSH_MS);
@@ -127,6 +149,20 @@ export class GameApp {
   private gunModel(i: number): THREE.Object3D {
     const id = GUNS[i]?.model ?? GUNS[0]!.model;
     return makeGun(hasGunModel(id) ? id : GUNS[0]!.model, this.kit);
+  }
+
+  /** 남에게 보이는 내 정보 (허브) */
+  private hubInfo(): HubInfo {
+    const s = this.state;
+    return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier };
+  }
+
+  /** 희귀 포획 자랑 배너 (방 전체) */
+  private showBrag(nick: string, b: string, mine: boolean): void {
+    const [animal, , , oneIn] = b.split('|');
+    if (!animal) return;
+    const who = mine ? t('brag.you') : safeDisplayNick(nick) || t('peer.player');
+    this.hud.showBanner(t('brag.msg', { nick: who, animal: t(`animal.${animal}`), n: Number(oneIn).toLocaleString() }), 4000);
   }
 
   /** 서버 응답 상태 반영 (모든 창·씬이 구독) */
@@ -195,6 +231,11 @@ export class GameApp {
 
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
+    this.peers?.update(dt);
+    if (this.hub) {
+      this.hub.setInfo({ s: this.hubInfo().s });
+      this.hub.update(performance.now(), this.pos.x, this.pos.z, this.yaw, this.velocity.x, this.velocity.z);
+    }
     const directed = this.director.update(dt);
     this.fx.update(dt);
     if (this.place === 'transition') {

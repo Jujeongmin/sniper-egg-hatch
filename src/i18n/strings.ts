@@ -179,4 +179,7 @@ export const STRINGS = {
   'fence.18': { ko: '별빛', en: 'Starlight' },
   'fence.19': { ko: '은하', en: 'Galaxy' },
   'fence.20': { ko: '왕관', en: 'Crown' },
+  'peer.player': { ko: '플레이어', en: 'Player' },
+  'brag.you': { ko: '내가', en: 'You' },
+  'brag.msg': { ko: '{nick} {animal} 포획! [1/{n}]', en: '{nick} caught {animal}! [1 in {n}]' },
 } satisfies Record<string, { ko: string; en: string }>;

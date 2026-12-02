@@ -4,13 +4,16 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, luckMult, rollCatch, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
+import { HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
+import { checkNickname } from '../../src/net/shared/nickFilter.ts';
+import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
 type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; distance: number; state: GameState };
@@ -100,7 +103,10 @@ export class Server {
 
   async shoot(shotId: unknown, fid: unknown, t: unknown): Promise<ShootOk | Fail> {
     if (!isStr(shotId) || !isStr(fid) || !isNum(t)) return { ok: false, reason: 'bad' };
-    return withState<ShootOk | Fail>((s, st, now) => {
+    let fresh = false;
+    let nick = '';
+    const res = await withState<ShootOk | Fail>((s, st, now) => {
+      nick = typeof (st as Record<string, unknown>).nick === 'string' ? String((st as Record<string, unknown>).nick) : '';
       if (st.lastShot?.shotId === shotId) return { out: { ...st.lastShot.result, state: s } };
       if (s.shotIds.includes(shotId)) return { out: { ok: false, reason: 'dup', state: s } };
       const sess = st.sess;
@@ -114,8 +120,18 @@ export class Server {
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
       const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, distance: c.distance };
+      fresh = true;
       return { out: { ...result, state: next }, save: next, extra: { lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });
+    if (fresh && res.ok) {
+      // 랭킹·희귀 자랑은 포획 뒤 따로 (실패해도 포획은 그대로)
+      try { await rankCatch($sender.account, nick, res.oneIn, incomePerSec(res.state)); } catch { /* 다음 포획 때 */ }
+      if (res.oneIn >= BRAG_ONE_IN && hubOf()) {
+        const b = `${res.slot.animal}|${res.slot.size}|${res.slot.mutation}|${res.oneIn}|${Date.now()}`;
+        try { await $room.updateMyState({ b }, { returnState: false }); } catch { /* 자랑 실패해도 포획은 그대로 */ }
+      }
+    }
+    return res;
   }
 
   async buyGun(i: unknown) {
@@ -153,6 +169,184 @@ export class Server {
     return withState((s) => {
       const next = { ...s, char: id };
       return { out: { ok: true, state: next }, save: next };
+    });
+  }
+
+  // ---------------- 기지 허브 (멀티) ----------------
+
+  /** 방 찾기: 이미 자리가 있으면 그 방, 아니면 정원이 남은 가장 많이 찬 방, 없으면 새 번호. 예약을 적음 */
+  async hubFind(world: unknown): Promise<{ ok: true; roomId: string; max: number } | { ok: false; reason: string }> {
+    if (!isHubWorld(world)) return { ok: false, reason: 'bad_world' };
+    const me = senderAccount();
+    return $lock(bookLock(world), async () => {
+      const now = Date.now();
+      const book = await readBook(world);
+      pruneBook(book, now);
+      const rooms = Object.entries(book);
+      const lists = await Promise.all(rooms.map(([id]) => $global.getRoomUserAccounts(id)));
+      rooms.forEach(([, accs], i) => {
+        const inRoom = new Set(lists[i]);
+        for (const [acc, e] of Object.entries(accs)) if (e.a !== undefined && !inRoom.has(acc)) delete accs[acc];
+      });
+      pruneBook(book, now);
+      let pick: string | null = null;
+      for (const [id, accs] of Object.entries(book)) if (accs[me]) pick = id;
+      if (!pick) for (const [id, accs] of Object.entries(book)) if (hubSeats(accs) < HUB_MAX_PLAYERS && (!pick || hubSeats(accs) > hubSeats(book[pick]))) pick = id;
+      if (!pick) {
+        let n = 1;
+        while (book[hubRoomId(world, n)]) n++;
+        pick = hubRoomId(world, n);
+      }
+      const accs = (book[pick] ??= {});
+      accs[me] = { ...accs[me], r: now };
+      await $global.updateGlobalState({ [bookKey(world)]: book });
+      return { ok: true as const, roomId: pick, max: HUB_MAX_PLAYERS };
+    });
+  }
+
+  /** 입장 인사 (재접속 뒤에도): 장부 등록 → 자리 배정(룸 락) → 보이는 정보·닉네임·위치 */
+  async hubHello(info: unknown): Promise<{ ok: boolean; reason?: string; seat?: number; max: number; count: number }> {
+    const roomId = hubOf();
+    if (!roomId) return { ok: false, reason: 'not_in_hub', max: HUB_MAX_PLAYERS, count: 0 };
+    const { patch, bad } = hubPatch(info, HUB_FIELDS);
+    if (bad) return { ok: false, reason: `bad_${bad}`, max: HUB_MAX_PLAYERS, count: 0 };
+    if (!patch.c) return { ok: false, reason: 'bad_c', max: HUB_MAX_PLAYERS, count: 0 };
+    const me = senderAccount();
+    let count = 0;
+    let fail: 'full' | 'no_reservation' | null = null;
+    await editBook(hubWorldOf(roomId), (book, now) => {
+      pruneBook(book, now);
+      const mine = book[roomId]?.[me];
+      if (!mine) { fail = 'no_reservation'; return false; }
+      if (mine.a === undefined && mine.d === undefined && hubSeats(book[roomId], me) >= HUB_MAX_PLAYERS) { fail = 'full'; return false; }
+      for (const [id, accs] of Object.entries(book)) if (id !== roomId) delete accs[me];
+      book[roomId]![me] = { a: now };
+      count = hubActive(book[roomId]);
+    });
+    if (fail) return { ok: false, reason: fail, max: HUB_MAX_PLAYERS, count };
+    const g = ((await $global.getMyState()) || {}) as Record<string, unknown>;
+    capBySave(patch, g);
+    const nr = checkNickname(g.nick);
+    // 자리: 룸 락 안에서 다른 사람 자리를 보고 정함 (같은 자리 동시 배정 방지)
+    const seat = await $lock(`seat:${roomId}`, async () => {
+      const all = (await $room.getAllUserStates()) as Array<{ account: string } & HubMine>;
+      const taken = all.filter((u) => u.account !== me && hubJoined(u) && typeof u.g === 'number').map((u) => u.g as number);
+      const prev = all.find((u) => u.account === me);
+      const s = pickSeat(taken, typeof prev?.g === 'number' ? prev.g : undefined);
+      if (s < 0) return -1;
+      const p: HubPacket = sanitizeHubPacket(prev?.p) ?? [0, 0, 0, -20, 0, 0, 0, 0];
+      await $room.updateMyState({ ...HUB_DEFAULTS, ...patch, g: s, n: nr.ok ? nr.value : '', p, t: Date.now(), x: 0 }, { returnState: false });
+      return s;
+    });
+    if (seat < 0) {
+      await editBook(hubWorldOf(roomId), (book) => { if (!book[roomId]?.[me]) return false; delete book[roomId]![me]; });
+      return { ok: false, reason: 'full', max: HUB_MAX_PLAYERS, count };
+    }
+    return { ok: true, seat, max: HUB_MAX_PLAYERS, count };
+  }
+
+  /** 보이는 정보 바꾸기 (바뀐 칸만). 저장값이 상한 */
+  async hubInfo(info: unknown): Promise<{ ok: boolean; reason?: string }> {
+    if (!hubOf()) return { ok: false, reason: 'not_in_hub' };
+    const { patch, bad } = hubPatch(info, HUB_FIELDS);
+    if (bad) return { ok: false, reason: `bad_${bad}` };
+    if (!Object.keys(patch).length) return { ok: true };
+    if (!hubJoined(((await $room.getMyState()) || {}) as HubMine)) return { ok: false, reason: 'not_joined' };
+    capBySave(patch, ((await $global.getMyState()) || {}) as Record<string, unknown>);
+    await $room.updateMyState(patch, { returnState: false });
+    return { ok: true };
+  }
+
+  /** 위치 (throttle, 응답 없음): 형식·범위·빈도·속도 검사 */
+  async hubMove(raw: unknown): Promise<void> {
+    if (!hubOf()) return;
+    const pkt = sanitizeHubPacket(raw);
+    if (!pkt) return;
+    const now = Date.now();
+    const st = ((await $room.getMyState()) || {}) as HubMine;
+    if (!hubJoined(st)) return;
+    const lastT = st.t ?? 0;
+    if (now - lastT < HUB_TIMING.minAcceptMs) return;
+    if (!hubMoveOk(st.p, lastT, pkt, now) && now - lastT < HUB_TIMING.resyncMs) return;
+    await $room.updateMyState({ p: pkt, t: now }, { returnState: false });
+  }
+
+  async hubState(): Promise<{ ok: boolean; users: Array<{ account: string } & Record<string, unknown>> }> {
+    if (!hubOf()) return { ok: false, users: [] };
+    const all = await $room.getAllUserStates();
+    return { ok: true, users: all.map((u: Record<string, unknown> & { account: string }) => ({ account: u.account, n: u.n, c: u.c, g: u.g, gun: u.gun, pw: u.pw, s: u.s, d: u.d, f: u.f, b: u.b, p: u.p, x: u.x })) };
+  }
+
+  async hubBye(): Promise<{ ok: boolean }> {
+    const roomId = hubOf();
+    if (!roomId) return { ok: false };
+    const me = senderAccount();
+    await $room.updateMyState({ x: 2 }, { returnState: false });
+    await editBook(hubWorldOf(roomId), (book) => { if (!book[roomId]?.[me]) return false; delete book[roomId]![me]; });
+    return { ok: true };
+  }
+
+  // ---------------- 닉네임 ----------------
+
+  async nickGet(): Promise<{ ok: true; nick: string | null }> {
+    const st = ((await $global.getMyState()) || {}) as Record<string, unknown>;
+    const r = checkNickname(st.nick);
+    return { ok: true, nick: r.ok ? r.value : null };
+  }
+
+  /** 닉네임 저장: 형식·금칙어·사칭·중복 검사, 바꾸는 간격 10초. 허브 안이면 머리 위 이름도 바로 */
+  async nickSet(raw: unknown): Promise<{ ok: boolean; nick?: string; reason?: string; retryMs?: number }> {
+    const r = checkNickname(raw);
+    if (!r.ok) return { ok: false, reason: r.reason };
+    const me = senderAccount();
+    const res = await $lock(`nickacc:${me}`, async (): Promise<{ ok: boolean; reason?: string; retryMs?: number }> => {
+      const now = Date.now();
+      const st = ((await $global.getMyState()) || {}) as Record<string, unknown>;
+      if (st.nick === r.value) return { ok: true };
+      const last = typeof st.nickAt === 'number' ? st.nickAt : 0;
+      if (typeof st.nick === 'string' && st.nick && now - last < NICK_CHANGE_MS) return { ok: false, reason: 'rate', retryMs: NICK_CHANGE_MS - (now - last) };
+      if (!(await claimNick(me, r.value))) return { ok: false, reason: 'taken' };
+      await $global.updateMyState({ nick: r.value, nickAt: now });
+      if (typeof st.nick === 'string' && st.nick && nickKey(st.nick) !== nickKey(r.value)) await releaseNick(me, st.nick).catch(() => undefined);
+      return { ok: true };
+    });
+    if (!res.ok) return res;
+    if (hubOf()) await $room.updateMyState({ n: r.value }, { returnState: false });
+    return { ok: true, nick: r.value };
+  }
+
+  async rankTop(): Promise<RankBoard> {
+    return rankTop();
+  }
+
+  // ---------------- 룸 수명 주기 ----------------
+
+  async onRoomDisconnect(roomId: string, account: string): Promise<void> {
+    if (!isHubRoom(roomId)) return;
+    await $room.updateUserState(account, { x: 1 }, { returnState: false });
+    await editBook(hubWorldOf(roomId), (book, now) => {
+      const e = book[roomId]?.[account];
+      if (!e || e.a === undefined) return false;
+      e.d = now;
+    });
+  }
+
+  async onRoomLeave(roomId: string, account: string): Promise<void> {
+    if (!isHubRoom(roomId)) return;
+    await editBook(hubWorldOf(roomId), (book, now) => {
+      const e = book[roomId]?.[account];
+      if (!e || (e.a === undefined && e.d === undefined)) return false;
+      if (e.d === undefined && e.a !== undefined && now - e.a < HUB_TIMING.leaveRaceMs) return false;
+      delete book[roomId]![account];
+    });
+  }
+
+  async onRoomDestroy(roomId: string): Promise<void> {
+    if (!isHubRoom(roomId)) return;
+    await editBook(hubWorldOf(roomId), (book) => {
+      const accs = book[roomId];
+      if (!accs) return false;
+      for (const [acc, e] of Object.entries(accs)) if (e.a !== undefined || e.d !== undefined) delete accs[acc];
     });
   }
 }

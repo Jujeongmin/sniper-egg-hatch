@@ -17,12 +17,14 @@ type Caller = (name: string, args: unknown[]) => Promise<unknown>;
 
 export class Api {
   mode: 'server' | 'local' = 'local';
+  /** 게임 서버 연결 하나 (저장 RPC와 허브가 같이 씀) */
+  readonly net = new NetClient();
   /** 서버 시각 − 내 시각 (ms, load 때 잼) */
   clockOffset = 0;
   private caller: Caller | null = null;
 
   async init(): Promise<void> {
-    const net = new NetClient();
+    const net = this.net;
     if (net.hasVerse) {
       // 배포판: 연결 실패해도 로컬 모드로 몰래 떨어지지 않음 (저장이 따로 놀고 치트 방지가 없어짐) → 부르는 쪽이 재연결 화면
       if (!(await net.connect().catch(() => false))) {

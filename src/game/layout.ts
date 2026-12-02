@@ -39,20 +39,41 @@ export const PLOT_LOCAL = {
   spawn: { x: 6.5, z: 2 },
 } as const;
 
-const MY = 0;
-const pen = plotToWorld(MY, PLOT_LOCAL.pen.x, PLOT_LOCAL.pen.z);
-const dummy = plotToWorld(MY, PLOT_LOCAL.dummy.x, PLOT_LOCAL.dummy.z);
-const spawn = { x: 0, z: PLOTS[MY]!.z - 2 };
+/** 자리 로컬 → 월드, x만 좌우 반전 (훈련 자리·표지판: 양쪽 자리 모두 +z 쪽이 앉는 자리) */
+export function plotFeature(i: number, lx: number, lz: number): { x: number; z: number } {
+  const p = PLOTS[i]!;
+  return { x: p.side === -1 ? p.x + lx : p.x - lx, z: p.z + lz };
+}
 
-/** 내 자리 기준 월드 배치 (GameApp·PenView·BaseScene이 씀) */
-export const BASE_LAYOUT = {
-  myPlot: MY,
-  spawn,
-  pen: { x: pen.x, z: pen.z, hx: PLOT_LOCAL.pen.hx, hz: PLOT_LOCAL.pen.hz },
-  signs: PLOT_LOCAL.signs.map((s) => plotToWorld(MY, s.x, s.z)),
-  dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 3.8 },
-  /** 저격대 계단 아래: 여기 닿으면 사냥 시작 */
-  /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
-  gate: { x: 0, z: -7.6, reach: 12 },
-  shop: { x: 0, z: -74, reach: 3.4 },
-} as const;
+export interface BaseLayout {
+  myPlot: number;
+  spawn: { x: number; z: number };
+  pen: { x: number; z: number; hx: number; hz: number };
+  signs: Array<{ x: number; z: number }>;
+  dummy: { x: number; z: number; reach: number; seat: number };
+  gate: { x: number; z: number; reach: number };
+  shop: { x: number; z: number; reach: number };
+}
+
+function layoutFor(i: number): BaseLayout {
+  const pen = plotToWorld(i, PLOT_LOCAL.pen.x, PLOT_LOCAL.pen.z);
+  const dummy = plotFeature(i, PLOT_LOCAL.dummy.x, PLOT_LOCAL.dummy.z);
+  return {
+    myPlot: i,
+    spawn: { x: 0, z: PLOTS[i]!.z - 2 },
+    pen: { x: pen.x, z: pen.z, hx: PLOT_LOCAL.pen.hx, hz: PLOT_LOCAL.pen.hz },
+    signs: PLOT_LOCAL.signs.map((s) => plotFeature(i, s.x, s.z)),
+    dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 3.8 },
+    /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
+    gate: { x: 0, z: -7.6, reach: 12 },
+    shop: { x: 0, z: -74, reach: 3.4 },
+  };
+}
+
+/** 내 자리 기준 월드 배치 (GameApp·PenView·BaseScene이 씀). 멀티에서 자리를 받으면 setMyPlot으로 바뀜 (씬을 만들기 전에) */
+export const BASE_LAYOUT: BaseLayout = layoutFor(0);
+
+export function setMyPlot(i: number): void {
+  if (i < 0 || i >= PLOTS.length) return;
+  Object.assign(BASE_LAYOUT, layoutFor(i));
+}
