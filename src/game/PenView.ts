@@ -9,6 +9,7 @@ import { fenceTierCost, penCapCost, slotIncome } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from '../sim/state.ts';
 import { el } from '../ui/dom';
+import { icon } from '../ui/icons';
 import { BrickBatch } from '../world/kit';
 import { BUILD_SCALE } from './BaseScene';
 import type { GameApp } from './GameApp';
@@ -32,7 +33,8 @@ export class PenView {
     const p = L.pen;
     const sz = p.z + p.hz + 1.6;
     this.signs = ([['cap', p.x - 3], ['fence', p.x + 3]] as const).map(([kind, x]) => {
-      const tag = el('div', 'sign-tag outline');
+      const tag = el('div', 'sign-tag outline ui-on');
+      tag.addEventListener('pointerup', (e) => { e.preventDefault(); this.buy(kind); });
       this.tagLayer.append(tag);
       return { x, z: sz, tag, kind };
     });
@@ -69,12 +71,28 @@ export class PenView {
       w.tag.innerHTML = `<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
     }
     const [cap, fence] = this.signs;
-    cap!.tag.innerHTML = s.penCap >= PEN_CAP_MAX
-      ? `${t('pen.slots', { n: s.pen.length, cap: s.penCap })}<span class="price max">${t('pen.max')}</span>`
-      : `${t('pen.capSign', { a: s.penCap, b: s.penCap + 1 })}<span class="price">${formatNum(penCapCost(s.penCap))}</span>`;
-    fence!.tag.innerHTML = s.fenceTier >= FENCE_TIER_MAX
-      ? `Lv.${s.fenceTier}<span class="price max">${t('pen.max')}</span>`
-      : `${t('pen.fenceSign', { a: s.fenceTier + 1, b: s.fenceTier + 2 })}<span class="price">${formatNum(fenceTierCost(s.fenceTier))}</span>`;
+    this.fillSign(cap!.tag, 'heart', s.penCap >= PEN_CAP_MAX ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`, s.penCap >= PEN_CAP_MAX ? null : penCapCost(s.penCap));
+    this.fillSign(fence!.tag, 'star', s.fenceTier >= FENCE_TIER_MAX ? `Lv.${s.fenceTier + 1}` : `Lv.${s.fenceTier + 1} > ${s.fenceTier + 2}`, s.fenceTier >= FENCE_TIER_MAX ? null : fenceTierCost(s.fenceTier));
+  }
+
+  /** 표지판: 큰 아이콘 + 변화 숫자 + 가격(코인 아이콘). 글자 최소 */
+  private fillSign(tag: HTMLDivElement, ico: 'heart' | 'star', change: string, price: number | null): void {
+    const row = el('div', 'row');
+    row.append(icon(ico), el('span', '', change));
+    const p = el('span', `price${price === null ? ' max' : ''}`);
+    if (price === null) p.textContent = t('pen.max');
+    else p.append(icon('coin'), el('span', '', formatNum(price)));
+    tag.replaceChildren(row, p);
+  }
+
+  private buy(kind: 'cap' | 'fence'): void {
+    if (this.busy || this.app.place !== 'base') return;
+    this.busy = true;
+    const call = kind === 'cap' ? this.app.api.upgradePen() : this.app.api.upgradeFence();
+    void call.then((r) => {
+      this.app.setState(r.state);
+      if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason === 'max' ? t('pen.max') : r.reason ?? '');
+    }).finally(() => { this.busy = false; });
   }
 
   private randomSpot(): [number, number] {

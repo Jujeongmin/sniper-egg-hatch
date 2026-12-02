@@ -5,6 +5,7 @@ import type { GameApp } from '../game/GameApp';
 import { RARITY_COLOR } from '../game/Reveal';
 import { el } from './dom';
 import { Modal } from './Modal';
+import { portraitImg, setPortraitKit } from './PenPanel';
 
 /** 도감: 지역 탭 → 동물 6칸 (못 잡은 건 ???), 크기 4 × 변이 3 수집 칸, 지역 안 출현 확률 */
 export class DexPanel {
@@ -14,6 +15,7 @@ export class DexPanel {
 
   constructor(app: GameApp) {
     this.app = app;
+    setPortraitKit(app.kit);
     this.modal = new Modal(app.ui, t('dex.title'));
     app.onState(() => { if (this.modal.isOpen) this.render(); });
   }
@@ -44,7 +46,7 @@ export class DexPanel {
       card.style.borderColor = RARITY_COLOR[a.rarity];
       const rr = el('div', 'rr', t(`rarity.${a.rarity}`));
       rr.style.color = RARITY_COLOR[a.rarity];
-      card.append(el('div', 'nm', known ? t(`animal.${a.id}`) : t('dex.unknown')), rr, el('div', 'od', t('dex.odds', { n: formatNum(Math.round(total / a.weight)) })));
+      card.append(portraitImg(a.id, known), el('div', 'nm', known ? t(`animal.${a.id}`) : t('dex.unknown')), rr, el('div', 'od', t('dex.odds', { n: formatNum(Math.round(total / a.weight)) })));
       const marks = el('div', 'dex-marks');
       SIZE_IDS.forEach((sz, si) => {
         marks.append(el('span', '', sz === 'normal' ? '·' : t(`size.${sz}`)));

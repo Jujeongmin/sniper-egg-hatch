@@ -7,6 +7,17 @@ import type { GameApp } from '../game/GameApp';
 import { RARITY_COLOR } from '../game/Reveal';
 import { button, el } from './dom';
 import { Modal } from './Modal';
+import { animalPortraits } from './portraits';
+import type { BrickName, KitModel } from '../world/kit';
+
+let kitRef: Record<BrickName, KitModel> | null = null;
+export function setPortraitKit(k: Record<BrickName, KitModel>): void { kitRef = k; }
+export function portraitImg(id: string, known = true): HTMLImageElement {
+  const img = el('img', `pt${known ? '' : ' sil'}`);
+  img.alt = '';
+  img.src = kitRef ? animalPortraits(kitRef).get(id) ?? '' : '';
+  return img;
+}
 
 /** 동물 카드 한 장 (울타리 목록·대기 칸 공용) */
 export function slotCard(slot: PenSlot, fenceTier: number, action?: HTMLElement): HTMLDivElement {
@@ -14,7 +25,7 @@ export function slotCard(slot: PenSlot, fenceTier: number, action?: HTMLElement)
   const card = el('div', 'pen-card');
   card.style.borderColor = RARITY_COLOR[a.rarity];
   const tags = [t(`rarity.${a.rarity}`), slot.size !== 'normal' ? t(`size.${slot.size}`) : '', slot.mutation !== 'none' ? t(`mut.${slot.mutation}`) : ''].filter(Boolean).join(' · ');
-  card.append(el('div', 'nm', t(`animal.${a.id}`)), el('div', 'tg', tags), el('div', 'inc', t('hud.perSec', { n: formatNum(slotIncome(slot, fenceTier)) })));
+  card.append(portraitImg(a.id), el('div', 'nm', t(`animal.${a.id}`)), el('div', 'tg', tags), el('div', 'inc', t('hud.perSec', { n: formatNum(slotIncome(slot, fenceTier)) })));
   if (action) card.append(action);
   return card;
 }
@@ -27,6 +38,7 @@ export class PenPanel {
 
   constructor(app: GameApp) {
     this.app = app;
+    setPortraitKit(app.kit);
     this.modal = new Modal(app.ui, t('pen.title'));
     app.onState(() => { if (this.modal.isOpen) this.render(); });
   }

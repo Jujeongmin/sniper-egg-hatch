@@ -143,3 +143,13 @@
 .dex-marks i { height: 1.8vh; border-radius: .4vh; background: #d9dce6; }
 .dex-marks i.on { background: #6cd26a; } .dex-marks i.on.s { background: #b8c4d8; } .dex-marks i.on.g { background: #ffc83d; }
 .h-lang { position: absolute; right: 1.2vw; top: 4vh; font-size: 1.8vh; padding: .5vh 1.2vh; }
+/* 동물 초상 */
+.pt { width: 100%; aspect-ratio: 1; object-fit: contain; background: radial-gradient(circle at 50% 60%, rgba(255,255,255,.9), rgba(255,255,255,.25) 70%); border-radius: 1.2vh; }
+.pt.sil { filter: brightness(0) opacity(.55); }
+/* 세계 표지판: 아이콘 위주, 눌러서 구매 */
+.sign-tag { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: .4vh; }
+.sign-tag .ico { width: 5vh; height: 5vh; }
+.sign-tag .row { display: flex; align-items: center; gap: .6vh; font-size: 3.2vh; }
+.sign-tag .price { display: flex; align-items: center; gap: .5vh; }
+.sign-tag .price .ico { width: 2.8vh; height: 2.8vh; }
+.sign-tag:active { transform: translate(-50%, -100%) scale(.95); }
