@@ -108,8 +108,9 @@ function layoutFor(i: number): BaseLayout {
     shop: { x: 9.6, z: -15, reach: 1.7 },
     // 동물 팔기: 입구 왼쪽 앞 (총 상점과 마주 봄)
     sell: { x: -9.6, z: -15, reach: 1.7 },
-    quest: { x: -24, z: -9.5, reach: 2.6 },
-    free: { x: 24, z: -9.5, reach: 2.4 },
+    // 출발선(체크 띠) 바로 뒤 양옆: 사격장으로 가며 보이게
+    quest: { x: -7.6, z: -11, reach: 2.4 },
+    free: { x: 7.6, z: -11, reach: 2.2 },
   };
 }
 
