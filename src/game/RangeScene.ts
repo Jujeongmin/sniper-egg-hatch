@@ -120,7 +120,7 @@ export class RangeScene {
     const kw = el('div', 'key'); kw.append(el('b', '', 'W'), el('span', 'outline', t('range.zoomIn')));
     const ks = el('div', 'key'); ks.append(el('b', '', 'S'), el('span', 'outline', t('range.zoomOut')));
     zoomBox.append(kw, this.zoomInput, ks);
-    const leave = button(t('range.leave'), () => this.exit(), 'btn pink r-leave');
+    const leave = button(t('range.leave'), () => this.exit(), 'btn red r-leave');
     this.title = el('div', 'r-title outline', t('range.title'));
     this.reticle = el('div', 'r-reticle');
     this.msg = el('div', 'r-msg outline');

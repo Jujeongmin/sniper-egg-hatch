@@ -40,7 +40,7 @@ export const PLOT_LOCAL = {
 const MY = 0;
 const pen = plotToWorld(MY, PLOT_LOCAL.pen.x, PLOT_LOCAL.pen.z);
 const dummy = plotToWorld(MY, PLOT_LOCAL.dummy.x, PLOT_LOCAL.dummy.z);
-const spawn = plotToWorld(MY, PLOT_LOCAL.spawn.x, PLOT_LOCAL.spawn.z);
+const spawn = { x: 0, z: PLOTS[MY]!.z - 2 };
 
 /** 내 자리 기준 월드 배치 (GameApp·PenView·BaseScene이 씀) */
 export const BASE_LAYOUT = {

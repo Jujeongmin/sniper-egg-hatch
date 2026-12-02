@@ -56,7 +56,11 @@ export class Hud {
       iconButton('book', t('hud.dex'), 'blue', () => this.onDex?.()),
     );
     const right = el('div', 'h-right');
-    right.append(iconButton('heart', t('hud.pen'), 'yellow', () => this.onPen?.()));
+    const paw = button('', () => this.onPen?.(), 'h-ibtn yellow ui-on');
+    const pi = el('span', 'ico ico-paw');
+    pi.innerHTML = '<svg viewBox="0 0 64 64"><g fill="#3a86ff" stroke="#1b2036" stroke-width="3"><ellipse cx="32" cy="42" rx="14" ry="12"/><ellipse cx="14" cy="28" rx="6" ry="8"/><ellipse cx="25" cy="17" rx="6" ry="8"/><ellipse cx="39" cy="17" rx="6" ry="8"/><ellipse cx="50" cy="28" rx="6" ry="8"/></g></svg>';
+    paw.append(pi, el('span', 'lbl outline', t('hud.pen')));
+    right.append(paw);
 
     const stats = el('div', 'h-stats outline');
     const r = el('div');
@@ -68,7 +72,7 @@ export class Hud {
     c.append(icon('coin'), this.coins, this.income);
     stats.append(r, c);
 
-    this.leave = button(t('train.leave'), () => this.onLeave?.(), 'btn pink h-leave ui-on');
+    this.leave = button(t('train.leave'), () => this.onLeave?.(), 'btn red h-leave ui-on');
     this.leave.hidden = true;
     this.banner = el('div', 'h-banner');
     this.toastEl = el('div', 'h-toast');

@@ -43,7 +43,7 @@ export class DexPanel {
       const bits = s.dex[a.id] ?? 0;
       const known = bits > 0;
       const card = el('div', `dex-card${known ? '' : ' unknown'}`);
-      card.style.borderColor = RARITY_COLOR[a.rarity];
+      card.style.background = `linear-gradient(180deg, ${RARITY_COLOR[a.rarity]}, ${RARITY_COLOR[a.rarity]}bb)`;
       const rr = el('div', 'rr', t(`rarity.${a.rarity}`));
       rr.style.color = RARITY_COLOR[a.rarity];
       card.append(portraitImg(a.id, known), el('div', 'nm', known ? t(`animal.${a.id}`) : t('dex.unknown')), rr, el('div', 'od', t('dex.odds', { n: formatNum(Math.round(total / a.weight)) })));

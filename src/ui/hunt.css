@@ -197,3 +197,34 @@
 .h-gear { position: absolute; right: 1.2vw; top: 1.4vh; display: flex; align-items: center; gap: .6vh; border: 0; background: none; cursor: pointer; font: inherit; font-size: 1.9vh; padding: 0; }
 .h-gear .ico { width: 4.6vh; height: 4.6vh; }
 .h-mode { top: auto; bottom: 1vh; right: 1vw; }
+/* ===== UI 다듬기 (참고 영상 기준) ===== */
+/* 빨간 버튼 (나가기 등) */
+.btn.red, .btn.pink { background: linear-gradient(180deg, #ff6b6b, #e23b3b); color: #fff; -webkit-text-stroke: .12em #7a1414; paint-order: stroke fill; box-shadow: 0 .6vh 0 #9d1f1f, inset 0 .3vh 0 rgba(255,255,255,.35); border: .35vh solid #7a1414; }
+.btn.red:active, .btn.pink:active { box-shadow: 0 .2vh 0 #9d1f1f; }
+/* 총 상점 카드: 등급 색이 카드 전체, 흰 외곽선 이름, 큰 그림, 노란 칸, 가격 버튼 */
+.gun-card { width: 21vh; padding: 1.2vh 1vh 1.2vh; border: .45vh solid rgba(0,0,0,.35); box-shadow: inset 0 .5vh 0 rgba(255,255,255,.25), 0 .6vh 0 rgba(0,0,0,.3); }
+.gun-card .nm { font-size: 3vh; color: #fff; -webkit-text-stroke: .14em #1b2036; paint-order: stroke fill; }
+.gun-card .rr { font-size: 2vh; color: #fff; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; }
+.gun-card img { background: rgba(0,0,0,.12); aspect-ratio: 1.15; }
+.gun-card .st { display: none; }
+.gun-card .pips i { width: 1.9vh; height: 1.9vh; border-radius: .45vh; background: rgba(0,0,0,.28); box-shadow: inset 0 -.25vh 0 rgba(0,0,0,.2); }
+.gun-card .pips i.on { background: #ffd34d; box-shadow: inset 0 -.25vh 0 #d99b00; }
+.gun-card .btn { font-size: 2.8vh; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; color: #fff; border: .35vh solid #1b2036; }
+.gun-card .btn.buy { background: linear-gradient(180deg, #ff6b6b, #e23b3b); box-shadow: 0 .5vh 0 #9d1f1f; }
+.gun-card .btn.eq { background: linear-gradient(180deg, #ffffff, #dfe5f0); color: #2b3a67; -webkit-text-stroke: 0; box-shadow: 0 .5vh 0 #9aa3bf; }
+.gun-card .btn.on { background: linear-gradient(180deg, #6fb8ff, #3a7be0); box-shadow: 0 .5vh 0 #234f99; }
+/* 창 공통: 진한 남색 몸통 + 초록 머리띠 */
+.mdl { background: #2f3a5c; border: .55vh solid #1b2036; }
+.mdl-head { background: linear-gradient(180deg, #9be07f, #4caf50); border-bottom: .45vh solid #1b2036; }
+.mdl-title { font-size: 4.4vh; color: #fff; -webkit-text-stroke: .14em #1b2036; paint-order: stroke fill; }
+.mdl-x { border: .35vh solid #1b2036; }
+.mdl-desc { -webkit-text-stroke: .1em #1b2036; paint-order: stroke fill; }
+/* 동물 카드 (내 동물·대기 칸·도감): 총 카드와 같은 틀 */
+.pen-card, .dex-card { border: .45vh solid rgba(0,0,0,.35) !important; box-shadow: inset 0 .5vh 0 rgba(255,255,255,.25), 0 .6vh 0 rgba(0,0,0,.3); border-radius: 1.8vh; }
+.pen-card .nm, .dex-card .nm { color: #fff; font-size: 2.6vh; -webkit-text-stroke: .14em #1b2036; paint-order: stroke fill; }
+.pen-card .tg, .dex-card .rr, .dex-card .od { color: #fff; -webkit-text-stroke: .1em #1b2036; paint-order: stroke fill; }
+.pen-card .inc { color: #8af07a; font-size: 2.6vh; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; }
+.pen-card .pt, .dex-card .pt { background: rgba(255,255,255,.22); }
+.dex-card.unknown { background: #4a5578 !important; }
+/* 오른쪽 발바닥 버튼 */
+.ico-paw svg { width: 100%; height: 100%; }

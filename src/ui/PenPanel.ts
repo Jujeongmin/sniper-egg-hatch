@@ -23,7 +23,8 @@ export function portraitImg(id: string, known = true): HTMLImageElement {
 export function slotCard(slot: PenSlot, fenceTier: number, action?: HTMLElement): HTMLDivElement {
   const a = animalById(slot.animal)!;
   const card = el('div', 'pen-card');
-  card.style.borderColor = RARITY_COLOR[a.rarity];
+  const rc = RARITY_COLOR[a.rarity];
+  card.style.background = `linear-gradient(180deg, ${rc}, ${rc}bb)`;
   const tags = [t(`rarity.${a.rarity}`), slot.size !== 'normal' ? t(`size.${slot.size}`) : '', slot.mutation !== 'none' ? t(`mut.${slot.mutation}`) : ''].filter(Boolean).join(' · ');
   card.append(portraitImg(a.id), el('div', 'nm', t(`animal.${a.id}`)), el('div', 'tg', tags), el('div', 'inc', t('hud.perSec', { n: formatNum(slotIncome(slot, fenceTier)) })));
   if (action) card.append(action);
