@@ -14,6 +14,7 @@ import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, SHOT_COOLDOWN_MS, type FieldA
 import { button, el, setText } from '../ui/dom';
 import { BrickBatch } from '../world/kit';
 import { studGround } from '../world/studTexture';
+import { worldPhase } from '../sim/world.ts';
 import { maxZoneFor } from '../sim/econ.ts';
 import { BASE_CAMERA_FAR, type GameApp } from './GameApp';
 import { EDGE_Z, RANGE_Y } from './layout';
@@ -715,6 +716,12 @@ export class RangeScene {
   }
 
   update(dt: number): void {
+    // 사격장 안에서 밤이 되면 바로 나감: 들어오는 연출(총 던지기) 중에 밤이 되면 clock.onNight이 나가기를 못 불러
+    // 밤에 사격장에 남은 채로 쏴도 서버가 거절해 아무것도 안 되던 버그 (사용자 2026-12-02)
+    if (this.app.place === 'range' && this.session && !this.exiting && !this.busy && worldPhase(Date.now() + this.app.api.clockOffset).night) {
+      this.app.hud.showBanner(t('world.closed'), 2600);
+      void this.exit();
+    }
     if (!this.crowd) return;
     const app = this.app;
     // 동물 (기지에서는 미리보기 시드, 사격장에서는 서버 세션 시드). 시드가 바뀌면 무리를 비우고 새로

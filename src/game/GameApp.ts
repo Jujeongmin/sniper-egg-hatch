@@ -263,6 +263,8 @@ export class GameApp {
     }
     const directed = this.director.update(dt);
     this.fx.update(dt);
+    // 사격장·포획 연출 중엔 기지 동물(내 울타리·이웃)을 숨김: 사격장 바로 위가 기지라 총알 옆 카메라에 울타리 동물이 비쳤음
+    this.baseCrowd.root.visible = this.place !== 'range' && this.place !== 'reveal';
     if (this.place === 'transition' || this.place === 'reveal') {
       // 연출 중(입장·포획 공개)에도 캐릭터는 숨 쉬고 서 있음 (카메라는 연출이 잡음)
       this.velocity.set(0, 0, 0);
@@ -322,7 +324,10 @@ export class GameApp {
     }
     this.kick = Math.max(0, this.kick - dt * 8);
     if (this.carry) this.updateCarry(dt);
-    this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05);
+    // 훈련 + 두 손 총: 책상 앞에서 견착 (참고작). 한 손 권총은 그대로
+    const wantShoulder = this.training && GUNS[this.state.gun]?.hands !== 1 ? 1 : 0;
+    this.shoulder += (wantShoulder - this.shoulder) * Math.min(1, dt * 6);
+    this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05, null, this.shoulder);
     if (!directed) this.cam.update(dt, this.pos);
     this.base.update(dt);
     this.floats.update(dt);
@@ -523,10 +528,15 @@ export class GameApp {
     const sc = bodyScale(c.slot.animal, c.slot.size);
     if (c.drop < 0) {
       const r = this.avatar.carryPoint(_v);
-      // 안은 크기: 동물 경계구가 두 팔 사이 공(hugRadius)보다 조금 크게, 경계구 가운데 = 품은 자리
+      // 안은 크기 = 실제 크기 (사용자 2026-12-02 "큰 동물을 들고 있는 게 재미"). 작은 동물은 두 팔 사이 공만큼은 되게.
+      // 큰 동물은 품은 자리에서 앞으로 내밀고, 바닥에 박히지 않게 위로 들어 올림 (참고작: 캐릭터보다 큰 코뿔소를 들고 걸음)
       const bs = animalGeometry(c.slot.animal, this.kit).boundingSphere!;
-      const fit = (r * 1.3) / (bs.radius * ANIMAL_WORLD_SCALE_N);
+      const fit = Math.max(sc, (r * 1.3) / (bs.radius * ANIMAL_WORLD_SCALE_N));
       const k = fit * ANIMAL_WORLD_SCALE_N, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
+      const R = bs.radius * k;
+      const fwd = Math.max(0, R - r * 1.3) * 0.75;
+      _v.x += sy * fwd; _v.z += cy * fwd;
+      _v.y = Math.max(_v.y, R * 0.8 + 0.05);
       c.fit = fit;
       this.baseCrowd.setTransform(c.h, _v.x - (bs.center.x * cy + bs.center.z * sy) * k, _v.y - bs.center.y * k, _v.z - (-bs.center.x * sy + bs.center.z * cy) * k, this.yaw, fit);
       this.baseCrowd.setMoving(c.h, 0);
@@ -610,6 +620,8 @@ export class GameApp {
 
   /** 훈련 자리 (표적 앞 책상 뒤) */
   training = false;
+  /** 견착 정도 (훈련 두 손 총) */
+  private shoulder = 0;
   /** 훈련 원 안에 있었음 (나간 뒤 다시 들어와야 다시 시작) */
   private wasInRing = false;
 
@@ -624,10 +636,10 @@ export class GameApp {
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
-    // 어깨 너머 (참고작 사격훈련 화면): 바로 뒤 1.9m, 왼쪽 0.9m, 높이 1.6m → 캐릭터가 오른쪽 아래 크게, 책상 너머 표적·사격장
+    // 어깨 너머 (참고작 사격훈련 화면): 뒤 3m, 왼쪽 0.8m, 높이 2.3m → 캐릭터·책상·표적이 한 화면에 (사용자 2026-12-02 "조금 뒤·위로", 예전 1.9 / 0.9 / 1.6)
     const sideX = -d.dz, sideZ = d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 1.9 + sideX * 0.9, 1.6, seat.z + d.dz * 1.9 + sideZ * 0.9),
+      pos: new THREE.Vector3(seat.x + d.dx * 3 + sideX * 0.8, 2.3, seat.z + d.dz * 3 + sideZ * 0.8),
       look: new THREE.Vector3(seat.x - d.dx * 6, 0.6, seat.z - d.dz * 6),
       fov: 55,
     }, 0.9, { hold: true });

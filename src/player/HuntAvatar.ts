@@ -122,6 +122,8 @@ export function brickGunMount(gun: THREE.Object3D): WeaponMount {
     fitAs: oneHand ? 'pistol' : 'sniper',
     // 권총은 한 손 (참고작: 오른팔로만 들고 다니고 쏨)
     leftHandIk: !oneHand,
+    // 두 손 총 견착 (훈련 책상, 참고작): 오른손을 어깨 높이·몸 가까이로 올려 개머리판을 어깨에 댐. adsBlend로 섞음
+    ...(oneHand ? {} : { adsHoldOffset: [0.11, 0.1, 0.2] as [number, number, number] }),
     rightGrip: [gx - halfW - ballR * 0.25, gy, gz],
     supportGrip: [0, under - ballR * 0.6, gz + 0.28],
     muzzle: [0, (maxY + minY) / 2 + (maxY - minY) * 0.2, 0.5],
@@ -176,8 +178,10 @@ export class HuntAvatar {
   }
 
   /** aimDir가 null이면 몸 방향 앞으로 */
-  update(dt: number, pos: THREE.Vector3, yaw: number, velocity: THREE.Vector3, kick = 0, aimDir: THREE.Vector3 | null = null): void {
+  /** shoulder = 견착 0..1 (두 손 총만, 장착값 adsHoldOffset) */
+  update(dt: number, pos: THREE.Vector3, yaw: number, velocity: THREE.Vector3, kick = 0, aimDir: THREE.Vector3 | null = null, shoulder = 0): void {
     const f = this.frame;
+    f.adsBlend = shoulder;
     f.dt = dt;
     f.feet.copy(pos);
     f.bodyYaw = yaw;
