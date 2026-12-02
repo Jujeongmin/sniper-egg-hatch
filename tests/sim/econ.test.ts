@@ -106,3 +106,15 @@ test('boost can be claimed only after its cooldown', () => {
   assert.equal(canClaimBoost(100_000, 100_000 + BOOST_COOLDOWN_MS - 1), false);
   assert.equal(canClaimBoost(100_000, 100_000 + BOOST_COOLDOWN_MS), true);
 });
+
+test('target upgrade multiplies training gain', async () => {
+  const { upgradeTarget, shotGain, targetTierCost } = await import('../../src/sim/econ.ts');
+  const s0 = { ...st(), coins: targetTierCost(0) };
+  const r = upgradeTarget(s0);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.state.targetTier, 1);
+    assert.equal(shotGain(r.state), shotGain(s0) * 2);
+    assert.equal(applyTraining(r.state, 3, 1000).state.range, r.state.range + 3 * shotGain(r.state));
+  }
+});

@@ -6,7 +6,7 @@ import { diceIcons } from '../ui/diceIcons';
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, paintEgg, paletteOf, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
 import { animalById, ZONES } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
@@ -29,6 +29,28 @@ const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 
 const _mz = new THREE.Vector3();
+
+/** 햇살 무늬 (가운데에서 퍼지는 흰 줄기 16개, 가장자리로 흐려짐) */
+function raysTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.translate(128, 128);
+  for (let i = 0; i < 16; i++) {
+    g.rotate((Math.PI * 2) / 16);
+    const grd = g.createLinearGradient(0, 0, 0, -128);
+    grd.addColorStop(0, 'rgba(255,255,255,.95)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-14, -128); g.lineTo(14, -128); g.closePath(); g.fill();
+  }
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, 70);
+  glow.addColorStop(0, 'rgba(255,255,255,.9)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 70, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 export class Reveal {
   private readonly app: GameApp;
@@ -62,6 +84,7 @@ export class Reveal {
   private readonly zoneTag: HTMLElement;
   private readonly dieMul: HTMLElement[];
   private readonly speed: HTMLElement;
+  private readonly rays: THREE.Sprite;
 
   constructor(app: GameApp) {
     this.app = app;
@@ -110,6 +133,11 @@ export class Reveal {
     this.egg = makeEgg(app.kit);
     this.egg.visible = false;
     app.stage.scene.add(this.egg);
+    // 알 뒤 햇살 (캔버스 한 장, 카메라를 봄)
+    this.rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
+    this.rays.visible = false;
+    this.rays.renderOrder = -1;
+    app.stage.scene.add(this.rays);
     const kitB = app.kit['brick-2x2'];
     this.shards = new THREE.InstancedMesh(kitB.geometry, kitB.material, SHARDS);
     for (let i = 0; i < SHARDS; i++) { this.shardVel.push(new THREE.Vector3()); this.shardPos.push(new THREE.Vector3()); }
@@ -234,7 +262,14 @@ export class Reveal {
     this.animalScale = RANGE_ANIMAL_SCALE * sizeScale;
     // 알 높이 ≈ 동물 키의 1.2배 (키트 단위 알 높이 0.86)
     const eggScale = this.animalScale * ANIMAL_WORLD_SCALE * 0.75;
-    this.egg.material.color.set(rarityColor);
+    // 참고작: 알이 잡은 동물 색 (몸 색 + 무늬 띠). 테두리처럼 등급 빛은 뒤 햇살 색으로
+    const [mainC, accentC] = paletteOf(r.slot.animal, app.kit);
+    paintEgg(this.egg, mainC, accentC);
+    this.egg.material.color.set('#ffffff');
+    this.rays.material.color.set(rarityColor);
+    this.rays.scale.setScalar(eggScale * 2.6);
+    this.rays.position.copy(this.at).setY(this.at.y + eggScale * 0.45);
+    this.rays.visible = true;
     this.egg.scale.setScalar(eggScale);
     this.egg.position.copy(this.at);
     this.egg.rotation.set(0, 0, 0);
@@ -314,6 +349,7 @@ export class Reveal {
   }
 
   private end(): void {
+    this.rays.visible = false;
     if (this.handle) { this.crowd.remove(this.handle); this.handle = null; }
     this.shards.visible = false;
     this.egg.visible = false;
@@ -367,6 +403,7 @@ export class Reveal {
       cam.lookAt(c.look);
       if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
     }
+    if (this.rays.visible) this.rays.material.rotation += dt * 0.6;
     if (this.egg.visible && this.eggShake > 0) {
       // 점점 세게 흔들림 (좌우로 기울고 살짝 뜀)
       const k = this.eggShake, tt = performance.now() * 0.001;

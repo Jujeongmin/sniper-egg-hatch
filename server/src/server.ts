@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -249,6 +249,11 @@ export class Server {
 
   async upgradePen() {
     return withState((s) => econ(upgradePenCap(s), s));
+  }
+
+  /** 훈련 과녁 올리기 (한 발 사거리 배율) */
+  async upgradeTarget() {
+    return withState((s) => econ(upgradeTarget(s), s));
   }
 
   async upgradeFence() {

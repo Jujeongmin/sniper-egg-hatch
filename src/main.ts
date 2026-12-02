@@ -84,12 +84,14 @@ async function boot(): Promise<void> {
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     await reveal.play(r, hit, from, () => range.markHit(hit.fid));
-    // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴. 잡은 동물이 옆에 나타나 울타리 안으로 걸어 들어감
+    // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }
     const idx = app.state.pen.length - 1;
-    const at = app.arriveAtPen();
-    pen.dropSlot(idx, at.x, at.z);
+    // 참고작: 울타리 앞에서 잡은 동물을 안고 있고, 바닥 원(흰 = 놓을 수 있음, 빨강 = 못 놓음)을 보고 탭해서 놓음
+    app.arriveAtPen();
+    pen.hideSlot(idx);
+    app.startCarry(r.slot, idx);
     app.hud.notify({ top: true, icon: 'heart', title: t(`animal.${r.slot.animal}`), body: t('reveal.income', { n: formatNum(slotIncome(r.slot, app.state.fenceTier)) }), ms: 3000 });
   };
   range.onPending = async () => { await range.exit(); pending.openIfPending(); };

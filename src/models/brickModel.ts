@@ -64,8 +64,63 @@ function pivots(parts: readonly BrickPart[]): Array<[number, number, number]> {
 }
 
 /** 정의 → 합친 지오메트리 (position, normal, color, aPivot, aSwing). 키트 단위, y 바닥 = 0 */
+/**
+ * 부품마다 부풀림 단계: 닿거나 겹치는 부품끼리는 같은 단계가 안 되게 (탐욕 색칠) → 같은 평면 면이 늘 0.67mm(월드 2.7mm) 이상 떨어짐.
+ * 상자 = 부품 원점 ± 키트 경계 상자 × 크기 (회전 90° 단위는 x·z를 바꿈)
+ */
+const LEVELS = 29;
+function zLevels(def: BrickModelDef, kit: Record<BrickName, KitModel>): number[] {
+  const boxes = def.parts.map((p) => {
+    const g = kit[p.brick].geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!;
+    const sc = p.scale ?? 1;
+    const swap = ((p.rotY ?? 0) % 2) !== 0;
+    const ex = (swap ? Math.max(-b.min.z, b.max.z) : Math.max(-b.min.x, b.max.x)) * sc;
+    const ez = (swap ? Math.max(-b.min.x, b.max.x) : Math.max(-b.min.z, b.max.z)) * sc;
+    const x = p.x * STUD, y = p.y * PLATE, z = p.z * STUD;
+    return [x - ex, x + ex, y + b.min.y * sc, y + b.max.y * sc, z - ez, z + ez] as const;
+  });
+  const out: number[] = [];
+  const e = 1e-4;
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i]!;
+    const used = new Set<number>();
+    for (let j = 0; j < i; j++) {
+      const b = boxes[j]!;
+      if (a[0] <= b[1] + e && b[0] <= a[1] + e && a[2] <= b[3] + e && b[2] <= a[3] + e && a[4] <= b[5] + e && b[4] <= a[5] + e) used.add(out[j]!);
+    }
+    // 가장 작은 빈 단계 (닿는 부품이 보통 몇 개뿐이라 대부분 0~4단계 → 튀어나옴 최소)
+    let lvl = 0;
+    while (used.has(lvl) && lvl < LEVELS - 1) lvl++;
+    out.push(lvl);
+  }
+  return out;
+}
+
+/** 부품 깊이 단계만큼 깊이를 앞당김 (부품별 polygon offset). 화면 깊이 기준이라 거리와 상관없이 같은 평면 면이 갈림 */
+// 15m에서 단계당 약 1.7mm (깊이 정밀도 0.13mm보다 훨씬 큼, 진짜로 앞뒤인 면은 안 뒤집힐 만큼 작음)
+const DEPTH_BIAS = '0.0000015';
+export function depthBiasChunk(): { decl: string; body: string } {
+  return { decl: 'attribute float aLevel;', body: `gl_Position.z -= aLevel * ${DEPTH_BIAS} * gl_Position.w;` };
+}
+export function addDepthBias(m: THREE.Material, key: string): void {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, r) => {
+    prev?.call(m, shader, r);
+    const c = depthBiasChunk();
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+${c.decl}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+${c.body}`);
+  };
+  m.customProgramCacheKey = () => key;
+}
+
 export function buildBrickGeometry(def: BrickModelDef, kit: Record<BrickName, KitModel>): THREE.BufferGeometry {
   const piv = pivots(def.parts);
+  const levels = zLevels(def, kit);
   const geos = def.parts.map((p, i) => {
     const src = kit[p.brick].geometry;
     const g = new THREE.BufferGeometry();
@@ -73,14 +128,16 @@ export function buildBrickGeometry(def: BrickModelDef, kit: Record<BrickName, Ki
     g.setAttribute('normal', src.getAttribute('normal').clone());
     if (src.index) g.setIndex(src.index.clone());
     _q.setFromEuler(_e.set(0, ((p.rotY ?? 0) * Math.PI) / 2, 0));
-    // 같은 면이 정확히 겹치면 Z-파이팅(일렁임): 부품마다 아주 조금 줄이고 높이를 살짝 다르게 (눈에 안 보이는 0.4% / 0.05mm)
-    const ps = (p.scale ?? 1) * (1 - 0.004 * ((i % 3) + 1));
-    _m.compose(_p.set(p.x * STUD, p.y * PLATE + (i % 4) * 0.00005, p.z * STUD), _q, _s.set(ps, ps, ps));
+    // 같은 면이 겹치면 Z-파이팅(일렁임, 예: 뿔·눈이 머리 옆면과 같은 평면). 모양은 그대로 두고
+    // 부품마다 깊이 단계(aLevel)를 줘서 셰이더가 깊이를 조금씩 앞당김 (addDepthBias): 닿는 부품끼리 다른 단계 → 늘 한쪽이 이김
+    const ps = p.scale ?? 1;
+    _m.compose(_p.set(p.x * STUD, p.y * PLATE, p.z * STUD), _q, _s.set(ps, ps, ps));
     _s.set(1, 1, 1);
     g.applyMatrix4(_m);
     const n = g.getAttribute('position').count;
     _c.set(p.color);
     const col = new Float32Array(n * 3), pv = new Float32Array(n * 3), sw = new Float32Array(n);
+    const lv = new Float32Array(n).fill(levels[i]!);
     const [px, py, pz] = piv[i]!;
     const swing = SWING[p.group ?? 'body'];
     for (let v = 0; v < n; v++) {
@@ -91,6 +148,7 @@ export function buildBrickGeometry(def: BrickModelDef, kit: Record<BrickName, Ki
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aPivot', new THREE.BufferAttribute(pv, 3));
     g.setAttribute('aSwing', new THREE.BufferAttribute(sw, 1));
+    g.setAttribute('aLevel', new THREE.BufferAttribute(lv, 1));
     return g;
   });
   const merged = mergeGeometries(geos)!;
@@ -148,6 +206,7 @@ function getAnimalMaterial(): THREE.MeshStandardMaterial {
         }`);
   };
   m.customProgramCacheKey = () => 'brick-animal-v2';
+  addDepthBias(m, 'brick-animal-v3');
   animalMaterial = m;
   return m;
 }
@@ -358,7 +417,7 @@ export function gunGeometry(id: string, kit: Record<BrickName, KitModel>): THREE
 
 /** 손에 들거나 진열할 총 (지오메트리·재질 공유: 이 Mesh를 버릴 때 dispose하지 말 것. PlayerAvatar는 재질을 복제해서 씀) */
 export function makeGun(id: string, kit: Record<BrickName, KitModel>): THREE.Mesh {
-  gunMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+  if (!gunMaterial) { gunMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }); addDepthBias(gunMaterial, 'brick-gun-v1'); }
   const mesh = new THREE.Mesh(gunGeometry(id, kit), gunMaterial);
   mesh.castShadow = true;
   mesh.userData.gunId = id;
@@ -370,6 +429,46 @@ export function makeGun(id: string, kit: Record<BrickName, KitModel>): THREE.Mes
 let eggGeo: THREE.BufferGeometry | null = null;
 
 /** 층층이 쌓은 브릭 알 (흰 계열 정점 색, 재질 color로 등급 색을 곱함). 바닥 = y 0, 키트 단위 */
+/** 동물 모델에서 가장 많이 쓴 색 두 개 (몸 색, 무늬 색). 종마다 캐시 */
+const animalPalette = new Map<string, [THREE.Color, THREE.Color]>();
+export function paletteOf(species: string, kit: Record<BrickName, KitModel>): [THREE.Color, THREE.Color] {
+  let p = animalPalette.get(species);
+  if (p) return p;
+  const col = animalGeometry(species, kit).getAttribute('color');
+  const count = new Map<string, number>();
+  if (col) for (let i = 0; i < col.count; i++) {
+    const k = `${Math.round(col.getX(i) * 20)},${Math.round(col.getY(i) * 20)},${Math.round(col.getZ(i) * 20)}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => { const [r, g, b] = k.split(',').map((v) => Number(v) / 20); return new THREE.Color(r, g, b); });
+  const main = top[0] ?? new THREE.Color('#ffffff');
+  // 무늬 색: 몸 색과 충분히 다른 것 (없으면 몸 색을 진하게)
+  const accent = top.find((c) => Math.abs(c.r - main.r) + Math.abs(c.g - main.g) + Math.abs(c.b - main.b) > 0.35) ?? main.clone().multiplyScalar(0.6);
+  p = [main, accent];
+  animalPalette.set(species, p);
+  return p;
+}
+
+/** 알을 그 동물 색으로: 몸 색 바탕에 가운데 굵은 띠 + 아래 얇은 띠 (참고작: 북극곰 알 = 흰 바탕 빨간 목도리 띠) */
+export function paintEgg(egg: THREE.Mesh, main: THREE.Color, accent: THREE.Color): void {
+  const geo = egg.geometry as THREE.BufferGeometry;
+  const pos = geo.getAttribute('position');
+  const col = geo.getAttribute('color') as THREE.BufferAttribute;
+  if (!col) return;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const h = bb.max.y - bb.min.y || 1;
+  for (let i = 0; i < pos.count; i++) {
+    const y = (pos.getY(i) - bb.min.y) / h;
+    const band = (y > 0.38 && y < 0.52) || (y > 0.2 && y < 0.25);
+    const c = band ? accent : main;
+    // 아래쪽은 조금 어둡게 (입체감)
+    const shade = 0.82 + 0.18 * Math.min(1, y * 1.6);
+    col.setXYZ(i, c.r * shade, c.g * shade, c.b * shade);
+  }
+  col.needsUpdate = true;
+}
+
 export function makeEgg(kit: Record<BrickName, KitModel>): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   if (!eggGeo) {
     const def = Object.values(PROP_DEFS).find((d) => d.id === 'egg');
@@ -378,8 +477,10 @@ export function makeEgg(kit: Record<BrickName, KitModel>): THREE.Mesh<THREE.Buff
     eggGeo.deleteAttribute('aPivot');
     eggGeo.deleteAttribute('aSwing');
   }
-  // 알은 연출당 하나라 재질을 따로 둠 (등급 색). 연출 객체가 계속 재사용 → 한 번만 생성
-  const mesh = new THREE.Mesh(eggGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
+  // 알은 연출당 하나: 지오메트리를 복제해 정점 색을 잡은 동물 색으로 다시 칠함 (paintEgg). 게임 내내 재사용
+  const eggMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 });
+  addDepthBias(eggMat, 'brick-egg-v1');
+  const mesh = new THREE.Mesh(eggGeo.clone(), eggMat);
   mesh.castShadow = true;
   return mesh;
 }

@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { fontFamily, t } from '../i18n/i18n';
 import { SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
-import { fenceTierCost, penCapCost, slotIncome } from '../sim/econ.ts';
+import { penCapCost, slotIncome, targetTierCost } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
-import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from '../sim/state.ts';
+import { PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from '../sim/state.ts';
 import { el } from '../ui/dom';
 import type { Tap } from '../core/Controls';
 import { BrickBatch } from '../world/kit';
@@ -32,7 +32,8 @@ export const FENCE_LOOKS: ReadonlyArray<readonly [string, string, string]> = [
   ['#ffe066', '#ffffff', '#f4a259'], ['#3c096c', '#c77dff', '#10002b'], ['#ffffff', '#ffd700', '#ffb703'],
 ];
 
-type SignKind = 'cap' | 'fence';
+/** 참고작 표지판 둘: 울타리 칸 (10 > 12), 훈련 과녁 단계 (KNIGHT > PIRATE) */
+type SignKind = 'cap' | 'target';
 interface Sign { kind: SignKind; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }
 
 export class PenView {
@@ -64,11 +65,11 @@ export class PenView {
     const backGeo = new THREE.BoxGeometry(3.5, 2.0, 0.14);
     const backMat = new THREE.MeshStandardMaterial({ color: '#6e4a2a', roughness: 0.9 });
     this.owned.push(geo, backGeo, backMat);
-    this.signs = (['cap', 'fence'] as const).map((kind, i) => {
+    this.signs = (['cap', 'target'] as const).map((kind, i) => {
       const at = L.signs[i]!;
       // 길(x = 0) 쪽을 봄: 왼쪽 자리면 +x, 오른쪽 자리면 −x
       const face = at.x < 0 ? 1 : -1;
-      for (const dz of [-1.5, 1.5]) for (let k = 0; k < 7; k++) posts.add('round-1x1', at.x - 0.15 * face, k * BRICK_H, at.z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
+      for (const dz of [-1.5, 1.5]) for (let k = 0; k < 7; k++) posts.add('round-1x1', at.x - 0.34 * face, k * BRICK_H, at.z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 300;
@@ -119,11 +120,12 @@ export class PenView {
       const size = w.slot.size !== 'normal' ? `<div class="sz">${t(`size.${w.slot.size}`)}</div>` : '';
       w.tag.innerHTML = `<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
     }
-    const capMax = s.penCap >= PEN_CAP_MAX, fenceMax = s.fenceTier >= FENCE_TIER_MAX;
+    const capMax = s.penCap >= PEN_CAP_MAX, tgtMax = (s.targetTier ?? 0) >= TARGET_TIER_MAX;
+    const tt = s.targetTier ?? 0;
     this.signTitle[0] = capMax ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`;
     this.signPrice[0] = capMax ? null : penCapCost(s.penCap);
-    this.signTitle[1] = fenceMax ? t(`fence.${s.fenceTier}`) : `${t(`fence.${s.fenceTier}`)} > ${t(`fence.${s.fenceTier + 1}`)}`;
-    this.signPrice[1] = fenceMax ? null : fenceTierCost(s.fenceTier);
+    this.signTitle[1] = tgtMax ? t(`target.${tt}`) : `${t(`target.${tt}`)} > ${t(`target.${tt + 1}`)}`;
+    this.signPrice[1] = tgtMax ? null : targetTierCost(tt);
     for (let i = 0; i < 2; i++) this.redrawSign(i);
     if (s.fenceTier !== this.fenceTier) this.buildFence(s.fenceTier);
   }
@@ -131,7 +133,7 @@ export class PenView {
   private redrawSign(i: number): void {
     const p = this.signPrice[i]!;
     this.canAfford[i] = p !== null && this.app.displayCoins >= p;
-    this.drawSign(this.signs[i]!, i === 0 ? 'paw' : null, this.signTitle[i]!, p, this.canAfford[i]!);
+    this.drawSign(this.signs[i]!, i === 0 ? 'paw' : 'target', this.signTitle[i]!, p, this.canAfford[i]!);
   }
 
   /** 돈이 늘어 표지판을 살 수 있게 됐는지 (매 프레임, 바뀔 때만 다시 그림). 새로 살 수 있게 되면 알림 카드 한 번 */
@@ -144,10 +146,10 @@ export class PenView {
       const key = `${i}:${p}`;
       if (now && p !== null && !this.notified.has(key) && this.app.place === 'base') {
         this.notified.add(key);
-        const kind: SignKind = i === 0 ? 'cap' : 'fence';
+        const kind: SignKind = i === 0 ? 'cap' : 'target';
         this.app.hud.notify({
           top: true,
-          icon: i === 0 ? 'heart' : 'star', title: t('up.ready'), body: `${t(i === 0 ? 'up.cap' : 'up.fence')}  ${this.signTitle[i]}`,
+          icon: i === 0 ? 'heart' : 'target', title: t('up.ready'), body: `${t(i === 0 ? 'up.cap' : 'up.target')}  ${this.signTitle[i]}`,
           action: `${formatNum(p)}`, onAction: () => this.buy(kind), ms: 7000,
         });
       }
@@ -155,7 +157,7 @@ export class PenView {
   }
 
   /** 나무 판 + 제목(흰 외곽선 글자) + 가격 버튼 (살 수 있으면 초록, 모자라면 빨강: 참고작 표지판 구성, 그림은 새로) */
-  private drawSign(sign: Sign, ico: 'paw' | null, title: string, price: number | null, afford = false): void {
+  private drawSign(sign: Sign, ico: 'paw' | 'target' | null, title: string, price: number | null, afford = false): void {
     const c = sign.canvas, g = c.getContext('2d')!;
     const W = c.width, H = c.height;
     g.clearRect(0, 0, W, H);
@@ -177,6 +179,11 @@ export class PenView {
       g.beginPath(); g.arc(px, py + 10, 20, 0, Math.PI * 2); g.fill();
       for (const [dx, dy] of [[-20, -16], [-7, -26], [7, -26], [20, -16]] as const) { g.beginPath(); g.arc(px + dx, py + dy, 8, 0, Math.PI * 2); g.fill(); }
       tx += 22;
+    } else if (ico === 'target') {
+      // 빨간 과녁 (훈련 과녁 단계)
+      const px = W / 2 - g.measureText(title).width / 2 - 30, py = 92;
+      for (const [r, c] of [[26, '#e2445c'], [18, '#ffffff'], [10, '#e2445c']] as const) { g.fillStyle = c; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill(); }
+      tx += 24;
     }
     g.lineWidth = 12; g.strokeStyle = '#2b3a67'; g.lineJoin = 'round';
     g.strokeText(title, tx, 92, W - 70);
@@ -228,7 +235,7 @@ export class PenView {
   private buy(kind: SignKind): void {
     if (this.busy || this.app.place !== 'base') return;
     this.busy = true;
-    const call = kind === 'cap' ? this.app.api.upgradePen() : this.app.api.upgradeFence();
+    const call = kind === 'cap' ? this.app.api.upgradePen() : this.app.api.upgradeTarget();
     void call.then((r) => {
       this.app.setState(r.state);
       if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason === 'max' ? t('pen.max') : r.reason ?? '');

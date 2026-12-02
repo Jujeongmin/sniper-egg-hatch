@@ -11,6 +11,8 @@ export interface GameState {
   pen: PenSlot[];
   penCap: number;
   fenceTier: number;
+  /** 훈련 과녁 단계 (참고작 KNIGHT > PIRATE): 한 발 사거리 배율 */
+  targetTier: number;
   /** 울타리가 꽉 찼을 때 잡은 동물 (최대 1) */
   pending: PenSlot | null;
   /** 동물 id → 비트마스크: bit (sizeIndex*3 + mutationIndex) */
@@ -24,11 +26,12 @@ export interface GameState {
 export const PEN_CAP_MIN = 6;
 export const PEN_CAP_MAX = 20;
 export const FENCE_TIER_MAX = 20;
+export const TARGET_TIER_MAX = 10;
 export const SHOT_IDS_MAX = 32;
 const NUM_MAX = 1e300;
 
 export function newState(now: number): GameState {
-  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], penCap: PEN_CAP_MIN, fenceTier: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
+  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -65,6 +68,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
     pen,
     penCap,
     fenceTier: int(raw.fenceTier, 0, 0, FENCE_TIER_MAX),
+    targetTier: int(raw.targetTier, 0, 0, TARGET_TIER_MAX),
     pending: normalizeSlot(raw.pending),
     dex,
     char: typeof raw.char === 'string' && (CHAR_IDS as readonly string[]).includes(raw.char) ? raw.char : 'blue',

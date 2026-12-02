@@ -9,7 +9,7 @@ import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
-import { incomePerSec, maxZoneFor, TRAIN_MAX_CPS } from '../sim/econ.ts';
+import { incomePerSec, maxZoneFor, shotGain, TRAIN_MAX_CPS } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import type { GameState, PenSlot } from '../sim/state.ts';
 import { FloatText } from '../ui/FloatText';
@@ -153,6 +153,8 @@ export class GameApp {
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
+    this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
+    this.base.setTargetTier(this.state.targetTier ?? 0);
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
     this.flushTimer = window.setInterval(() => void this.flushTraining(), TRAIN_FLUSH_MS);
@@ -195,7 +197,7 @@ export class GameApp {
 
   /** 표시용 사거리 = 서버 값 + 아직 반영 안 된 클릭 */
   get displayRange(): number {
-    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot;
+    return this.state.range + (this.pendingClicks + this.inflightClicks) * shotGain(this.state);
   }
 
   get boosted(): boolean {
@@ -238,7 +240,7 @@ export class GameApp {
     _hit.x += (Math.random() - 0.5) * 0.4;
     this.fx.fire(_muzzle, _hit, { shardColor: '#eef2f7', flashSize: 0.45 });
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
-    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot)}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train', 'target');
+    this.floats.show(`+${formatNum(shotGain(this.state))}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train', 'target');
   }
 
   private frame(dt: number): void {
@@ -263,6 +265,8 @@ export class GameApp {
     this.cam.turn(look.x, look.y);
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
     let taps = this.controls.drainTaps();
+    // 동물을 안고 있으면 탭 = 놓기
+    if (this.carry && taps.length > 0) { this.placeReq = true; taps = []; }
     // 월드 버튼(표지판)을 맞힌 탭은 먼저 처리하고 나머지만 훈련으로
     if (taps.length > 0 && !this.training && this.tapHandler) taps = taps.filter((tp) => !this.tapHandler!(tp));
     const inRing = Math.hypot(this.pos.x - (L.dummy.x + L.dummy.dx * L.dummy.seat), this.pos.z - (L.dummy.z + L.dummy.dz * L.dummy.seat)) < 1.6;
@@ -372,7 +376,6 @@ export class GameApp {
       if (r.ok) {
         this.boostUntil = performance.now() + (r.boostUntil - (Date.now() + this.api.clockOffset));
         this.boostNextAt = this.boostUntil + 10_000 + Math.random() * 6000;
-        this.hud.showBanner(t('train.fast'), 1400);
       }
     } catch { /* 다음에 다시 뜸 */ }
   }
@@ -479,6 +482,10 @@ export class GameApp {
     this.carry = { slot, index, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3() };
     this.avatar.setCarry(true);
     this.hud.showBanner(t('carry.hint'), 2600);
+    if (!this.placeKeyHooked) {
+      this.placeKeyHooked = true;
+      window.addEventListener('keydown', (e) => { if (this.carry && (e.code === 'KeyE' || e.code === 'Space')) this.placeReq = true; });
+    }
   }
 
   private endCarry(): void {
@@ -501,12 +508,23 @@ export class GameApp {
       c.fit = fit;
       this.baseCrowd.setTransform(c.h, _v.x - (bs.center.x * cy + bs.center.z * sy) * k, _v.y - bs.center.y * k, _v.z - (-bs.center.x * sy + bs.center.z * cy) * k, this.yaw, fit);
       this.baseCrowd.setMoving(c.h, 0);
+      // 놓을 자리 (참고작): 캐릭터 앞 바닥 원. 울타리 안이면 흰색(놓을 수 있음), 밖이면 빨간색. 탭·클릭·E로 놓음
       const p = L.pen;
-      if (Math.abs(this.pos.x - p.x) < p.hx - 0.6 && Math.abs(this.pos.z - p.z) < p.hz - 0.6) {
+      const rx = this.pos.x + Math.sin(this.yaw) * 1.8, rz = this.pos.z + Math.cos(this.yaw) * 1.8;
+      const ok = Math.abs(rx - p.x) < p.hx - 0.7 && Math.abs(rz - p.z) < p.hz - 0.7;
+      const ring = this.placeRing();
+      ring.visible = true;
+      ring.position.set(rx, 0.05, rz);
+      ring.material.color.set(ok ? '#ffffff' : '#ff4d55');
+      ring.material.opacity = 0.75 + Math.sin(performance.now() * 0.008) * 0.2;
+      if (this.placeReq) {
+        this.placeReq = false;
+        if (!ok) { this.hud.toast(t('carry.here')); return; }
         c.drop = 0;
         c.from.copy(_v);
-        c.to.set(this.pos.x + Math.sin(this.yaw) * 1.6, 0, this.pos.z + Math.cos(this.yaw) * 1.6);
+        c.to.set(rx, 0, rz);
         this.avatar.setCarry(false);
+        ring.visible = false;
       }
       return;
     }
@@ -523,6 +541,30 @@ export class GameApp {
       this.director.kick(0.5);
       this.onCarryDone?.(index, to.x, to.z);
     }
+  }
+
+  /** 놓기 요청 (탭·클릭·E) */
+  private placeReq = false;
+  private placeKeyHooked = false;
+  private ring: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+
+  /** 놓을 자리 원 (캔버스 한 장, 색은 재질 색으로 흰/빨강) */
+  private placeRing(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+    if (this.ring) return this.ring;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = 'rgba(255,255,255,.28)';
+    g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 10; g.strokeStyle = '#ffffff';
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.renderOrder = 3;
+    this.ring.visible = false;
+    this.stage.scene.add(this.ring);
+    return this.ring;
   }
 
   /** 훈련 자리 (표적 앞 책상 뒤) */

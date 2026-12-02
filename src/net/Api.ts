@@ -72,6 +72,7 @@ export class Api {
   buyGun(i: number) { return this.call<StateReply>('buyGun', i); }
   equipGun(i: number) { return this.call<StateReply>('equipGun', i); }
   upgradePen() { return this.call<StateReply>('upgradePen'); }
+  upgradeTarget() { return this.call<StateReply>('upgradeTarget'); }
   upgradeFence() { return this.call<StateReply>('upgradeFence'); }
   sell(index: number) { return this.call<StateReply>('sell', index); }
   resolvePending(action: PendingAction) { return this.call<StateReply>('resolvePending', action); }

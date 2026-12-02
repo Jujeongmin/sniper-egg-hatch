@@ -1,6 +1,6 @@
 /** 경제 규칙 (클라이언트·서버 공유). 모든 함수는 입력 상태를 바꾸지 않고 새 상태를 돌려줌 */
 import { animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
-import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from './state.ts';
+import { FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
 
 export const TRAIN_MAX_CPS = 12;
 /** 훈련 x2: 가끔 뜨는 버튼을 누르면 BOOST_MS 동안 사격 속도 2배 (한 발 사거리는 그대로, 서버는 초당 TRAIN_MAX_CPS로만 막음). 다시 받으려면 BOOST_COOLDOWN_MS */
@@ -35,7 +35,7 @@ export function applyTraining(s: GameState, clicks: number, elapsedMs: number): 
   const cap = Number.isFinite(elapsedMs) && elapsedMs > 0 ? Math.floor((elapsedMs / 1000) * TRAIN_MAX_CPS) : 0;
   const accepted = Math.min(want, cap);
   if (accepted === 0) return { state: s, accepted };
-  return { state: { ...s, range: s.range + accepted * GUNS[s.gun]!.rangePerShot }, accepted };
+  return { state: { ...s, range: s.range + accepted * shotGain(s) }, accepted };
 }
 
 export function zoneUnlocked(s: GameState, zone: number): boolean {
@@ -64,6 +64,27 @@ export function maxShotDistance(range: number): number {
 
 export function penCapCost(cap: number): number {
   return Math.round(100 * 3 ** (cap - 6));
+}
+
+/** 과녁 단계 배율: 단계마다 한 발 사거리 +100% */
+export function targetMult(tier: number): number {
+  return 1 + tier;
+}
+
+/** 훈련 한 발에 오르는 사거리 = 총 × 과녁 */
+export function shotGain(s: GameState): number {
+  return (GUNS[s.gun]?.rangePerShot ?? 1) * targetMult(s.targetTier ?? 0);
+}
+
+export function targetTierCost(tier: number): number {
+  return Math.round(300 * 5 ** tier);
+}
+
+export function upgradeTarget(s: GameState): EconResult {
+  if ((s.targetTier ?? 0) >= TARGET_TIER_MAX) return fail('max');
+  const c = targetTierCost(s.targetTier ?? 0);
+  if (s.coins < c) return fail('coins');
+  return { ok: true, state: { ...s, coins: s.coins - c, targetTier: (s.targetTier ?? 0) + 1 } };
 }
 
 export function fenceTierCost(tier: number): number {
