@@ -42,9 +42,9 @@ function shade(hex: string, k: number): string {
 /** 눈 한 쌍: 흰자 + 눈동자 + 반짝임 (머리 앞면에 반쯤 박힘) */
 function eyes(b: B, y: number, z: number, x = 0.5, big = false, group: PartGroup = 'head'): void {
   for (const sx of [-x, x]) {
-    b.add('round-1x1', sx, y, z, { color: WHITE, group, scale: big ? 0.7 : 0.55 });
-    b.add('round-1x1', sx, y + 0.25, z + (big ? 0.25 : 0.25), { color: BLACK, group, scale: big ? 0.45 : 0.35 });
-    b.add('round-1x1', sx + 0.25, y + 1, z + 0.5, { color: WHITE, group, scale: 0.25 });
+    // 참고작 눈: 검은 눈알 + 위쪽에 작은 흰 반짝임 (흰자 판은 옆으로 삐져나와 이상해 보여서 뺌, 2026-12-02)
+    b.add('round-1x1', sx, y + 0.25, z + 0.25, { color: BLACK, group, scale: big ? 0.6 : 0.5 });
+    b.add('round-1x1', sx, y + 0.75, z + 0.5, { color: WHITE, group, scale: 0.25 });
   }
 }
 const WHITE = '#fffaf0';

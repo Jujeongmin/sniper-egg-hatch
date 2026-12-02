@@ -194,10 +194,23 @@ export class BaseScene {
     }
 
     for (const bt of [small, big]) this.root.add(bt.build(kit));
-    // 기지 끝 가장자리 노란 빛 선 (여기 닿으면 사격 시작)
-    const edge = new THREE.Mesh(new THREE.PlaneGeometry(ENTRANCE.pillarX * 2, 0.9), new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    // 사격 시작 구분선 (참고작): 넓은 노랑·주황 체크 띠 + 앞 끝의 하얗게 빛나는 선. 여기 닿으면 사격 시작
+    const strip = document.createElement('canvas');
+    strip.width = 256; strip.height = 32;
+    const sg = strip.getContext('2d')!;
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { sg.fillStyle = (i + j) % 2 ? '#ffb020' : '#ffd84d'; sg.fillRect(i * 16, j * 16, 16, 16); }
+    const stripTex = new THREE.CanvasTexture(strip);
+    stripTex.colorSpace = THREE.SRGBColorSpace;
+    stripTex.wrapS = THREE.RepeatWrapping;
+    stripTex.repeat.set((ENTRANCE.pillarX * 2) / 12, 1);
+    stripTex.magFilter = THREE.NearestFilter;
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(ENTRANCE.pillarX * 2, 3.2), new THREE.MeshBasicMaterial({ map: stripTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    band.rotation.x = -Math.PI / 2;
+    band.position.set(0, 0.012, EDGE_Z - 1.6);
+    this.addOwned(band);
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(ENTRANCE.pillarX * 2, 0.45), new THREE.MeshBasicMaterial({ color: '#fffbe0', transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 }));
     edge.rotation.x = -Math.PI / 2;
-    edge.position.set(0, 0.01, EDGE_Z - 0.6);
+    edge.position.set(0, 0.016, EDGE_Z - 0.25);
     this.edge = edge;
     this.addOwned(edge);
 

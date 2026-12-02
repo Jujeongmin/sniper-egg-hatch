@@ -84,8 +84,11 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
   background: conic-gradient(from 0deg, transparent 0 55%, rgba(255,255,255,.85) 62%, transparent 70% 100%); filter: blur(2px); }
 .rv-dice.on + .rv-slash, .rv-slash.on { opacity: .9; animation: rv-spin .5s linear infinite; }
 @keyframes rv-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-.die { width: 11vh; height: 11vh; border-radius: 2.2vh; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 1.4vh; box-sizing: border-box; box-shadow: 0 .8vh 0 rgba(0,0,0,.35), inset 0 -.6vh 0 rgba(0,0,0,.15); }
-.die.y { background: linear-gradient(180deg, #ffe27a, #f5b70a); } .die.n { background: #2b3a67; } .die.w { background: #ffffff; }
+.die { width: 12vh; height: 12vh; }
+.die-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .8vh .4vh rgba(0,0,0,.35)); }
+.die.roll .die-img { animation: die-tumble .18s linear infinite; }
+@keyframes die-tumble { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.9) translateY(-.6vh); } 100% { transform: rotate(360deg) scale(1); } }
+
 .die { position: relative; }
 .die-mul { position: absolute; left: 50%; top: -6.4vh; transform: translateX(-50%) scale(.3); opacity: 0; font-size: 5.4vh; color: #4fb3ff; white-space: nowrap; transition: transform .25s cubic-bezier(.2,1.8,.4,1), opacity .15s; }
 .die-mul.on { transform: translateX(-50%) scale(1); opacity: 1; }
@@ -349,3 +352,18 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .npc-tag { position: absolute; left: 0; top: 0; text-align: center; pointer-events: none; white-space: nowrap; }
 .npc-name { color: #ffb020; font-size: 2.8vh; }
 .npc-sub { font-size: 2.2vh; }
+
+.rv-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rv-confetti i { position: absolute; top: -4vh; width: 1.2vh; height: 2vh; border-radius: .3vh; animation: rv-fall linear forwards; }
+@keyframes rv-fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); } }
+
+/* 스코프 안에서는 하얀 조준 원 안 씀 (십자선만, 사용자 2026-12-02) */
+.r-reticle { display: none; }
+/* 스코프 가운데 점은 늘 (사용자 2026-12-02): 흰 테두리 빨간 점, 등급이 높으면 위 규칙대로 색·빛 */
+.r-scope .sc-dot { display: block; width: 1.1vmin; height: 1.1vmin; background: #ff3b4a; box-shadow: 0 0 0 .25vmin #fff; }
+/* 주사위 바람: 가운데서 빙글 도는 원 대신 옆으로 지나가는 속도선 (참고작 바람 소용돌이 느낌) */
+.rv-slash { display: none !important; }
+.rv-speed { position: absolute; inset: 18% 0; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
+.rv-speed.on { opacity: 1; }
+.rv-speed i { position: absolute; right: 100%; height: .5vh; border-radius: 99px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95) 40%, rgba(255,255,255,0)); animation: rv-streak linear infinite; }
+@keyframes rv-streak { from { transform: translateX(0); } to { transform: translateX(160vw); } }

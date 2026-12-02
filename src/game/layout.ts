@@ -18,7 +18,8 @@ export const EDGE_Z = -6;
 
 /** 사냥터 입구 아치 (z), 기둥 x, 높이 */
 /** 기둥 간격 = 큰 브릭(2x4, 길이 4.77m) 6개: 가로대가 틈·겹침 없이 맞물림 */
-export const ENTRANCE = { z: 3, pillarX: 0.318 * 15 * 3, height: 17 } as const;
+// 입구 폭: 참고작처럼 넓게 (기둥 간격 = 큰 브릭 4칸, 약 38m)
+export const ENTRANCE = { z: 3, pillarX: 0.318 * 15 * 4, height: 17 } as const;
 
 /** 기지 자리 중심 (x, z)와 방향: side -1 = 왼쪽(로컬 +x가 길 쪽 = 월드 +x), +1 = 오른쪽(반대) */
 export const PLOTS: ReadonlyArray<{ x: number; z: number; side: -1 | 1 }> = [-34, -50, -66, -82].flatMap((z) => [
@@ -100,7 +101,7 @@ function layoutFor(i: number): BaseLayout {
     // 참고작: 표적 뒤에 서서 사격장(+z) 쪽으로 쏨 → 자리 = 표적 −z 쪽, 표적은 +z로 물러남
     dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: 0, dz: -1 },
     /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
-    gate: { x: 0, z: -7.6, reach: 12 },
+    gate: { x: 0, z: -7.6, reach: 18 },
     shop: { x: 9.6, z: -15, reach: 1.7 },
     // 동물 팔기: 입구 왼쪽 앞 (총 상점과 마주 봄)
     sell: { x: -9.6, z: -15, reach: 1.7 },

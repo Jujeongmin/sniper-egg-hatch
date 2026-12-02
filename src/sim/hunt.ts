@@ -16,7 +16,8 @@ export const SESSION_TTL_MS = 10 * 60_000;
 /** 이 시간마다 각 자리의 동물이 새 개체로 바뀜 */
 export const EPOCH_MS = 20_000;
 /** 협곡 반폭(m) */
-export const FIELD_HALF_WIDTH = 12;
+/** 사격 구역 반폭 (m): 참고작처럼 넓게 */
+export const FIELD_HALF_WIDTH = 16;
 
 /** 사격장 동물 배치 시드: 하루(UTC)마다 하나, 모든 사람 같음 (기지에서 미리 보던 동물이 들어가도 그대로) */
 export function fieldSeed(now: number): number {

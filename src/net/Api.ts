@@ -28,7 +28,9 @@ export class Api {
 
   async init(): Promise<void> {
     const net = this.net;
-    if (net.hasVerse) {
+    // 개발 서버에서 ?local 이면 서버 대신 브라우저 안 로컬 서버 (새 서버 코드를 푸시 전에 확인할 때)
+    const forceLocal = import.meta.env.DEV && new URLSearchParams(location.search).has('local');
+    if (net.hasVerse && !forceLocal) {
       // 배포판: 연결 실패해도 로컬 모드로 몰래 떨어지지 않음 (저장이 따로 놀고 치트 방지가 없어짐) → 부르는 쪽이 재연결 화면
       if (!(await net.connect().catch(() => false))) {
         // 개발 서버(로컬 미리보기)에서만 로컬 모드로 계속 (배포판은 재연결 화면)

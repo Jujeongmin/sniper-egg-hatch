@@ -1,3 +1,4 @@
+import { diceIcons } from '../ui/diceIcons';
 /**
  * 공개 연출 (스펙 6.4, 참고작 흐름): 검은 띠 → 탄환 추적 + 행운 배율 → 주사위 굴림 → 등급 색 브릭 알 + 1/N + 크기
  * → 알이 브릭 조각으로 터지며 동물 등장 → 이름·등급·초당 수익 → 클릭해서 계속.
@@ -19,7 +20,6 @@ import { RANGE_Y } from './layout';
 
 export { RARITY_COLOR } from './rarity';
 import { RARITY_COLOR } from './rarity';
-const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const SHARDS = 36;
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const _m = new THREE.Matrix4();
@@ -27,6 +27,8 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
+
+const _mz = new THREE.Vector3();
 
 export class Reveal {
   private readonly app: GameApp;
@@ -59,6 +61,7 @@ export class Reveal {
   private flight: { from: THREE.Vector3; to: THREE.Vector3; dir: THREE.Vector3; t: number; dur: number; dist: number; zone: number; luck: number; maxLuck: number } | null = null;
   private readonly zoneTag: HTMLElement;
   private readonly dieMul: HTMLElement[];
+  private readonly speed: HTMLElement;
 
   constructor(app: GameApp) {
     this.app = app;
@@ -75,13 +78,24 @@ export class Reveal {
     this.dieEls = [el('div', 'die y'), el('div', 'die y'), el('div', 'die w')];
     this.dieMul = [];
     for (const d of this.dieEls) {
-      for (let i = 0; i < 9; i++) d.append(el('i'));
+      d.append(el('img', 'die-img'));
       const m = el('b', 'die-mul outline');
       d.append(m);
       this.dieMul.push(m);
       this.dice.append(d);
     }
     this.slash = el('div', 'rv-slash');
+    // 주사위 동안 옆으로 지나가는 바람 속도선 (CSS, 24줄)
+    this.speed = el('div', 'rv-speed');
+    for (let i = 0; i < 24; i++) {
+      const ln = el('i');
+      ln.style.top = `${Math.random() * 100}%`;
+      ln.style.width = `${20 + Math.random() * 40}vw`;
+      ln.style.animationDuration = `${0.35 + Math.random() * 0.4}s`;
+      ln.style.animationDelay = `${-Math.random()}s`;
+      ln.style.opacity = String(0.4 + Math.random() * 0.6);
+      this.speed.append(ln);
+    }
     this.odds = el('div', 'rv-odds outline');
     this.size = el('div', 'rv-size outline');
     this.name = el('div', 'rv-name outline');
@@ -89,7 +103,7 @@ export class Reveal {
     this.cont = el('div', 'rv-cont', t('reveal.continue'));
     this.flash = el('div', 'rv-flash');
     this.zoneTag = el('div', 'rv-zone outline');
-    this.ui.append(el('div', 'rv-bar top'), el('div', 'rv-bar bot'), this.flash, this.luck, this.zoneTag, this.dice, this.slash, this.odds, this.size, this.name, this.income, this.cont);
+    this.ui.append(el('div', 'rv-bar top'), el('div', 'rv-bar bot'), this.speed, this.flash, this.luck, this.zoneTag, this.dice, this.slash, this.odds, this.size, this.name, this.income, this.cont);
     app.ui.append(this.ui);
     this.ui.addEventListener('pointerup', () => this.clickResolve?.());
     // 알: 층층이 쌓은 브릭 알 (tools/eggDesign.ts), 재질 색 = 등급 색
@@ -108,9 +122,12 @@ export class Reveal {
     app.stage.onFrame((dt) => this.frame(dt));
   }
 
+  /** 주사위 그림 (3D로 구운 금·흰 주사위) */
   private setDie(d: HTMLElement, n: number): void {
-    const on = PIPS[n]!;
-    d.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', on.includes(i)));
+    const icons = diceIcons();
+    const img = d.querySelector('img') as HTMLImageElement;
+    const src = (d.classList.contains('w') ? icons.white : icons.gold)[Math.min(6, Math.max(1, n))]!;
+    if (img.src !== src) img.src = src;
   }
 
   private show(e: HTMLElement, on: boolean): void {
@@ -128,11 +145,42 @@ export class Reveal {
     this.ui.classList.add('on');
     const sizeScale = SIZE_SCALE[r.slot.size] * speciesScale(r.slot.animal);
     this.at.set(hit.x, RANGE_Y, hit.z);
-    // 1) 주사위 (행운 x1에서 시작)
+    const look = new THREE.Vector3(hit.x, RANGE_Y + 1.1, hit.z);
+    const dir = look.clone().sub(from).normalize();
+    const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
+    // 0) 쏘는 순간 (참고작 영상): 옆에서 본 캐릭터가 쏘고 총구에서 하얀 섬광
+    // 사격장에선 1인칭이라 캐릭터를 숨겨 둠 → 이 장면 동안만 보임
+    app.avatar.root.visible = true;
+    app.pos.set(0, 0, from.z - 0.9);
+    app.yaw = Math.atan2(dir.x, dir.z);
+    const body = new THREE.Vector3(0, 0.8, from.z - 0.9);
+    // 옆에서 정면으로 (캐릭터 가슴~총구 사이를 봄: 좁은 화면에서도 캐릭터가 안 잘리게)
+    this.cam = { from: body.clone().addScaledVector(side, 3.0).addScaledVector(dir, 0.2).setY(1.0), to: body.clone().addScaledVector(side, 2.7).addScaledVector(dir, 0.45).setY(0.95), look: body.clone().addScaledVector(dir, 0.45), t: 0, dur: 0.5 };
+    this.bullet.visible = false;
+    await wait(60);
+    app.avatar.getMuzzle(_mz);
+    app.fx.fire(_mz, _mz.clone().addScaledVector(dir, 5), { shardColor: '#ffffff', flashSize: 1.6 });
+    this.flash.classList.add('on');
+    requestAnimationFrame(() => this.flash.classList.remove('on'));
+    app.director.kick(0.8);
+    await wait(480);
+    app.avatar.root.visible = false;
+    // 1) 탄환이 몇 m 나간 자리에서 멈추고, 카메라가 탄환 옆으로 → 바람 소용돌이 속에 주사위 (행운 x1에서 시작)
+    const outAt = _mz.clone().addScaledVector(dir, 7);
+    this.cam = null;
+    this.bullet.visible = true;
+    this.bullet.position.copy(outAt);
+    this.bullet.lookAt(look);
+    this.bullet.rotateX(Math.PI / 2);
+    const camB = app.stage.camera;
+    camB.position.copy(outAt).addScaledVector(side, 2.4).addScaledVector(dir, 0.6).setY(outAt.y + 0.45);
+    camB.lookAt(outAt.clone().addScaledVector(dir, 0.3));
+    if (camB.fov !== 50) { camB.fov = 50; camB.updateProjectionMatrix(); }
     setText(this.luckText, t('reveal.luck', { n: 1 }));
     this.show(this.luck, true);
     this.show(this.dice, true);
     this.show(this.slash, true);
+    this.show(this.speed, true);
     const dice = r.dice ?? [r.luck, 1, 1];
     for (const m of this.dieMul) m.classList.remove('on');
     for (const d of this.dieEls) d.classList.add('roll');
@@ -159,11 +207,10 @@ export class Reveal {
     await wait(350);
     this.show(this.dice, false);
     this.show(this.slash, false);
-    // 2) 탄환 비행: 카메라가 탄환 뒤에 붙어 날아감. 날아간 거리만큼 행운이 오르고, 지역 경계마다 지역 이름이 바뀜
-    const look = new THREE.Vector3(hit.x, RANGE_Y + 1.1, hit.z);
-    const dir = look.clone().sub(from).normalize();
+    this.show(this.speed, false);
+    // 2) 탄환 비행: 멈췄던 자리에서 다시 출발, 카메라가 뒤에 붙어 날아감. 지역 경계마다 지역 이름이 바뀜
     const flightMs = Math.min(2600, 700 + r.distance * 1.4);
-    this.flight = { from: from.clone(), to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
+    this.flight = { from: outAt, to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
     this.cam = null;
     this.bullet.visible = true;
     await wait(flightMs + 60);
@@ -228,9 +275,17 @@ export class Reveal {
     this.show(this.size, false);
     // 5) 이름·등급·수익
     const mut = r.slot.mutation !== 'none' ? `${t(`mut.${r.slot.mutation}`)} ` : '';
-    this.name.replaceChildren(el('span', '', `${mut}${t(`animal.${a.id}`)}`), el('span', 'rv-rarity', t(`rarity.${a.rarity}`)));
-    (this.name.lastChild as HTMLElement).style.color = rarityColor;
+    // 참고작: 이름이 한 글자씩 찍히고 아래 등급, 색종이가 흩날림
+    const full = `${mut}${t(`animal.${a.id}`)}`;
+    const nameSpan = el('span', '', '');
+    const rar = el('span', 'rv-rarity', t(`rarity.${a.rarity}`));
+    rar.style.color = rarityColor;
+    rar.style.visibility = 'hidden';
+    this.name.replaceChildren(nameSpan, rar);
     this.show(this.name, true);
+    this.confetti();
+    for (let i = 1; i <= full.length; i++) { nameSpan.textContent = full.slice(0, i); await wait(55); }
+    rar.style.visibility = '';
     setText(this.income, t('reveal.income', { n: formatNum(slotIncome(r.slot, app.state.fenceTier)) }));
     this.show(this.income, true);
     if (r.slot.size !== 'normal') { setText(this.size, t(`size.${r.slot.size}`)); this.show(this.size, true); }
@@ -239,6 +294,23 @@ export class Reveal {
     await new Promise<void>((res) => { this.clickResolve = res; });
     this.clickResolve = null;
     this.end();
+  }
+
+  /** 색종이 (DOM 40장, 끝나면 지움) */
+  private confetti(): void {
+    const box = el('div', 'rv-confetti');
+    const colors = ['#ff4d6d', '#ffd34d', '#4fb3ff', '#7ef06a', '#b98cff', '#ffffff'];
+    for (let i = 0; i < 40; i++) {
+      const c = el('i');
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = colors[i % colors.length]!;
+      c.style.animationDelay = `${Math.random() * 0.6}s`;
+      c.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
+      c.style.setProperty('--dx', `${(Math.random() - 0.5) * 30}vw`);
+      box.append(c);
+    }
+    this.ui.append(box);
+    window.setTimeout(() => box.remove(), 3800);
   }
 
   private end(): void {

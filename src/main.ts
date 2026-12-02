@@ -23,6 +23,8 @@ import { PendingPanel } from './ui/PendingPanel';
 import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
 import { gunIcons } from './ui/gunIcons';
+import { formatNum } from './sim/format.ts';
+import { slotIncome } from './sim/econ.ts';
 import { loadCharacter } from './assets/loadAssets';
 import { HuntAvatar } from './player/HuntAvatar';
 import { makeGun } from './models/brickModel';
@@ -82,12 +84,13 @@ async function boot(): Promise<void> {
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     await reveal.play(r, hit, from, () => range.markHit(hit.fid));
-    // 참고작: 잡으면 사격이 끝나고, 잡은 동물을 안고 기지로 돌아와 내 울타리에 직접 넣음
+    // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴. 잡은 동물이 옆에 나타나 울타리 안으로 걸어 들어감
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }
     const idx = app.state.pen.length - 1;
-    pen.hideSlot(idx);
-    app.startCarry(r.slot, idx);
+    const at = app.arriveAtPen();
+    pen.dropSlot(idx, at.x, at.z);
+    app.hud.notify({ top: true, icon: 'heart', title: t(`animal.${r.slot.animal}`), body: t('reveal.income', { n: formatNum(slotIncome(r.slot, app.state.fenceTier)) }), ms: 3000 });
   };
   range.onPending = async () => { await range.exit(); pending.openIfPending(); };
   if (import.meta.env.DEV) {

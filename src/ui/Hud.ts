@@ -45,7 +45,7 @@ export class Hud {
     const top = el('div', 'h-top');
     const rangeLine = el('div', 'h-range outline');
     this.rangeNum = el('b');
-    rangeLine.append(icon('target'), el('span', '', `${t('hud.range')}:`), this.rangeNum);
+    rangeLine.append(icon('target'), el('span', '', t('hud.range')), this.rangeNum);
     this.next = el('div', 'h-next outline');
     const bar = el('div', 'h-bar');
     this.fill = el('i');

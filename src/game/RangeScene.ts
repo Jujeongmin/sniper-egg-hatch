@@ -175,6 +175,29 @@ export class RangeScene {
     return GUNS[this.app.state.gun]!.maxZoom;
   }
 
+  /** 입장 직후 자동 확대 (참고작): 왼쪽 줌 막대가 올라가며 내 최대 사거리 선까지 당겨 봄 */
+  private autoZoom: { t: number; z0: number; z1: number; p0: number; p1: number } | null = null;
+  private autoPending = false;
+
+  private startAutoZoom(): void {
+    const max = maxShotDistance(this.app.state.range);
+    const dz = max - EYE_Z;
+    const z1 = Math.min(this.maxZoom, Math.max(1, max / 42));
+    const p1 = -Math.atan2(EYE_Y - RANGE_Y, dz);
+    this.autoZoom = { t: 0, z0: this.zoom, z1, p0: this.pitch, p1 };
+  }
+
+  private updateAutoZoom(dt: number): void {
+    const a = this.autoZoom;
+    if (!a) return;
+    a.t = Math.min(1, a.t + dt / 1.8);
+    const k = a.t < 0.5 ? 2 * a.t * a.t : 1 - (-2 * a.t + 2) ** 2 / 2;
+    this.setZoom(a.z0 + (a.z1 - a.z0) * k);
+    this.pitch = a.p0 + (a.p1 - a.p0) * k;
+    this.yaw *= 1 - k * 0.2;
+    if (a.t >= 1) this.autoZoom = null;
+  }
+
   private setZoom(z: number): void {
     this.zoom = Math.min(this.maxZoom, Math.max(1, z));
     this.zoomInput.value = String(this.zoom);
@@ -230,6 +253,8 @@ export class RangeScene {
     app.stage.camera.near = 0.5;
     this.updateMaxLine();
     this.tossT = 0;
+    this.autoPending = true;
+    this.autoZoom = null;
     // 입장 연출 2: 흰 화면이 걷히며 1인칭 조준 시점으로 좁아짐 + 제목 쾅
     this.title.classList.remove('slam');
     void this.title.offsetWidth;
@@ -619,7 +644,9 @@ export class RangeScene {
     // 기지에서도 보이게 (미리보기 동물 포함)
     this.updateSparkles();
     if (app.place !== 'range') { if (this.viewGun) this.viewGun.visible = false; return; }
-    // 조준
+    // 조준 (던져 받기가 끝나면 한 번 자동 확대)
+    if (this.autoPending && this.tossT >= 1) { this.autoPending = false; this.startAutoZoom(); }
+    this.updateAutoZoom(dt);
     const look = app.controls.drainLook(_look);
     const sens = 1 / this.zoom;
     this.yaw = THREE.MathUtils.clamp(this.yaw - look.x * sens, -0.9, 0.9);
