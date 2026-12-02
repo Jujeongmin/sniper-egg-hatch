@@ -1,5 +1,5 @@
 /**
- * Dazepop Hunt 서버 (스펙 6.9: 서버 권위 상태).
+ * 동물 저격왕 서버 (스펙 6.9: 서버 권위 상태).
  * 모든 변경은 RPC로: $lock(save:<계정>) 안에서 읽기 → 순수 규칙(src/sim) → 저장. 클라이언트가 보낸 상태는 받지 않음.
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
