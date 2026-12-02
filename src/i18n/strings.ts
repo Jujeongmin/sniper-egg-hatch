@@ -2,10 +2,10 @@
 export const STRINGS = {
   'loading': { ko: '불러오는 중...', en: 'Loading...' },
   'hud.range': { ko: '사거리', en: 'Range' },
-  'hud.next': { ko: '다음 지역: {zone}', en: 'Next: {zone}' },
+  'hud.next': { ko: '다음: {zone}', en: 'NEXT: {zone}' },
   'hud.allZones': { ko: '모든 지역 해금!', en: 'All zones unlocked!' },
   'hud.perSec': { ko: '{n}/초', en: '{n}/s' },
-  'hud.shop': { ko: '총 상점', en: 'Guns' },
+  'hud.shop': { ko: '상점', en: 'Shop' },
   'hud.dex': { ko: '도감', en: 'Index' },
   'hud.offline': { ko: '쉬는 동안 {n} 코인을 벌었어요!', en: 'You earned {n} coins while away!' },
   'hud.localMode': { ko: '로컬 모드 (서버 연결 전)', en: 'Local mode (no server)' },
@@ -30,4 +30,7 @@ export const STRINGS = {
   'range.pending': { ko: '울타리가 꽉 찼어요. 먼저 정리해 주세요', en: 'Your pen is full. Make room first' },
   'range.locked': { ko: '잠김', en: 'Locked' },
   'range.dist': { ko: '{d}m', en: '{d}m' },
+  'hud.pen': { ko: '내 동물', en: 'Animals' },
+  'train.leave': { ko: '나가기', en: 'Leave' },
+  'train.enter': { ko: '표적을 눌러 훈련 시작', en: 'Tap the target to train' },
 } satisfies Record<string, { ko: string; en: string }>;

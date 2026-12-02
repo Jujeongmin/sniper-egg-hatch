@@ -60,6 +60,9 @@ export class BaseScene {
     // 훈련 표적 받침
     const d = L.dummy;
     for (let i = 0; i < 3; i++) add('round-1x1', d.x, i * BRICK_H, d.z, '#8b5a2b');
+    // 훈련 책상 (앉는 자리 앞)
+    for (const dx of [-0.65, 0.65]) add('brick-2x2', d.x + dx, 0, d.z + d.seat - 1.1, '#c68b59');
+    add('brick-2x4', d.x, BRICK_H, d.z + d.seat - 1.1, '#e07a3f');
     const batch = b.build(kit);
     this.root.add(batch);
     // 표적 몸통 (흔들리게 따로)

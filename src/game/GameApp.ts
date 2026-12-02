@@ -84,6 +84,7 @@ export class GameApp {
     this.heldGun = this.state.gun;
     this.stage.scene.add(this.avatar.root);
     this.hud = new Hud(this.ui, this.api.mode);
+    this.hud.onLeave = () => this.leaveTraining();
     this.floats = new FloatText(this.ui, this.stage.camera);
     this.lastZoneShown = maxZoneFor(this.state.range);
     this.cam.snapTo(this.yaw + Math.PI);
@@ -155,10 +156,20 @@ export class GameApp {
     const look = this.controls.drainLook(_look);
     this.cam.turn(look.x, look.y);
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
-    for (const _tap of this.controls.drainTaps()) if (nearDummy) this.trainShot(now);
-    this.hud.hint.hidden = !nearDummy;
-    if (nearDummy) this.hud.hint.textContent = t('base.train');
-    const m = this.controls.move();
+    const taps = this.controls.drainTaps();
+    if (this.training) {
+      for (const _tap of taps) this.trainShot(now);
+    } else if (nearDummy && taps.length > 0) {
+      this.enterTraining();
+      this.trainShot(now);
+    }
+    this.hud.hint.hidden = this.training || !nearDummy;
+    if (nearDummy && !this.training) this.hud.hint.textContent = t('train.enter');
+    const m = this.training ? { x: 0, y: 0 } : this.controls.move();
+    if (this.training) {
+      const k = this.controls.move();
+      if (Math.abs(k.x) + Math.abs(k.y) > 0.5) this.leaveTraining();
+    }
     this.cam.toWorld(m.x, m.y, _move);
     this.velocity.copy(_move).multiplyScalar(WALK_SPEED);
     this.pos.addScaledVector(this.velocity, dt);
@@ -190,6 +201,29 @@ export class GameApp {
       this.lastZoneShown = z;
       this.hud.showBanner(t('zone.unlocked', { zone: t(`zone.${ZONES[z - 1]!.key}`) }));
     }
+  }
+
+  /** 훈련 자리 (표적 앞 책상 뒤) */
+  training = false;
+
+  enterTraining(): void {
+    if (this.training) return;
+    this.training = true;
+    this.pos.set(L.dummy.x, 0, L.dummy.z + L.dummy.seat);
+    this.velocity.set(0, 0, 0);
+    this.yaw = Math.PI;
+    this.cam.snapTo(0);
+    this.cam.focus = 1;
+    this.controls.setJoystickEnabled(false);
+    this.hud.leave.hidden = false;
+  }
+
+  leaveTraining(): void {
+    if (!this.training) return;
+    this.training = false;
+    this.cam.focus = 0;
+    this.controls.setJoystickEnabled(true);
+    this.hud.leave.hidden = true;
   }
 
   /** 기지로 돌아올 때: 문 앞 바깥쪽에 세움 (다시 바로 문에 닿지 않게) */

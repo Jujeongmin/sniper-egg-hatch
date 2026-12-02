@@ -1,70 +1,99 @@
 import { t } from '../i18n/i18n';
 import { ZONES } from '../sim/content.ts';
-import { incomePerSec, maxZone } from '../sim/econ.ts';
+import { incomePerSec, maxZoneFor } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import type { GameState } from '../sim/state.ts';
 import { button, el, setText } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 
-/** 상단 사거리·다음 지역, 왼쪽 아래 코인·초당 수익, 오른쪽 버튼, 배너·토스트 */
+function iconButton(ico: IconName, label: string, cls: string, onPress: () => void): HTMLButtonElement {
+  const b = button('', onPress, `h-ibtn ${cls} ui-on`);
+  b.append(icon(ico), el('span', 'lbl outline', label));
+  return b;
+}
+
+/**
+ * 기지 HUD (참고작 배치): 상단 가운데 사거리 + 다음 지역 진행바, 왼쪽 상점·도감 버튼, 왼쪽 아래 사거리·코인,
+ * 오른쪽 가운데 내 동물 버튼, 아래 가운데 나가기(훈련 중). 배너·토스트는 늘 보임.
+ */
 export class Hud {
   readonly root: HTMLDivElement;
   private readonly rangeNum: HTMLElement;
   private readonly next: HTMLElement;
   private readonly fill: HTMLElement;
+  private readonly barText: HTMLElement;
+  private readonly statRange: HTMLElement;
   private readonly coins: HTMLElement;
   private readonly income: HTMLElement;
   private readonly banner: HTMLElement;
   private readonly toastEl: HTMLElement;
   readonly hint: HTMLElement;
+  readonly leave: HTMLButtonElement;
   private readonly panels: HTMLElement[];
   private bannerTimer = 0;
   private toastTimer = 0;
   onShop: (() => void) | null = null;
   onDex: (() => void) | null = null;
+  onPen: (() => void) | null = null;
+  onLeave: (() => void) | null = null;
 
   constructor(parent: HTMLElement, mode: 'server' | 'local') {
     this.root = el('div', 'hud');
     const top = el('div', 'h-top');
-    const box = el('div', 'h-range');
-    this.rangeNum = el('div', 'h-range-num');
-    this.next = el('div', 'h-next');
+    const rangeLine = el('div', 'h-range outline');
+    this.rangeNum = el('b');
+    rangeLine.append(icon('target'), el('span', '', `${t('hud.range')}:`), this.rangeNum);
+    this.next = el('div', 'h-next outline');
     const bar = el('div', 'h-bar');
     this.fill = el('i');
-    bar.append(this.fill);
-    box.append(this.rangeNum, this.next, bar);
-    top.append(box);
-    const left = el('div', 'h-left');
-    const coinPill = el('div', 'pill');
-    this.coins = el('span');
-    coinPill.append(icon('coin'), this.coins);
-    this.income = el('small');
-    coinPill.append(this.income);
-    left.append(coinPill);
+    this.barText = el('span', 'outline');
+    bar.append(this.fill, this.barText);
+    top.append(rangeLine, this.next, bar);
+
+    const side = el('div', 'h-side');
+    side.append(
+      iconButton('gun', t('hud.shop'), 'red', () => this.onShop?.()),
+      iconButton('book', t('hud.dex'), 'blue', () => this.onDex?.()),
+    );
     const right = el('div', 'h-right');
-    right.append(button(t('hud.shop'), () => this.onShop?.(), 'btn small'), button(t('hud.dex'), () => this.onDex?.(), 'btn small'));
+    right.append(iconButton('heart', t('hud.pen'), 'yellow', () => this.onPen?.()));
+
+    const stats = el('div', 'h-stats outline');
+    const r = el('div');
+    this.statRange = el('span');
+    r.append(icon('target'), this.statRange);
+    const c = el('div', 'coins');
+    this.coins = el('span');
+    this.income = el('small');
+    c.append(icon('coin'), this.coins, this.income);
+    stats.append(r, c);
+
+    this.leave = button(t('train.leave'), () => this.onLeave?.(), 'btn pink h-leave ui-on');
+    this.leave.hidden = true;
     this.banner = el('div', 'h-banner');
     this.toastEl = el('div', 'h-toast');
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
-    this.panels = [top, left, right, this.hint];
-    this.root.append(top, left, right, this.banner, this.toastEl, this.hint);
+    this.panels = [top, side, right, stats, this.hint];
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.hint);
     if (mode === 'local') this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
 
   /** range = 표시용 사거리 (서버 값 + 아직 안 보낸 클릭), coins = 표시용 코인 */
   render(s: GameState, range: number, coins: number): void {
-    setText(this.rangeNum, `${formatNum(range)}`);
-    this.rangeNum.prepend(el('small', '', t('hud.range')));
-    const z = maxZone({ ...s, range });
+    setText(this.rangeNum, formatNum(range));
+    setText(this.statRange, formatNum(range));
+    const z = maxZoneFor(range);
     const nz = ZONES[z];
     if (nz) {
       const cur = ZONES[z - 1]!.rangeNeed;
-      setText(this.next, `${t('hud.next', { zone: t(`zone.${nz.key}`) })}  ${formatNum(range)} / ${formatNum(nz.rangeNeed)}`);
+      setText(this.next, t('hud.next', { zone: t(`zone.${nz.key}`) }));
+      setText(this.barText, `${formatNum(range)} / ${formatNum(nz.rangeNeed)}`);
       this.fill.style.width = `${Math.min(100, ((range - cur) / (nz.rangeNeed - cur)) * 100)}%`;
     } else {
       setText(this.next, t('hud.allZones'));
+      setText(this.barText, formatNum(range));
       this.fill.style.width = '100%';
     }
     setText(this.coins, formatNum(coins));
@@ -88,5 +117,6 @@ export class Hud {
   /** 사격장·연출 중엔 기지 HUD만 숨김 (배너·토스트는 계속) */
   setVisible(v: boolean): void {
     for (const p of this.panels) p.style.display = v ? '' : 'none';
+    if (!v) this.leave.hidden = true;
   }
 }
