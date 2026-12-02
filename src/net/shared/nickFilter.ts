@@ -8,22 +8,24 @@
 // - 금칙어를 품은 정상 단어(ALLOW)는 먼저 지움
 // 자모 우회 추가 (2026-10-23): 홀로 쓴 자음 뒤의 영문 l·I·i·숫자 1은 모음 'ㅣ'로 봄 (보ㅈl킹), 자모 열에서 같은 자모 연속은 하나로 (보ㅗ지).
 // 원본 닉네임은 그대로 저장·표시하고, 이 정규화 문자열은 검사에만 씀
-// 사칭(운영자·관리자·GM 등)도 금칙어 목록으로 차단. 화면 표시용 safeDisplayNick: 지금 규칙에 걸리는 예전 닉네임은 '닉네임 변경 필요'
+// 사칭(운영자·관리자·GM 등)도 금칙어 목록으로 차단. 화면 표시용 safeDisplayNick: 규칙에 걸리는 이름은 허용 문자만 남겨 보여 주고, 그래도 안 되면 기본 이름
 import { ALLOW, EN_CONTAINS, EN_WORD, KO_CONTAINS, KO_JAMO } from './nickBlocklist.ts';
 
 export const NICK_RULE = { min: 2, max: 12 } as const;
 
 /** 지금 규칙에 맞지 않는 예전 닉네임 대신 화면에 쓰는 이름 (계정·전적은 그대로) */
-export const NICK_PLACEHOLDER = '닉네임 변경 필요';
 
 /**
- * 화면 표시용 닉네임: 규칙을 통과하면 정리된 값, 값은 있는데 규칙에 걸리면(정책 강화 전에 정한 이름 등) NICK_PLACEHOLDER, 없으면 null.
- * 랭킹·대기실·결과·로비 이름표 등 다른 사람에게 보이는 곳에서 표시 직전에 씀
+ * 화면 표시용 닉네임: 규칙을 통과하면 그 값. 걸리면 허용 문자만 남기고 12자로 잘라 다시 검사, 그래도 안 되면 null
+ * (부르는 쪽이 "플레이어" 등 기본 이름을 씀. '닉네임 변경 필요' 같은 안내 문구는 남에게 안 보임, 사용자 2026-12-02)
  */
 export function safeDisplayNick(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   const r = checkNickname(raw);
-  return r.ok ? r.value : NICK_PLACEHOLDER;
+  if (r.ok) return r.value;
+  const cleaned = raw.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 ]/g, '').trim().slice(0, 12).trim();
+  const r2 = checkNickname(cleaned);
+  return r2.ok ? r2.value : null;
 }
 
 /** 실패 이유: empty = 비어 있음, length = 글자 수, chars = 허용하지 않는 문자, blocked = 금칙어 (어떤 말에 걸렸는지는 알려 주지 않음) */

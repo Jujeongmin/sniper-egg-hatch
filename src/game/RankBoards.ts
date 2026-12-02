@@ -3,7 +3,7 @@
  * 나무판 캔버스 텍스처 (판마다 캔버스·텍스처 하나, 1분마다 다시 그림). 서버 rankTop (로컬 모드는 빈 판).
  */
 import * as THREE from 'three';
-import { fontFamily, t } from '../i18n/i18n';
+import { fontFamily, fontFor, t } from '../i18n/i18n';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
 import { formatNum } from '../sim/format.ts';
 import { BrickBatch } from '../world/kit';
@@ -25,7 +25,8 @@ export class RankBoards {
     const geo = new THREE.PlaneGeometry(5, 6.2);
     KINDS.forEach((kind, i) => {
       // 참고작: 광장 오른쪽 구석 언덕 벽에 나란히 붙어 광장(−x) 쪽을 봄 (총 상점 뒤)
-      const x = 30.6, z = -10.5 - i * 5.4;
+      // 사격장 쪽 구석 벽과 겹치지 않게 2m 안쪽부터
+      const x = 30.6, z = -12.6 - i * 5.4;
       for (const dz of [-2.2, 2.2]) for (let k = 0; k < 9; k++) posts.add('round-1x1', x + 0.2, k * BRICK_H, z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
       const canvas = document.createElement('canvas');
       canvas.width = 400; canvas.height = 496;
@@ -59,7 +60,13 @@ export class RankBoards {
     } catch { /* 다음에 */ }
   }
 
+  /** 닉네임 글자의 글꼴을 받은 뒤 그림 (안 받으면 한글이 기본 글꼴로 구워짐) */
   private draw(b: Board): void {
+    const text = [...b.caught, ...b.best, ...b.income].map((r) => safeDisplayNick(r.nick) ?? '').join('') + '0123456789./KMB';
+    void fontFor(text).then(() => this.paint(b));
+  }
+
+  private paint(b: Board): void {
     for (const bd of this.boards) {
       const g = bd.canvas.getContext('2d')!;
       const W = bd.canvas.width, H = bd.canvas.height;

@@ -43,8 +43,15 @@ export async function applyLang(): Promise<void> {
   document.documentElement.lang = lang;
   document.documentElement.style.setProperty('--font', fontFamily);
   try {
-    await Promise.race([document.fonts.load("64px 'Do Hyeon'", '가나다ABC123'), new Promise((r) => setTimeout(r, 15_000))]);
+    // Do Hyeon은 글자 묶음(subset)별로 따로 받음 → 게임 문구에 쓰는 글자 전부를 미리 받아야 캔버스 글씨(표지판·랭킹판)가 기본 글꼴로 안 그려짐
+    const all = Object.values(STRINGS as Record<string, { ko: string; en: string }>).map((e) => e[lang] || e.en).join('') + '가나다ABC123$%/.,!?';
+    await Promise.race([document.fonts.load("64px 'Do Hyeon'", all), new Promise((r) => setTimeout(r, 15_000))]);
   } catch { /* 기본 글꼴 */ }
+}
+
+/** 캔버스에 그리기 전에 그 글자들의 글꼴 묶음을 받음 (닉네임 등 미리 모르는 글자) */
+export async function fontFor(text: string): Promise<void> {
+  try { await Promise.race([document.fonts.load("64px 'Do Hyeon'", text), new Promise((r) => setTimeout(r, 4000))]); } catch { /* 기본 글꼴 */ }
 }
 
 export function setLang(l: Lang): void {
