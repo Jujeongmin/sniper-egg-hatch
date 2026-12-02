@@ -61,6 +61,7 @@ export class BaseScene {
   /** 표적+받침 (훈련 들어가면 뒤로 물러남), 책상+의자 (솟아오름) */
   private readonly dummyGroup = new THREE.Group();
   private readonly deskGroup = new THREE.Group();
+  private trainDesk = true;
   private ring: THREE.Mesh | null = null;
   /** 0 = 평소, 1 = 훈련 자리 (애니메이션 목표·현재) */
   private trainGoal = 0;
@@ -228,8 +229,9 @@ export class BaseScene {
   }
 
   /** 훈련 자리 펼치기/접기 */
-  setTraining(on: boolean): void {
+  setTraining(on: boolean, desk = true): void {
     this.trainGoal = on ? 1 : 0;
+    if (on) this.trainDesk = desk;
   }
 
   /** 표적 맞음 → 흔들림 */
@@ -256,7 +258,7 @@ export class BaseScene {
       const back = 3 * e;
       this.dummyGroup.position.set(L.dummy.x - L.dummy.dx * back, Math.abs(Math.sin(k * Math.PI * 3)) * 0.9 * (1 - k * 0.3), L.dummy.z - L.dummy.dz * back);
       const pop = k < 1 ? Math.min(1.12, e * 1.12) - Math.max(0, e - 0.88) * 0.9 : 1;
-      this.deskGroup.visible = k > 0.01;
+      this.deskGroup.visible = this.trainDesk && k > 0.01;
       this.deskGroup.scale.set(1, Math.max(0.001, pop), 1);
       if (this.ring) (this.ring.material as THREE.MeshBasicMaterial).opacity = 1 - k;
     }

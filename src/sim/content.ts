@@ -74,11 +74,12 @@ export function animalById(id: string): AnimalDef | undefined {
   return BY_ID.get(id);
 }
 
-export interface GunDef { id: string; rarity: Rarity; price: number; rangePerShot: number; maxZoom: number; model: string }
-const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id });
+/** hands: 1 = 한 손 권총 (훈련 때 책상 없이 서서 쏨), 2 = 두 손 총 (책상이 솟아오름) */
+export interface GunDef { id: string; rarity: Rarity; price: number; rangePerShot: number; maxZoom: number; model: string; hands: 1 | 2 }
+const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number, hands: 1 | 2 = 2): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id, hands });
 export const GUNS: readonly GunDef[] = [
-  gun('cork_popper', 'common', 0, 1, 3),
-  gun('pea_shooter', 'common', 150, 2, 3),
+  gun('cork_popper', 'common', 0, 1, 3, 1),
+  gun('pea_shooter', 'common', 150, 2, 3, 1),
   gun('bubble_rifle', 'common', 1200, 4, 4),
   gun('twig_sniper', 'uncommon', 8000, 7, 4),
   gun('candy_carbine', 'uncommon', 40000, 12, 5),

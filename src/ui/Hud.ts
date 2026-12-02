@@ -32,6 +32,7 @@ export class Hud {
   private readonly panels: HTMLElement[];
   private bannerTimer = 0;
   private toastTimer = 0;
+  private readonly notes: HTMLElement;
   onShop: (() => void) | null = null;
   onDex: (() => void) | null = null;
   onPen: (() => void) | null = null;
@@ -76,10 +77,11 @@ export class Hud {
     this.leave.hidden = true;
     this.banner = el('div', 'h-banner');
     this.toastEl = el('div', 'h-toast');
+    this.notes = el('div', 'h-notes');
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.hint);
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
@@ -109,6 +111,27 @@ export class Hud {
     this.banner.classList.add('on');
     clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('on'), ms);
+  }
+
+  /**
+   * 오른쪽 아래 알림 카드 (참고작 이벤트 카드 모양: 어두운 둥근 판 + 노란 제목 + 흰 본문). 버튼이 있으면 누르면 onAction.
+   * 쌓이면 위로 올라가고 3개까지. 방치 보상·업그레이드 가능 알림에 씀.
+   */
+  notify(o: { icon?: IconName; title: string; body: string; action?: string; onAction?: () => void; ms?: number }): void {
+    const card = el('div', 'h-note ui-on');
+    if (o.icon) { const ic = icon(o.icon); ic.classList.add('h-note-ico'); card.append(ic); }
+    const txt = el('div', 'h-note-txt');
+    txt.append(el('div', 'h-note-title outline', o.title), el('div', 'h-note-body outline', o.body));
+    card.append(txt);
+    const close = (): void => { card.classList.remove('on'); window.setTimeout(() => card.remove(), 300); };
+    if (o.action && o.onAction) {
+      const b = button(o.action, () => { o.onAction!(); close(); }, 'btn green h-note-btn');
+      card.append(b);
+    }
+    this.notes.prepend(card);
+    while (this.notes.children.length > 3) this.notes.lastElementChild!.remove();
+    requestAnimationFrame(() => card.classList.add('on'));
+    window.setTimeout(close, o.ms ?? 4500);
   }
 
   toast(text: string, ms = 1800): void {

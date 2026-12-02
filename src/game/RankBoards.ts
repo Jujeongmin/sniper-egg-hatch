@@ -24,16 +24,16 @@ export class RankBoards {
     const posts = new BrickBatch();
     const geo = new THREE.PlaneGeometry(5, 6.2);
     KINDS.forEach((kind, i) => {
-      // 광장 왼쪽에 나란히, 길(+x) 쪽을 봄
-      const x = -13, z = -11 - i * 5.6;
-      for (const dz of [-2.2, 2.2]) for (let k = 0; k < 9; k++) posts.add('round-1x1', x - 0.2, k * BRICK_H, z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
+      // 참고작: 광장 오른쪽 구석 언덕 벽에 나란히 붙어 광장(−x) 쪽을 봄 (총 상점 뒤)
+      const x = 30.6, z = -10.5 - i * 5.4;
+      for (const dz of [-2.2, 2.2]) for (let k = 0; k < 9; k++) posts.add('round-1x1', x + 0.2, k * BRICK_H, z + dz, PALETTE.woodDark, 0, BUILD_SCALE);
       const canvas = document.createElement('canvas');
       canvas.width = 400; canvas.height = 496;
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
       mesh.position.set(x, 3.6, z);
-      mesh.rotation.y = Math.PI / 2;
+      mesh.rotation.y = -Math.PI / 2;
       app.base.root.add(mesh);
       this.boards.push({ kind, canvas, tex });
     });

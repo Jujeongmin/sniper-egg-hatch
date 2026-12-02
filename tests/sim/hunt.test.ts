@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { animalById, ZONES } from '../../src/sim/content.ts';
 import { maxShotDistance } from '../../src/sim/econ.ts';
-import { checkShot, EPOCH_MS, fieldAt, fieldAtInto, luckMult, rollCatch, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
+import { checkShot, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
 import { mulberry32 } from '../../src/sim/rng.ts';
 
 test('fieldAt is deterministic', () => assert.deepEqual(fieldAt(123, 3, 45_000), fieldAt(123, 3, 45_000)));
@@ -31,11 +31,18 @@ test('animals move over time', () => {
   assert.ok(a.x !== b.x || a.z !== b.z);
 });
 test('new epoch brings new fids', () => assert.notEqual(fieldAt(5, 1, 0)[0]!.fid, fieldAt(5, 1, EPOCH_MS)[0]!.fid));
-test('luckMult grows with distance', () => {
-  assert.equal(luckMult(20), 1);
-  assert.ok(luckMult(1420) >= 30);
-  let prev = 0;
-  for (let d = 20; d <= 2100; d += 10) { const l = luckMult(d); assert.ok(l >= prev); prev = l; }
+test('rollDice: luck is the product of two gold dice and one white die', () => {
+  let r = 7;
+  const rng = (): number => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  let sum = 0;
+  for (let i = 0; i < 4000; i++) {
+    const { dice, luck } = rollDice(rng);
+    assert.ok(GOLD_DIE.includes(dice[0]) && GOLD_DIE.includes(dice[1]) && WHITE_DIE.includes(dice[2]));
+    assert.equal(luck, dice[0] * dice[1] * dice[2]);
+    sum += luck;
+  }
+  const avg = sum / 4000;
+  assert.ok(avg > 9 && avg < 15, `avg ${avg}`);
 });
 function goldRate(luck: number, n: number): number {
   const r = mulberry32(77);

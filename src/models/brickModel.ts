@@ -361,6 +361,7 @@ export function makeGun(id: string, kit: Record<BrickName, KitModel>): THREE.Mes
   gunMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
   const mesh = new THREE.Mesh(gunGeometry(id, kit), gunMaterial);
   mesh.castShadow = true;
+  mesh.userData.gunId = id;
   return mesh;
 }
 

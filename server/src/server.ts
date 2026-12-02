@@ -7,7 +7,7 @@ import {
   accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap,
   type EconResult,
 } from '../../src/sim/econ.ts';
-import { checkShot, luckMult, rollCatch, type RangeSession } from '../../src/sim/hunt.ts';
+import { checkShot, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
@@ -16,7 +16,7 @@ import { checkNickname } from '../../src/net/shared/nickFilter.ts';
 import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
-type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; distance: number; state: GameState };
+type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: [number, number, number]; distance: number; state: GameState };
 interface Stored {
   save?: unknown;
   trainAt?: number;
@@ -114,12 +114,13 @@ export class Server {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
       const c = checkShot(sess, fid, t, now, s.range);
       if (!c.ok) return { out: { ok: false, reason: c.reason, state: s } };
-      const luck = luckMult(c.distance);
-      const roll = rollCatch(mulberry32(hashSeed(sess.seed, shotId, now)), c.animal.species, luck);
+      const rng = mulberry32(hashSeed(sess.seed, shotId, now));
+      const { dice, luck } = rollDice(rng);
+      const roll = rollCatch(rng, c.animal.species, luck);
       let next = placeCatch(s, roll.slot);
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
-      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, distance: c.distance };
+      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, distance: c.distance };
       fresh = true;
       return { out: { ...result, state: next }, save: next, extra: { lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });

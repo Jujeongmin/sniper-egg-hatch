@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { LoadedModel } from '../assets/loadAssets';
 import type { CharacterId } from '../config/characters';
-import { SNIPER_MOUNT, type WeaponMount } from '../config/weapons';
+import { PISTOL_MOUNT, SNIPER_MOUNT, type WeaponMount } from '../config/weapons';
+import { GUNS } from '../sim/content.ts';
 import { PlayerAvatar, type AvatarFrame } from './PlayerAvatar';
 
 const RUN_FROM = 4.5;
@@ -111,10 +112,16 @@ export function brickGunMount(gun: THREE.Object3D): WeaponMount {
     if (z >= gz + 0.2 && z <= gz + 0.36) under = Math.min(under, p.getY(i));
   }
   if (!Number.isFinite(under)) under = gy + 0.05;
-  const ballR = FIST_R / SNIPER_MOUNT.scale;
+  const oneHand = GUNS.find((g) => g.model === gun.userData.gunId)?.hands === 1;
+  const base = oneHand ? PISTOL_MOUNT : SNIPER_MOUNT;
+  const scale = oneHand ? 0.4 : SNIPER_MOUNT.scale;
+  const ballR = FIST_R / scale;
   const m: WeaponMount = {
-    ...SNIPER_MOUNT,
-    fitAs: 'sniper',
+    ...base,
+    scale,
+    fitAs: oneHand ? 'pistol' : 'sniper',
+    // 권총은 한 손 (참고작: 오른팔로만 들고 다니고 쏨)
+    leftHandIk: !oneHand,
     rightGrip: [gx - halfW - ballR * 0.25, gy, gz],
     supportGrip: [0, under - ballR * 0.6, gz + 0.28],
     muzzle: [0, (maxY + minY) / 2 + (maxY - minY) * 0.2, 0.5],

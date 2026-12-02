@@ -62,7 +62,8 @@ export const PLOT_LOCAL = {
   /** 울타리: 브릭 길이의 정확한 배수 + 모서리 한 칸 (fenceBricks) → 틈·겹침 없이 모서리 기둥에서 맞물림 */
   pen: { x: -3.5, z: 0.5, hx: (FENCE_NX * FENCE_LEN + FENCE_STUD) / 2, hz: (FENCE_NZ * FENCE_LEN + FENCE_STUD) / 2 },
   /** 훈련 표적 (자리 안쪽), 앉는 자리는 길 쪽으로 TRAIN_SEAT만큼 (길에서 보면 내 등 너머로 표적이 보임) */
-  dummy: { x: 3.4, z: -5.9 },
+  // 표적: 울타리에서 떨어진 길 쪽 빈 땅. 자리(점선 원)는 표적 −z 5m, 사격장(+z) 쪽으로 쏨
+  dummy: { x: 8, z: -1 },
   signs: [{ x: 4.2, z: 3.6 }, { x: 4.2, z: -2.6 }],
   spawn: { x: 6.5, z: 2 },
 } as const;
@@ -92,7 +93,8 @@ function layoutFor(i: number): BaseLayout {
     spawn: { x: 0, z: PLOTS[i]!.z - 2 },
     pen: { x: pen.x, z: pen.z, hx: PLOT_LOCAL.pen.hx, hz: PLOT_LOCAL.pen.hz },
     signs: PLOT_LOCAL.signs.map((s) => plotFeature(i, s.x, s.z)),
-    dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: PLOTS[i]!.side === -1 ? 1 : -1, dz: 0 },
+    // 참고작: 표적 뒤에 서서 사격장(+z) 쪽으로 쏨 → 자리 = 표적 −z 쪽, 표적은 +z로 물러남
+    dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: 0, dz: -1 },
     /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
     gate: { x: 0, z: -7.6, reach: 12 },
     shop: { x: 11, z: -15, reach: 3.4 },

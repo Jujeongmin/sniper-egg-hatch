@@ -9,7 +9,7 @@ import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, speciesScale, typ
 import type { ShootOk } from '../net/Api';
 import { animalById, ZONES } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
-import { luckMult, type FieldAnimal } from '../sim/hunt.ts';
+import type { FieldAnimal } from '../sim/hunt.ts';
 import { formatNum } from '../sim/format.ts';
 import { el, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -58,6 +58,7 @@ export class Reveal {
   private clickResolve: (() => void) | null = null;
   private flight: { from: THREE.Vector3; to: THREE.Vector3; dir: THREE.Vector3; t: number; dur: number; dist: number; zone: number; luck: number; maxLuck: number } | null = null;
   private readonly zoneTag: HTMLElement;
+  private readonly dieMul: HTMLElement[];
 
   constructor(app: GameApp) {
     this.app = app;
@@ -70,8 +71,16 @@ export class Reveal {
     this.luckText = el('span');
     this.luck.append(icon('star'), this.luckText, icon('star'));
     this.dice = el('div', 'rv-dice');
-    this.dieEls = [el('div', 'die y'), el('div', 'die n')];
-    for (const d of this.dieEls) { for (let i = 0; i < 9; i++) d.append(el('i')); this.dice.append(d); }
+    // 참고작: 금 주사위 둘 + 흰 주사위 하나. 멈추면 각 주사위 위에 배율(xN)이 튀어나오고 위 행운 숫자에 곱해짐
+    this.dieEls = [el('div', 'die y'), el('div', 'die y'), el('div', 'die w')];
+    this.dieMul = [];
+    for (const d of this.dieEls) {
+      for (let i = 0; i < 9; i++) d.append(el('i'));
+      const m = el('b', 'die-mul outline');
+      d.append(m);
+      this.dieMul.push(m);
+      this.dice.append(d);
+    }
     this.slash = el('div', 'rv-slash');
     this.odds = el('div', 'rv-odds outline');
     this.size = el('div', 'rv-size outline');
@@ -124,20 +133,35 @@ export class Reveal {
     this.show(this.luck, true);
     this.show(this.dice, true);
     this.show(this.slash, true);
+    const dice = r.dice ?? [r.luck, 1, 1];
+    for (const m of this.dieMul) m.classList.remove('on');
     for (const d of this.dieEls) d.classList.add('roll');
-    const spinT = window.setInterval(() => { for (const d of this.dieEls) this.setDie(d, 1 + Math.floor(Math.random() * 6)); }, 70);
-    await wait(800);
+    const spinT = window.setInterval(() => { for (const d of this.dieEls) if (d.classList.contains('roll')) this.setDie(d, 1 + Math.floor(Math.random() * 6)); }, 70);
+    await wait(650);
+    // 하나씩 멈추며 배율을 곱해 감: 행운 x1 → x3 → x6 → x12
+    let acc = 1;
+    for (let i = 0; i < 3; i++) {
+      const v = dice[i]!;
+      const d = this.dieEls[i]!;
+      d.classList.remove('roll');
+      this.setDie(d, Math.min(6, Math.max(1, v)));
+      if (v > 1) {
+        acc *= v;
+        setText(this.dieMul[i]!, `x${v}`);
+        this.dieMul[i]!.classList.add('on');
+        setText(this.luckText, t('reveal.luck', { n: acc }));
+        this.luck.classList.remove('tick'); void this.luck.offsetWidth; this.luck.classList.add('tick');
+      }
+      await wait(330);
+    }
     clearInterval(spinT);
-    for (const d of this.dieEls) d.classList.remove('roll');
-    this.setDie(this.dieEls[0]!, 1 + Math.floor(Math.random() * 6));
-    this.setDie(this.dieEls[1]!, 1 + Math.floor(Math.random() * 6));
-    await wait(250);
+    setText(this.luckText, t('reveal.luck', { n: r.luck }));
+    await wait(350);
     this.show(this.dice, false);
     this.show(this.slash, false);
     // 2) 탄환 비행: 카메라가 탄환 뒤에 붙어 날아감. 날아간 거리만큼 행운이 오르고, 지역 경계마다 지역 이름이 바뀜
     const look = new THREE.Vector3(hit.x, RANGE_Y + 1.1, hit.z);
     const dir = look.clone().sub(from).normalize();
-    const fit = RANGE_ANIMAL_SCALE * sizeScale;
     const flightMs = Math.min(2600, 700 + r.distance * 1.4);
     this.flight = { from: from.clone(), to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
     this.cam = null;
@@ -152,8 +176,12 @@ export class Reveal {
     this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
-    const stop = look.clone().addScaledVector(dir, -(6 + fit * 3.2)).setY(RANGE_Y + 1.4 + fit * 0.9);
-    this.cam = { from: this.app.stage.camera.position.clone(), to: stop, look, t: 0, dur: 0.35 };
+    // 참고작: 알이 화면 가운데에 크게 (화면 높이의 절반쯤). 알 높이 H에 맞춰 거리·높이를 정함 (fov 62 기준 거리 ≈ 2.7H, 위에 1/N 글자 자리)
+    const eggH = 0.86 * RANGE_ANIMAL_SCALE * sizeScale * ANIMAL_WORLD_SCALE * 0.75;
+    const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    const stop = this.at.clone().addScaledVector(flat, -Math.max(3, eggH * 2.7)).setY(this.at.y + eggH * 0.7);
+    const eggLook = new THREE.Vector3(this.at.x, this.at.y + eggH * 0.5, this.at.z);
+    this.cam = { from: this.app.stage.camera.position.clone(), to: stop, look: eggLook, t: 0, dur: 0.35 };
     await wait(380);
     // 3) 알 + 1/N + 크기
     this.animalScale = RANGE_ANIMAL_SCALE * sizeScale;
@@ -165,7 +193,6 @@ export class Reveal {
     this.egg.rotation.set(0, 0, 0);
     this.egg.visible = true;
     this.eggShake = 0;
-    this.cam.look.set(this.at.x, this.at.y + eggScale * 0.45, this.at.z);
     this.show(this.luck, false);
     this.show(this.odds, true);
     this.odds.style.color = rarityColor;
@@ -240,13 +267,8 @@ export class Reveal {
     cam.position.y += 0.7;
     cam.lookAt(this.bullet.position.x + f.dir.x * 6, this.bullet.position.y + f.dir.y * 6, this.bullet.position.z + f.dir.z * 6);
     if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
+    // 행운은 주사위에서 정해져 비행 중엔 그대로 (참고작). 거리는 지역 이름만 바꿈
     const traveled = f.dist * e;
-    const luck = Math.min(f.maxLuck, luckMult(traveled));
-    if (luck !== f.luck) {
-      f.luck = luck;
-      setText(this.luckText, t('reveal.luck', { n: luck }));
-      this.luck.classList.remove('tick'); void this.luck.offsetWidth; this.luck.classList.add('tick');
-    }
     const zi = ZONES.findIndex((z) => traveled >= z.distFrom && traveled < z.distTo);
     if (zi >= 0 && zi !== f.zone) {
       f.zone = zi;

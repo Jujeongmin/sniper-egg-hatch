@@ -139,7 +139,8 @@ export class GameApp {
     this.cam.snapTo(this.yaw + Math.PI);
     this.cam.pitch = BASE_PITCH;
     this.cam.lookUp = BASE_LOOKUP;
-    if (loaded.offlineGained >= 1) this.hud.showBanner(t('hud.offline', { n: formatNum(loaded.offlineGained) }), 3500);
+    // 방치 보상: 오른쪽 아래 알림 카드 (참고작 토스트)
+    if (loaded.offlineGained >= 1) this.hud.notify({ icon: 'coin', title: t('idle.title'), body: t('hud.offline', { n: formatNum(loaded.offlineGained) }), ms: 6000 });
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
@@ -473,16 +474,17 @@ export class GameApp {
   enterTraining(): void {
     if (this.training) return;
     this.training = true;
-    this.base.setTraining(true);
+    // 참고작: 두 손 총이면 책상이 솟고, 한 손 권총이면 표적만 물러남
+    this.base.setTraining(true, GUNS[this.state.gun]?.hands !== 1);
     // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
-    // 어깨 너머: 자리 뒤(길 쪽)로 4.4m, 옆으로 2.2m, 표적이 물러난 자리를 봄
+    // 어깨 너머 (참고작 구도): 자리 바로 뒤 2.4m, 왼쪽 1m, 머리 조금 위 → 캐릭터는 화면 오른쪽 아래, 표적과 사격장이 가운데
     const sideX = -d.dz, sideZ = d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 4.4 + sideX * 2.2, 3.0, seat.z + d.dz * 4.4 + sideZ * 2.2),
-      look: new THREE.Vector3(d.x - d.dx * 3, 1.7, d.z - d.dz * 3),
+      pos: new THREE.Vector3(seat.x + d.dx * 2.4 + sideX * 1.0, 2.0, seat.z + d.dz * 2.4 + sideZ * 1.0),
+      look: new THREE.Vector3(d.x - d.dx * 6, 1.0, d.z - d.dz * 6),
       fov: 46,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);

@@ -43,6 +43,11 @@ export class PenView {
   private fence: THREE.Group | null = null;
   private fenceTier = -1;
   private busy = false;
+  /** 표지판 가격·살 수 있음 (돈이 늘어 살 수 있게 되면 초록으로 다시 그리고 알림 카드) */
+  private readonly signPrice: Array<number | null> = [null, null];
+  private readonly signTitle: string[] = ['', ''];
+  private readonly canAfford: boolean[] = [false, false];
+  private readonly notified = new Set<string>();
   /** 아직 안고 오는 중인 칸 (울타리에 안 그림) */
   private carryIndex = -1;
   private readonly ray = new THREE.Raycaster();
@@ -105,13 +110,41 @@ export class PenView {
       w.tag.innerHTML = `<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
     }
     const capMax = s.penCap >= PEN_CAP_MAX, fenceMax = s.fenceTier >= FENCE_TIER_MAX;
-    this.drawSign(this.signs[0]!, 'paw', capMax ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`, capMax ? null : penCapCost(s.penCap));
-    this.drawSign(this.signs[1]!, null, fenceMax ? t(`fence.${s.fenceTier}`) : `${t(`fence.${s.fenceTier}`)} > ${t(`fence.${s.fenceTier + 1}`)}`, fenceMax ? null : fenceTierCost(s.fenceTier));
+    this.signTitle[0] = capMax ? `${s.penCap}` : `${s.penCap} > ${s.penCap + 1}`;
+    this.signPrice[0] = capMax ? null : penCapCost(s.penCap);
+    this.signTitle[1] = fenceMax ? t(`fence.${s.fenceTier}`) : `${t(`fence.${s.fenceTier}`)} > ${t(`fence.${s.fenceTier + 1}`)}`;
+    this.signPrice[1] = fenceMax ? null : fenceTierCost(s.fenceTier);
+    for (let i = 0; i < 2; i++) this.redrawSign(i);
     if (s.fenceTier !== this.fenceTier) this.buildFence(s.fenceTier);
   }
 
-  /** 나무 판 + 제목(흰 외곽선 글자) + 빨간 가격 버튼 (참고작 표지판 구성, 그림은 새로) */
-  private drawSign(sign: Sign, ico: 'paw' | null, title: string, price: number | null): void {
+  private redrawSign(i: number): void {
+    const p = this.signPrice[i]!;
+    this.canAfford[i] = p !== null && this.app.displayCoins >= p;
+    this.drawSign(this.signs[i]!, i === 0 ? 'paw' : null, this.signTitle[i]!, p, this.canAfford[i]!);
+  }
+
+  /** 돈이 늘어 표지판을 살 수 있게 됐는지 (매 프레임, 바뀔 때만 다시 그림). 새로 살 수 있게 되면 알림 카드 한 번 */
+  private checkAfford(): void {
+    for (let i = 0; i < 2; i++) {
+      const p = this.signPrice[i];
+      const now = p !== null && this.app.displayCoins >= p;
+      if (now === this.canAfford[i]) continue;
+      this.redrawSign(i);
+      const key = `${i}:${p}`;
+      if (now && p !== null && !this.notified.has(key) && this.app.place === 'base') {
+        this.notified.add(key);
+        const kind: SignKind = i === 0 ? 'cap' : 'fence';
+        this.app.hud.notify({
+          icon: i === 0 ? 'heart' : 'star', title: t('up.ready'), body: `${t(i === 0 ? 'up.cap' : 'up.fence')}  ${this.signTitle[i]}`,
+          action: `${formatNum(p)}`, onAction: () => this.buy(kind), ms: 7000,
+        });
+      }
+    }
+  }
+
+  /** 나무 판 + 제목(흰 외곽선 글자) + 가격 버튼 (살 수 있으면 초록, 모자라면 빨강: 참고작 표지판 구성, 그림은 새로) */
+  private drawSign(sign: Sign, ico: 'paw' | null, title: string, price: number | null, afford = false): void {
     const c = sign.canvas, g = c.getContext('2d')!;
     const W = c.width, H = c.height;
     g.clearRect(0, 0, W, H);
@@ -140,8 +173,8 @@ export class PenView {
     g.fillText(title, tx, 92, W - 70);
     // 가격 버튼
     round(96, 166, W - 192, 92, 22);
-    g.fillStyle = price === null ? '#8a93ab' : '#e2445c'; g.fill();
-    g.lineWidth = 6; g.strokeStyle = price === null ? '#5d6680' : '#9d1f33'; g.stroke();
+    g.fillStyle = price === null ? '#8a93ab' : afford ? '#4cc94a' : '#e2445c'; g.fill();
+    g.lineWidth = 6; g.strokeStyle = price === null ? '#5d6680' : afford ? '#23781f' : '#9d1f33'; g.stroke();
     const label = price === null ? t('pen.max') : formatNum(price);
     g.font = `56px ${fontFamily}`;
     let lx = W / 2;
@@ -224,6 +257,7 @@ export class PenView {
     const visible = app.place === 'base';
     this.tagLayer.hidden = !visible;
     if (!visible) return;
+    this.checkAfford();
     const cam = app.stage.camera;
     const W = innerWidth, H = innerHeight;
     for (let wi = 0; wi < this.walkers.length; wi++) {

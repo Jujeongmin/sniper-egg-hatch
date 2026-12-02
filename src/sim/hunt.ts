@@ -78,9 +78,17 @@ export function fieldAt(seed: number, maxZone: number, tMs: number): FieldAnimal
   return out;
 }
 
-/** 멀리 쏠수록 큰 행운 배율 (20m → x1, 1300m → x33) */
-export function luckMult(distance: number): number {
-  return Math.max(1, Math.round(1 + (distance - 20) / 40));
+/**
+ * 행운 주사위 (참고작: 쏘면 금 주사위 둘 + 흰 주사위 하나를 굴려 나온 배율을 곱한 값이 행운).
+ * 행운이 클수록 큰 크기·금/무지개 변이가 잘 나옴 (rollCatch). 거리는 행운이 아니라 어느 지역 동물을 맞히는지만 정함.
+ * 기댓값 ≈ 2.67 × 2.67 × 1.67 ≈ x12, 최대 x75.
+ */
+export const GOLD_DIE: readonly number[] = [1, 2, 2, 3, 3, 5];
+export const WHITE_DIE: readonly number[] = [1, 1, 1, 2, 2, 3];
+export function rollDice(rng: () => number): { dice: [number, number, number]; luck: number } {
+  const face = (d: readonly number[]): number => d[Math.min(d.length - 1, Math.floor(rng() * d.length))]!;
+  const dice: [number, number, number] = [face(GOLD_DIE), face(GOLD_DIE), face(WHITE_DIE)];
+  return { dice, luck: dice[0] * dice[1] * dice[2] };
 }
 
 function pickWeighted<K extends string>(ids: readonly K[], table: Record<K, { weight: number }>, luck: number, r: number): K {

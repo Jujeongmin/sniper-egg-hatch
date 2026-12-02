@@ -105,15 +105,15 @@ function gun(id: string, fn: (g: G) => void): void { ids.push(id); designs.push(
 
 // 1. 코르크 뽕총: 나무 장난감 총, 빨간 코르크 마개 + 끈
 gun('cork_popper', (g) => {
-  frame(g, { body: '#d9a066', dark: '#8b5a2b', accent: '#f2c48d', wood: '#b9773d', barrel: 4, barrelColor: '#c68b59', barrelS: 0.75, muzzle: '#e63946', muzzleS: 1, stock: 'wood', stockLen: 4, mag: 'none', scope: null });
-  g.b('round-1x1', 0, 0, -6.5, '#ff6b6b', { s: 0.7 });
-  g.rod(-3, -5, -1, '#fffaf0', 0.3);
+  // 한 손 권총 (참고작 첫 총처럼): 짧은 총열, 개머리판 없음
+  frame(g, { body: '#d9a066', dark: '#8b5a2b', accent: '#f2c48d', barrel: 2, barrelColor: '#c68b59', barrelS: 0.8, muzzle: '#e63946', muzzleS: 1, stock: 'none', mag: 'none', scope: null });
+  g.b('round-1x1', 0, 3, 1.5, '#ff6b6b', { s: 0.5 });
 });
 // 2. 완두콩 총: 초록 꼬투리 총열 + 콩알 줄
 gun('pea_shooter', (g) => {
-  frame(g, { body: '#55a630', dark: '#2b6b1f', accent: '#aacc00', grip: '#8b5a2b', barrel: 5, barrelColor: (i) => (i % 2 ? '#80b918' : '#55a630'), barrelS: 0.8, muzzle: '#2b9348', stock: 'solid', stockLen: 4, mag: 'box', magColor: '#2b9348', scope: null });
-  for (let i = 0; i < 4; i++) g.b('round-1x1', 0, 3, -1.5 - i, '#b5e48c', { s: 0.5 });
-  g.b('plate-1x2', 0.5, 3, 2.5, '#2b9348', { rot: 0, s: 0.6 });
+  // 한 손 권총 (리볼버 느낌: 콩알 실린더)
+  frame(g, { body: '#55a630', dark: '#2b6b1f', accent: '#aacc00', grip: '#8b5a2b', barrel: 3, barrelColor: (i) => (i % 2 ? '#80b918' : '#55a630'), barrelS: 0.8, muzzle: '#2b9348', stock: 'none', mag: 'none', scope: null });
+  for (let i = 0; i < 3; i++) g.b('round-1x1', 0, 3, 0.5 - i, '#b5e48c', { s: 0.5 });
 });
 // 3. 비눗방울 소총: 파란 몸 + 위 물탱크 + 비눗방울
 gun('bubble_rifle', (g) => {
