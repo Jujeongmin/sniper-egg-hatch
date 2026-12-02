@@ -103,7 +103,8 @@ function layoutFor(i: number): BaseLayout {
     // 참고작: 표적 뒤에 서서 사격장(+z) 쪽으로 쏨 → 자리 = 표적 −z 쪽, 표적은 +z로 물러남
     dummy: { x: dummy.x, z: dummy.z, reach: 6, seat: 5, dx: 0, dz: -1 },
     /** 사격 시작: 가장자리 노란 선 앞 (x는 협곡 폭 안) */
-    gate: { x: 0, z: -7.6, reach: 18 },
+    // 체크 띠(EDGE_Z − 3.2 ~ EDGE_Z)에 발을 들이면 바로 사격 시작
+    gate: { x: 0, z: EDGE_Z - 3.2, reach: 18 },
     shop: { x: 9.6, z: -15, reach: 1.7 },
     // 동물 팔기: 입구 왼쪽 앞 (총 상점과 마주 봄)
     sell: { x: -9.6, z: -15, reach: 1.7 },
