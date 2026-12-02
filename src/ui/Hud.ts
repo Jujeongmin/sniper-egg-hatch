@@ -169,6 +169,15 @@ export class Hud {
     this.lucky.classList.toggle('soon', n <= 3);
   }
 
+  /** 코인 숫자가 톡 튐 (동전이 들어올 때) */
+  bumpCoins(): void {
+    const c = this.coins.parentElement;
+    if (!c) return;
+    c.classList.remove('bump');
+    void c.offsetWidth;
+    c.classList.add('bump');
+  }
+
   setHotbarGun(url: string): void {
     if (url && this.hotGun.src !== url) this.hotGun.src = url;
   }

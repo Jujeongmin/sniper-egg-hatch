@@ -64,7 +64,8 @@ function build(id: string): THREE.Group {
   switch (id) {
     case 'cork_popper': {
       add(new THREE.CylinderGeometry(0.1, 0.075, 0.22, 20), std('#c98d55', { roughness: 0.9 }));
-      add(new THREE.CylinderGeometry(0.105, 0.105, 0.02, 20), std('#a8703f', { roughness: 0.9 }), 0.1);
+      // 고리는 코르크 윗면보다 살짝 아래 (윗면과 같은 높이면 일렁임)
+      add(new THREE.CylinderGeometry(0.105, 0.105, 0.02, 20), std('#a8703f', { roughness: 0.9 }), 0.085);
       break;
     }
     case 'pea_shooter': {

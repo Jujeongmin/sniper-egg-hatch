@@ -121,7 +121,8 @@ export class BulletTrail {
   /** 총알을 at·dir로 두고 꼬리를 따라 그림 */
   update(dt: number, at: THREE.Vector3, dir: THREE.Vector3, cam: THREE.Vector3): void {
     for (let i = N - 1; i > 0; i--) this.hist[i]!.lerp(this.hist[i - 1]!, 0.55);
-    this.hist[0]!.copy(at);
+    // 꼬리 시작 = 총알 뒤 0.22m (총알 모델과 겹쳐 깜빡이지 않게)
+    this.hist[0]!.copy(at).addScaledVector(dir, -0.22);
     this.bullet.position.copy(at);
     this.bullet.lookAt(at.x + dir.x, at.y + dir.y, at.z + dir.z);
     this.bullet.rotateX(Math.PI / 2);

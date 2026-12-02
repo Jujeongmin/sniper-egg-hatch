@@ -441,8 +441,11 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .dex-pct { color: #7ef06a; }
 
 /* 첫 안내: 위 한 줄 + 갈 곳 위 노란 화살표 (통통) */
-.tut-bar { position: absolute; left: 50%; top: 21vh; transform: translateX(-50%); background: rgba(20,24,40,.82); border: .35vh solid #ffd34d; border-radius: 1.6vh; padding: .8vh 2vh; font-size: 2.6vh; color: #fff; white-space: nowrap; pointer-events: none; }
+/* 안내 한 줄은 아래 가운데 (핫바 위): 위쪽 사거리·알림 카드·LUCKY 배지를 가리지 않게 */
+.tut-bar { position: absolute; left: 50%; bottom: 11.5vh; transform: translateX(-50%); background: rgba(20,24,40,.82); border: .3vh solid #ffd34d; border-radius: 1.4vh; padding: .6vh 1.6vh; font-size: 2.2vh; color: #fff; white-space: nowrap; pointer-events: none; }
 .tut-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .tut-arrow::before { content: ''; position: absolute; left: -3vh; top: -7vh; border-left: 3vh solid transparent; border-right: 3vh solid transparent; border-top: 4.6vh solid #ffd34d; filter: drop-shadow(0 .4vh 0 #9a6a00) drop-shadow(0 0 .2vh #1b2036); animation: tut-bob .8s ease-in-out infinite; }
 @keyframes tut-bob { 50% { transform: translateY(-1.6vh); } }
 .pen-tag .mu { color: #ffd34d; font-size: .85em; }
+.bump { animation: coin-bump .18s ease-out; }
+@keyframes coin-bump { 50% { transform: scale(1.18); } }

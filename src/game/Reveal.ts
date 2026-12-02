@@ -210,15 +210,15 @@ export class Reveal {
     app.yaw = Math.atan2(dir.x, dir.z);
     const body = new THREE.Vector3(0, 0.8, from.z - 0.9);
     // 옆에서 정면으로 (캐릭터 가슴~총구 사이를 봄: 좁은 화면에서도 캐릭터가 안 잘리게)
-    this.cam = { from: body.clone().addScaledVector(side, 3.0).addScaledVector(dir, 0.2).setY(1.0), to: body.clone().addScaledVector(side, 2.7).addScaledVector(dir, 0.45).setY(0.95), look: body.clone().addScaledVector(dir, 0.45), t: 0, dur: 0.5 };
+    this.cam = { from: body.clone().addScaledVector(side, 3.0).addScaledVector(dir, 0.2).setY(1.0), to: body.clone().addScaledVector(side, 2.7).addScaledVector(dir, 0.45).setY(0.95), look: body.clone().addScaledVector(dir, 0.45), t: 0, dur: 0.9 };
     this.bullet.visible = false;
-    await wait(60);
+    // 조준하는 모습을 잠깐 보여 주고 → 쏨 (총구 불꽃 + 반동). 화면 전체를 하얗게 덮지 않음 (캐릭터가 가려졌음)
+    await wait(350);
     app.avatar.getMuzzle(_mz);
-    app.fx.fire(_mz, _mz.clone().addScaledVector(dir, 5), { shardColor: '#ffffff', flashSize: 1.6 });
-    this.flash.classList.add('on');
-    requestAnimationFrame(() => this.flash.classList.remove('on'));
-    app.director.kick(0.8);
-    await wait(480);
+    app.fx.fire(_mz, _mz.clone().addScaledVector(dir, 5), { flashSize: 1.4 });
+    app.kick = 1;
+    app.director.kick(0.6);
+    await wait(550);
     app.avatar.root.visible = false;
     // 멈춘 총알·주사위 동안은 사냥터 동물을 숨김 (날아갈 때 다시)
     setField?.(false);

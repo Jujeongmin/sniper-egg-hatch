@@ -69,7 +69,8 @@ export class GameApp {
   readonly velocity = new THREE.Vector3();
   /** 0 = +z (사냥터 입구 쪽) */
   yaw = 0;
-  private kick = 0;
+  /** 사격 반동 (연출에서도 씀) */
+  kick = 0;
   /** 아직 서버에 안 보낸 훈련 클릭 / 보내는 중인 클릭 */
   private pendingClicks = 0;
   /** 훈련 x2가 끝나는 시각 (서버가 준 값, 내 시계 기준으로 변환) */
@@ -261,7 +262,8 @@ export class GameApp {
     if (this.place === 'transition' || this.place === 'reveal') {
       // 연출 중(입장·포획 공개)에도 캐릭터는 숨 쉬고 서 있음 (카메라는 연출이 잡음)
       this.velocity.set(0, 0, 0);
-      this.avatar.update(dt, this.pos, this.yaw, this.velocity);
+      this.kick = Math.max(0, this.kick - dt * 6);
+      this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.08);
       if (this.tossGun) this.updateToss(dt);
       return;
     }
@@ -294,8 +296,8 @@ export class GameApp {
     if (nearDummy && !this.training) this.hud.hint.textContent = t('train.enter');
     const m = this.training ? { x: 0, y: 0 } : this.controls.move();
     if (this.training && !this.walkTo) {
-      const k = this.controls.move();
-      if (Math.abs(k.x) + Math.abs(k.y) > 0.5) this.leaveTraining();
+      // 훈련은 나가기 버튼으로만 끝남 (움직이는 키로는 안 나감, 사용자 2026-12-02)
+      this.controls.move();
     }
     if (this.walkTo) {
       // 자리로 걸어감 (훈련 입장 연출)
