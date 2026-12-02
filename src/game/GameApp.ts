@@ -1,30 +1,65 @@
 import * as THREE from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
-import { loadSavedCharacter, type CharacterId } from '../config/characters';
+import { asCharacterId, type CharacterId } from '../config/characters';
 import { Controls } from '../core/Controls';
 import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
+import { t } from '../i18n/i18n';
+import { AnimalCrowd, hasGunModel, makeGun } from '../models/brickModel';
+import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
-import { BrickBatch, loadBricks, type BrickName, type KitModel } from '../world/kit';
+import { GUNS, ZONES } from '../sim/content.ts';
+import { incomePerSec, maxZoneFor, TRAIN_MAX_CPS } from '../sim/econ.ts';
+import { formatNum } from '../sim/format.ts';
+import type { GameState } from '../sim/state.ts';
+import { FloatText } from '../ui/FloatText';
+import { Hud } from '../ui/Hud';
+import { loadBricks, type BrickName, type KitModel } from '../world/kit';
+import { BaseScene } from './BaseScene';
+import { BASE_LAYOUT as L } from './layout';
 
 const WALK_SPEED = 7;
+const TRAIN_FLUSH_MS = 1000;
 const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
+const _v = new THREE.Vector3();
 
-/** 게임 전체: 무대, 입력, 플레이어. 씬(기지·사격장)은 이후 작업에서 붙음 */
+export type Place = 'base' | 'range' | 'reveal';
+
+/** 게임 전체: 무대, 입력, 플레이어, 서버 상태, 기지. 사격장·연출·창은 place와 훅으로 붙음 */
 export class GameApp {
   readonly stage: Stage3D;
   readonly controls: Controls;
   readonly cam: FollowCamera;
   readonly ui: HTMLElement;
+  readonly api = new Api();
   kit!: Record<BrickName, KitModel>;
   avatar!: HuntAvatar;
-  char: CharacterId = loadSavedCharacter() ?? 'blue';
-  readonly pos = new THREE.Vector3();
+  base!: BaseScene;
+  hud!: Hud;
+  floats!: FloatText;
+  /** 기지 울타리 동물 등 (사격장은 자기 무리를 따로 가짐) */
+  baseCrowd!: AnimalCrowd;
+  state!: GameState;
+  /** state를 받은 내 시각 (코인 표시 보간) */
+  private stateAt = 0;
+  place: Place = 'base';
+  readonly pos = new THREE.Vector3(L.spawn.x, 0, L.spawn.z);
   readonly velocity = new THREE.Vector3();
-  yaw = 0;
-  /** false면 이동 입력 무시 (사격장·연출 중) */
-  walkEnabled = true;
+  yaw = Math.PI;
+  private kick = 0;
+  /** 아직 서버에 안 보낸 훈련 클릭 / 보내는 중인 클릭 */
+  private pendingClicks = 0;
+  private inflightClicks = 0;
+  private lastTrainShot = 0;
+  private flushTimer = 0;
+  private heldGun = -1;
+  private lastZoneShown = 1;
+  private readonly listeners: Array<(s: GameState) => void> = [];
+  /** 장소 훅: 문에 닿음, 상점에 닿음, 울타리 클릭 */
+  onGate: (() => void) | null = null;
+  onShopReach: (() => void) | null = null;
+  private wasNear = { gate: false, shop: false };
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.stage = new Stage3D(canvas);
@@ -34,45 +69,141 @@ export class GameApp {
   }
 
   async start(): Promise<void> {
-    const [kit, charModel] = await Promise.all([loadBricks(), loadCharacter(this.char)]);
+    await this.api.init();
+    const loaded = await this.api.load();
+    this.state = loaded.state;
+    this.stateAt = performance.now();
+    const char: CharacterId = asCharacterId(this.state.char) ?? 'blue';
+    const [kit, charModel] = await Promise.all([loadBricks(), loadCharacter(char)]);
     this.kit = kit;
-    this.buildGround();
-    // 임시 총: 브릭 모델 시스템(Task 6) 전까지 작은 막대
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.9), new THREE.MeshStandardMaterial({ color: '#6b4a2b' }));
-    this.avatar = new HuntAvatar(charModel, this.char, gun);
+    this.base = new BaseScene(kit);
+    this.stage.scene.add(this.base.root);
+    this.baseCrowd = new AnimalCrowd(kit);
+    this.stage.scene.add(this.baseCrowd.root);
+    this.avatar = new HuntAvatar(charModel, char, this.gunModel(this.state.gun));
+    this.heldGun = this.state.gun;
     this.stage.scene.add(this.avatar.root);
+    this.hud = new Hud(this.ui, this.api.mode);
+    this.floats = new FloatText(this.ui, this.stage.camera);
+    this.lastZoneShown = maxZoneFor(this.state.range);
+    this.cam.snapTo(this.yaw + Math.PI);
+    if (loaded.offlineGained >= 1) this.hud.showBanner(t('hud.offline', { n: formatNum(loaded.offlineGained) }), 3500);
     this.stage.onFrame((dt) => this.frame(dt));
     this.stage.start();
+    this.flushTimer = window.setInterval(() => void this.flushTraining(), TRAIN_FLUSH_MS);
   }
 
-  private buildGround(): void {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: '#7cd35a' }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.stage.scene.add(ground);
-    const b = new BrickBatch();
-    const colors = ['#ff6b6b', '#ffd93d', '#6bcBff', '#ffffff'];
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      b.add('brick-2x4', Math.cos(a) * 30, 0, Math.sin(a) * 30, colors[i % colors.length]!, -a);
+  private gunModel(i: number): THREE.Object3D {
+    const id = GUNS[i]?.model ?? GUNS[0]!.model;
+    return makeGun(hasGunModel(id) ? id : GUNS[0]!.model, this.kit);
+  }
+
+  /** 서버 응답 상태 반영 (모든 창·씬이 구독) */
+  setState(s: GameState): void {
+    this.state = s;
+    this.stateAt = performance.now();
+    if (s.gun !== this.heldGun) {
+      this.heldGun = s.gun;
+      this.avatar.setGun(this.gunModel(s.gun));
     }
-    this.stage.scene.add(b.build(this.kit));
+    for (const l of this.listeners) l(s);
+  }
+
+  onState(cb: (s: GameState) => void): void {
+    this.listeners.push(cb);
+  }
+
+  /** 표시용 사거리 = 서버 값 + 아직 반영 안 된 클릭 */
+  get displayRange(): number {
+    return this.state.range + (this.pendingClicks + this.inflightClicks) * GUNS[this.state.gun]!.rangePerShot;
+  }
+
+  get displayCoins(): number {
+    return this.state.coins + (incomePerSec(this.state) * (performance.now() - this.stateAt)) / 1000;
+  }
+
+  private async flushTraining(): Promise<void> {
+    if (this.pendingClicks === 0 || this.inflightClicks > 0) return;
+    const n = this.pendingClicks;
+    this.pendingClicks = 0;
+    this.inflightClicks = n;
+    try {
+      const r = await this.api.train(n);
+      this.setState(r.state);
+    } catch {
+      // 실패하면 다음에 다시 보냄
+      this.pendingClicks += n;
+    } finally {
+      this.inflightClicks = 0;
+    }
+  }
+
+  private trainShot(now: number): void {
+    if (now - this.lastTrainShot < 1000 / TRAIN_MAX_CPS) return;
+    this.lastTrainShot = now;
+    this.pendingClicks++;
+    this.kick = 1;
+    this.base.hitDummy();
+    this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
+    this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot)}`, this.base.dummyTop(_v), 'train');
   }
 
   private frame(dt: number): void {
+    AnimalCrowd.tick(dt);
+    if (this.place !== 'base') return;
+    const now = performance.now();
     const look = this.controls.drainLook(_look);
     this.cam.turn(look.x, look.y);
-    const m = this.walkEnabled ? this.controls.move() : { x: 0, y: 0 };
+    const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
+    for (const _tap of this.controls.drainTaps()) if (nearDummy) this.trainShot(now);
+    this.hud.hint.hidden = !nearDummy;
+    if (nearDummy) this.hud.hint.textContent = t('base.train');
+    const m = this.controls.move();
     this.cam.toWorld(m.x, m.y, _move);
     this.velocity.copy(_move).multiplyScalar(WALK_SPEED);
     this.pos.addScaledVector(this.velocity, dt);
+    const r = Math.hypot(this.pos.x, this.pos.z);
+    if (r > L.walkRadius) this.pos.multiplyScalar(L.walkRadius / r);
     if (_move.lengthSq() > 0.0001) {
       const want = Math.atan2(_move.x, _move.z);
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += d * (1 - Math.exp(-dt * 12));
     }
-    this.avatar.update(dt, this.pos, this.yaw, this.velocity);
+    this.kick = Math.max(0, this.kick - dt * 8);
+    this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05);
     this.cam.update(dt, this.pos);
+    this.base.update(dt);
+    this.floats.update(dt);
+    // 장소 닿음 (들어설 때 한 번)
+    const nearGate = Math.hypot(this.pos.x - L.gate.x, this.pos.z - L.gate.z) < L.gate.reach;
+    const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
+    if (nearGate && !this.wasNear.gate) this.onGate?.();
+    if (nearShop && !this.wasNear.shop) this.onShopReach?.();
+    this.wasNear.gate = nearGate;
+    this.wasNear.shop = nearShop;
+    // HUD·지역 해금
+    const range = this.displayRange;
+    this.hud.render(this.state, range, this.displayCoins);
+    const z = maxZoneFor(range);
+    if (z > this.lastZoneShown) {
+      this.lastZoneShown = z;
+      this.hud.showBanner(t('zone.unlocked', { zone: t(`zone.${ZONES[z - 1]!.key}`) }));
+    }
+  }
+
+  /** 기지로 돌아올 때: 문 앞 바깥쪽에 세움 (다시 바로 문에 닿지 않게) */
+  returnToBase(): void {
+    this.place = 'base';
+    this.pos.set(L.gate.x, 0, L.gate.z + L.gate.reach + 2);
+    this.yaw = 0;
+    this.cam.snapTo(Math.PI);
+    this.wasNear.gate = true;
+    this.base.root.visible = this.avatar.root.visible = this.baseCrowd.root.visible = true;
+    this.hud.setVisible(true);
+  }
+
+  dispose(): void {
+    clearInterval(this.flushTimer);
   }
 }

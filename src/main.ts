@@ -3,6 +3,7 @@ import './storageFallback';
 import './style.css';
 import './ui/ui.css';
 import './ui/skin.css';
+import './ui/hunt.css';
 import { GameApp } from './game/GameApp';
 import { applyLang } from './i18n/i18n';
 import { loadUiPack } from './ui/uiPack';

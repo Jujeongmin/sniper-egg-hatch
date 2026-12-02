@@ -1,4 +1,22 @@
 /** 문구 표 (ko·en). 동물·총·지역 이름은 animal.<id>, gun.<id>, zone.<key> */
 export const STRINGS = {
   'loading': { ko: '불러오는 중...', en: 'Loading...' },
+  'hud.range': { ko: '사거리', en: 'Range' },
+  'hud.next': { ko: '다음 지역: {zone}', en: 'Next: {zone}' },
+  'hud.allZones': { ko: '모든 지역 해금!', en: 'All zones unlocked!' },
+  'hud.perSec': { ko: '{n}/초', en: '{n}/s' },
+  'hud.shop': { ko: '총 상점', en: 'Guns' },
+  'hud.dex': { ko: '도감', en: 'Index' },
+  'hud.offline': { ko: '쉬는 동안 {n} 코인을 벌었어요!', en: 'You earned {n} coins while away!' },
+  'hud.localMode': { ko: '로컬 모드 (서버 연결 전)', en: 'Local mode (no server)' },
+  'base.train': { ko: '탭해서 훈련', en: 'Tap to train' },
+  'base.range': { ko: '사격장', en: 'Shooting Range' },
+  'base.shop': { ko: '총 상점', en: 'Gun Shop' },
+  'base.pen': { ko: '내 울타리', en: 'My Pen' },
+  'zone.unlocked': { ko: '새 지역 해금: {zone}', en: 'New zone unlocked: {zone}' },
+  'zone.meadow': { ko: '사탕 초원', en: 'Gumdrop Meadow' },
+  'zone.woods': { ko: '블록 숲', en: 'Block Woods' },
+  'zone.dunes': { ko: '쿠키 사막', en: 'Cookie Dunes' },
+  'zone.snow': { ko: '솜사탕 설원', en: 'Cotton Snowfield' },
+  'zone.volcano': { ko: '젤리 화산', en: 'Jelly Volcano' },
 } satisfies Record<string, { ko: string; en: string }>;
