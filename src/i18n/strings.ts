@@ -110,4 +110,10 @@ export const STRINGS = {
   'pending.desc': { ko: '새 동물과 바꿀 칸을 고르거나, 새 동물을 팔아요', en: 'Pick a slot to replace, or sell the new animal' },
   'pending.sellNew': { ko: '새 동물 팔기 {n}', en: 'Sell new animal {n}' },
   'pending.replace': { ko: '바꾸기', en: 'Replace' },
+  'dex.title': { ko: '도감', en: 'Index' },
+  'dex.count': { ko: '{n}/{all} 발견', en: '{n}/{all} found' },
+  'dex.unknown': { ko: '???', en: '???' },
+  'dex.odds': { ko: '출현 1/{n}', en: 'Spawn 1 in {n}' },
+  'dex.locked': { ko: '사거리 {n}에서 열림', en: 'Opens at range {n}' },
+  'lang.toggle': { ko: 'English', en: '한국어' },
 } satisfies Record<string, { ko: string; en: string }>;
