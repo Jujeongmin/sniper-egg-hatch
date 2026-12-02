@@ -21,6 +21,8 @@ import { EDGE_Z, RANGE_Y } from './layout';
 
 /** 사격장에서는 멀리서도 보이게 동물을 키움 */
 export const RANGE_ANIMAL_SCALE = 2;
+/** 사냥터 동물 크기: 지역별로 커지는 배율(speciesScale)은 1에서 멈춤. 줌이 거리에 맞춰 커지니 먼 지역 동물을 키울 필요 없음 (참고작: 다 작게) */
+const fieldScale = (species: string): number => RANGE_ANIMAL_SCALE * Math.min(1, speciesScale(species));
 /** 저격대 높이: 협곡 입구의 높은 발판에서 아래 동물을 내려다보며 쏨 (참고작 구도) */
 /** 사격 시점: 기지 가장자리에 선 캐릭터 눈높이 (사냥터 바닥보다 9.6m 위) */
 const EYE_Y = 1.6;
@@ -33,7 +35,7 @@ const BASE_FOV = 50;
 const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52', '#f7c6dc', '#2a2d4a'];
 const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338', '#c86b98', '#3c3f6b'];
 const ZONE_DECOR = ['#6aa04a', '#4c7f3a', '#c9a46a', '#5d8f4a', '#f2f5f8', '#7d8f4a', '#f2f5f8', '#a5523c', '#7ae7c7', '#ffd84d'];
-const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8', '#ffd6ec', '#5b5f9e'];
+const RANGE_SKY = '#bfe3ff';
 
 const _dir = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -184,7 +186,7 @@ export class RangeScene {
   }
 
   /** 입장 직후 자동 확대 (참고작): 왼쪽 줌 막대가 올라가며 내 최대 사거리 선까지 당겨 봄 */
-  private autoZoom: { t: number; z0: number; z1: number; p0: number; p1: number } | null = null;
+  private autoZoom: { t: number; z0: number; z1: number; p0: number; p1: number; y0: number } | null = null;
   private autoPending = false;
 
   private startAutoZoom(): void {
@@ -193,7 +195,7 @@ export class RangeScene {
     // 참고작: 줌 막대가 끝까지 올라가며 최대 사거리 선까지 당겨 봄 (총의 최대 배율)
     const z1 = this.maxZoom;
     const p1 = -Math.atan2(EYE_Y - RANGE_Y, dz);
-    this.autoZoom = { t: 0, z0: this.zoom, z1, p0: this.pitch, p1 };
+    this.autoZoom = { t: 0, z0: this.zoom, z1, p0: this.pitch, p1, y0: this.yaw };
   }
 
   private updateAutoZoom(dt: number): void {
@@ -203,7 +205,8 @@ export class RangeScene {
     const k = a.t < 0.5 ? 2 * a.t * a.t : 1 - (-2 * a.t + 2) ** 2 / 2;
     this.setZoom(a.z0 + (a.z1 - a.z0) * k);
     this.pitch = a.p0 + (a.p1 - a.p0) * k;
-    this.yaw *= 1 - k * 0.2;
+    // 확대가 끝나면 정면(협곡 가운데): 멀리서는 조금만 돌아가 있어도 벽만 보임
+    this.yaw = a.y0 * (1 - k);
     if (a.t >= 1) this.autoZoom = null;
   }
 
@@ -254,11 +257,11 @@ export class RangeScene {
     const fog = scene.fog as THREE.Fog;
     this.savedFog = { near: fog.near, far: fog.far, color: fog.color.clone() };
     this.savedBg = (scene.background as THREE.Color).clone();
-    fog.near = 300;
-    fog.far = CANYON_LEN + 200;
-    const z = Math.min(this.session!.maxZone, ZONES.length) - 1;
-    fog.color.set(ZONE_SKY[z]!);
-    (scene.background as THREE.Color).set(ZONE_SKY[z]!);
+    // 참고작: 하늘은 늘 파랗고 먼 지역도 또렷함 (예전엔 가장 먼 지역 색으로 안개를 깔아 우주 지역이면 전체가 보랏빛)
+    fog.near = CANYON_LEN * 0.6;
+    fog.far = CANYON_LEN + 700;
+    fog.color.set(RANGE_SKY);
+    (scene.background as THREE.Color).set(RANGE_SKY);
     app.stage.camera.far = CANYON_LEN + 300;
     // 먼 거리 깊이 정밀도: near를 올림 (1인칭이라 가까운 물체 없음)
     app.stage.camera.near = 0.5;
@@ -468,7 +471,7 @@ export class RangeScene {
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
       if (Math.hypot(a.x, a.z) > reach) continue;
-      const s = RANGE_ANIMAL_SCALE * speciesScale(a.species);
+      const s = fieldScale(a.species);
       _c.set(a.x, RANGE_Y + 0.55 * s, a.z).project(cam);
       if (_c.z >= 1) continue;
       const px = (_c.x * 0.5 + 0.5) * W, py = (-_c.y * 0.5 + 0.5) * H;
@@ -538,7 +541,7 @@ export class RangeScene {
     // 탄환은 커서(탭) 방향으로
     _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
-      _hitP.set(target.x, RANGE_Y + 0.55 * RANGE_ANIMAL_SCALE * speciesScale(target.species), target.z);
+      _hitP.set(target.x, RANGE_Y + 0.55 * fieldScale(target.species), target.z);
       // 맞힌 발은 총구 불꽃만 (총알은 다음 연출에서 날아감: 여기서 궤적을 그리면 이미 날아간 것처럼 보임)
       this.app.fx.fire(_muzzle, _muzzle, { flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     } else {
@@ -605,7 +608,7 @@ export class RangeScene {
       const def = animalById(a.species);
       const lvl = def ? RARITY_ORDER.indexOf(def.rarity) : 0;
       if (lvl < 3) continue;
-      const s = RANGE_ANIMAL_SCALE * speciesScale(a.species);
+      const s = fieldScale(a.species);
       _col.set(RARITY_COLOR[def!.rarity]);
       for (let k = 0; k < SPARK_PER; k++, n++) {
         const ang = tt * (1.2 + k * 0.07) + (k / SPARK_PER) * Math.PI * 2;
@@ -651,7 +654,7 @@ export class RangeScene {
       e.mark = mark;
       // 맞은(쏜) 동물은 탄환이 닿을 때까지 그 자리에 멈춰 있음
       const fz = this.frozen && this.frozen.fid === a.fid ? this.frozen : null;
-      this.crowd.setTransform(e.h, fz ? fz.x : a.x, 0, fz ? fz.z : a.z, fz ? fz.heading : a.heading, RANGE_ANIMAL_SCALE * speciesScale(a.species));
+      this.crowd.setTransform(e.h, fz ? fz.x : a.x, 0, fz ? fz.z : a.z, fz ? fz.heading : a.heading, fieldScale(a.species));
       this.crowd.setMoving(e.h, fz ? 0 : a.moving ? 1 : 0);
     }
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
@@ -739,7 +742,7 @@ export class RangeScene {
       if (this.zoom > 1.5 && Math.abs(a.z - aimDist) > band) continue;
       const def = animalById(a.species);
       if (!def) continue;
-      _v.set(a.x, RANGE_Y + 1.8 * RANGE_ANIMAL_SCALE * speciesScale(a.species), a.z).project(cam);
+      _v.set(a.x, RANGE_Y + 1.8 * fieldScale(a.species), a.z).project(cam);
       if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
       const sx = (_v.x * 0.5 + 0.5) * innerWidth, sy = (-_v.y * 0.5 + 0.5) * innerHeight;
       let near = false;

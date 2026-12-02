@@ -2,14 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { animalById, ZONES } from '../../src/sim/content.ts';
 import { maxShotDistance } from '../../src/sim/econ.ts';
-import { ANIMALS_PER_ZONE_ON_FIELD, checkShot, FIELD_HALF_WIDTH, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
+import { ANIMALS_PER_OLD_ZONE, ANIMALS_PER_ZONE_ON_FIELD, checkShot, FIELD_HALF_WIDTH, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
 import { mulberry32 } from '../../src/sim/rng.ts';
 
 test('fieldAt is deterministic', () => assert.deepEqual(fieldAt(123, 3, 45_000), fieldAt(123, 3, 45_000)));
-test('fieldAt spawns ANIMALS_PER_ZONE_ON_FIELD per unlocked zone inside zone distance', () => {
+test('fieldAt: farthest zone gets more animals, older zones fewer, all inside zone distance', () => {
   for (const t of [0, 7_000, 63_000]) {
     const f = fieldAt(9, 2, t);
-    assert.equal(f.length, ANIMALS_PER_ZONE_ON_FIELD * 2);
+    assert.equal(f.length, ANIMALS_PER_OLD_ZONE + ANIMALS_PER_ZONE_ON_FIELD);
+    assert.equal(f.filter((a) => a.zone === 2).length, ANIMALS_PER_ZONE_ON_FIELD);
     for (const a of f) {
       const z = ZONES[a.zone - 1]!;
       assert.ok(a.z >= z.distFrom && a.z <= z.distTo, `${a.fid} z=${a.z}`);

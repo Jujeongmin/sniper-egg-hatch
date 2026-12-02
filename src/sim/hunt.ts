@@ -10,7 +10,13 @@ import type { PenSlot } from './state.ts';
 
 export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
 
-export const ANIMALS_PER_ZONE_ON_FIELD = 7;
+/** 지역마다 동물 수: 가장 먼(지금 넓히는) 지역은 많이, 지나온 지역은 적게.
+ * 참고작 스코프처럼 동물이 드문드문 보이게 (예전엔 모든 지역 7마리 → 지역 10개면 70마리가 협곡에 몰림, 2026-12-02) */
+export const ANIMALS_PER_ZONE_ON_FIELD = 5;
+export const ANIMALS_PER_OLD_ZONE = 3;
+export function fieldCount(zone: number, maxZone: number): number {
+  return zone >= Math.min(maxZone, ZONES.length) ? ANIMALS_PER_ZONE_ON_FIELD : ANIMALS_PER_OLD_ZONE;
+}
 export const SHOT_COOLDOWN_MS = 700;
 export const SHOT_T_SLACK_MS = 1500;
 export const SESSION_TTL_MS = 10 * 60_000;
@@ -47,7 +53,8 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
     const pad = (zd.distTo - zd.distFrom) * 0.05;
     const zMin = zd.distFrom + pad;
     const zSpan = zd.distTo - zd.distFrom - pad * 2;
-    for (let k = 0; k < ANIMALS_PER_ZONE_ON_FIELD; k++) {
+    const count = fieldCount(zd.id, maxZone);
+    for (let k = 0; k < count; k++) {
       const r = mulberry32(hashSeed(seed, zd.id, k, epoch));
       const sp = pickSpecies(zd.id, r());
       // 지역 앞쪽(가까운 쪽)에 더 많이: 처음 사거리로도 잡을 동물이 충분히 보이게 (r² 분포)
