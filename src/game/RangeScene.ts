@@ -25,7 +25,8 @@ export const RANGE_ANIMAL_SCALE = 2;
 /** 사격 시점: 기지 가장자리에 선 캐릭터 눈높이 (사냥터 바닥보다 9.6m 위) */
 const EYE_Y = 1.6;
 const EYE_Z = EDGE_Z - 0.6;
-const CANYON_LEN = 2160;
+/** 사격장 길이 = 마지막 지역 끝 + 여유 (지역을 늘리면 같이 늘어남. 예전엔 2160 고정이라 지역 9·10이 안개 밖이었음) */
+const CANYON_LEN = ZONES[ZONES.length - 1]!.distTo + 60;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
 // 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산
@@ -90,6 +91,8 @@ export class RangeScene {
   private hoverFid = '';
   /** 동물 머리 위 등급 표시 (DOM 풀 32개 재사용) */
   private readonly rarityTags: HTMLDivElement[] = [];
+  /** 이번 프레임에 놓은 등급 글자 화면 위치 (겹침 거르기, 매 프레임 재사용) */
+  private readonly tagXY = new Float32Array(64);
   /** 영웅 이상 동물 주위를 맴도는 빛 입자 (Points 하나, 버퍼 재사용) */
   private sparkles: THREE.Points | null = null;
   private readonly sparkPos = new Float32Array(SPARK_N * 3);
@@ -541,7 +544,7 @@ export class RangeScene {
     } else {
       // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
       const tt = _dir.y < -0.001 ? (RANGE_Y - cam.position.y) / _dir.y : 400;
-      _hitP.copy(cam.position).addScaledVector(_dir, Math.min(tt, 2200));
+      _hitP.copy(cam.position).addScaledVector(_dir, Math.min(tt, CANYON_LEN));
       // 최대 사거리 너머를 쏘면: 사거리 선에 반투명 빨간 벽이 잠깐 서고 탄환이 거기서 막힘 (참고작)
       const reach = maxShotDistance(this.app.state.range);
       if (_dir.z > 0.01 && (_dir.y >= -0.001 || Math.hypot(_hitP.x, _hitP.z) > reach)) {
@@ -724,21 +727,31 @@ export class RangeScene {
     }
     this.distEl.style.left = `${ax}px`;
     this.distEl.style.top = `${ay + 30}px`;
-    // 모든 동물 머리 위 등급 (참고작: COMMON·UNCOMMON·RARE … 스코프 안 전부)
+    // 동물 머리 위 등급 (참고작: COMMON·UNCOMMON·RARE …). 지역이 10개라 다 띄우면 수십 개가 겹침 (2026-12-02):
+    // 조준하는 거리 근처(앞뒤 15%)만, 화면에서 서로 너무 가까우면 앞의 것만
+    const aimDist = p ? p.dist : this.pitch < -0.001 ? (EYE_Y - RANGE_Y) / Math.tan(-this.pitch) + EYE_Z : max;
+    const band = Math.max(60, aimDist * 0.15);
+    const gap = innerHeight * 0.05;
     let ti = 0;
     for (const a of this.field) {
       if (ti >= this.rarityTags.length) break;
       if (this.caught.has(a.fid)) continue;
+      if (this.zoom > 1.5 && Math.abs(a.z - aimDist) > band) continue;
       const def = animalById(a.species);
       if (!def) continue;
       _v.set(a.x, RANGE_Y + 1.8 * RANGE_ANIMAL_SCALE * speciesScale(a.species), a.z).project(cam);
       if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
+      const sx = (_v.x * 0.5 + 0.5) * innerWidth, sy = (-_v.y * 0.5 + 0.5) * innerHeight;
+      let near = false;
+      for (let k = 0; k < ti; k++) if (Math.abs(this.tagXY[k * 2]! - sx) < gap * 2 && Math.abs(this.tagXY[k * 2 + 1]! - sy) < gap) { near = true; break; }
+      if (near) continue;
+      this.tagXY[ti * 2] = sx; this.tagXY[ti * 2 + 1] = sy;
       const tg = this.rarityTags[ti++]!;
       tg.hidden = false;
       tg.textContent = t(`rarity.${def.rarity}`);
       tg.style.color = RARITY_COLOR[def.rarity];
-      tg.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
-      tg.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+      tg.style.left = `${sx}px`;
+      tg.style.top = `${sy}px`;
     }
     for (; ti < this.rarityTags.length; ti++) this.rarityTags[ti]!.hidden = true;
     // 최대 사거리 표시 위치

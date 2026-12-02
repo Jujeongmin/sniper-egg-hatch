@@ -435,7 +435,7 @@ const animals: BrickModelDef[] = [
   quadruped('cotton_lamb', { color: '#ffc8dd', headColor: '#bde0fe', legColor: '#bde0fe', long: false, snout: null, ears: 'round', tail: 'puff', extra: wool('#ffafcc') }),
   quadruped('donut_pig', { color: '#f9c784', snout: '#ff8fab', ears: 'pointy', tail: 'curl', tailColor: '#ff8fab',
     extra: (b, k) => { b.add('plate-2x4', 0, k.bodyTop, 0, { color: '#ff8fc7', rot: 1 }); for (const [x, z, c] of [[-0.5, -1, '#70d6ff'], [0.5, 0, '#ffd670'], [-0.5, 1, '#80ed99']] as const) b.add('round-1x1', x, k.bodyTop + 1, z, { color: c, scale: 0.35 }); } }),
-  quadruped('mint_fox', { color: '#7ae7c7', belly: WHITE, legColor: '#2b9e7f', snout: WHITE, ears: 'pointy', tail: 'big', tailColor: '#ff4d6d' }),
+  quadruped('mint_fox', { color: '#2ec4a0', belly: WHITE, legColor: '#1d7f66', snout: WHITE, ears: 'pointy', tail: 'big', tailColor: '#ff4d6d' }),
   quadruped('candy_unicorn', {
     color: WHITE, legH: 2, snout: '#ffd6e0', ears: 'round', tail: 'long', tailColor: '#ff8fc7',
     extra: combine(mane('#ff8fc7'), (b, k) => { ['#ff4d6d', WHITE, '#ff4d6d'].forEach((c, i) => b.add('round-1x1', 0, k.headTop + i * 2, k.front + 1, { color: c, group: 'head', scale: 0.7 - i * 0.12 })); }),

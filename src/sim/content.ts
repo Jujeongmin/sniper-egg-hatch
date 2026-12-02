@@ -94,8 +94,8 @@ export const GUNS: readonly GunDef[] = [
   gun('dragon_scope', 'legendary', 4e+09, 89, 9),
   gun('galaxy_piercer', 'legendary', 3.2e+10, 144, 10),
   gun('rainbow_ray', 'mythic', 3e+11, 233, 12),
-  gun('candy_cannon', 'mythic', 3e+12, 377, 13),
-  gun('nova_blaster', 'mythic', 3e+13, 610, 14),
+  gun('candy_cannon', 'mythic', 3e+12, 377, 15),
+  gun('nova_blaster', 'mythic', 3e+13, 610, 17),
 ];
 
 /** 고를 수 있는 캐릭터 (config/characters.ts의 id와 같아야 함) */
