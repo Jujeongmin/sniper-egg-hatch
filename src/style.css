@@ -1,0 +1,16 @@
+/* Do Hyeon (OFL): 원본 한 파일(한글 2,437자, art-src/fonts — 원본에 없는 · – — ≈ 는 비슷한 글자로 연결해 넣은 패치본)을
+   core·rest 둘로 나눠 처음엔 core만 받음 (2026-11-13 첫 방문 로딩, tools/fonts/split_dohyeon.py → dohyeon.css) */
+@import './dohyeon.css';
+html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3ff; touch-action: none; user-select: none; -webkit-user-select: none; }
+#app { position: fixed; inset: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: absolute; inset: 0; pointer-events: none; font-family: 'Do Hyeon', system-ui, sans-serif; color: #2b3a67; }
+.joy { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; background: rgba(255,255,255,.28); border: 3px solid rgba(255,255,255,.7); display: none; pointer-events: none; }
+.joy.on { display: block; }
+.joy.rest { display: block; opacity: .45; }
+.lock-hint { position: absolute; left: 12px; bottom: 64px; padding: 4px 12px; border-radius: 12px; background: rgba(43,58,103,.55); color: #fff; font-size: 13px; pointer-events: none; white-space: nowrap; display: none; }
+.lock-hint.on { display: block; }
+.lock-cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(43,58,103,.35); pointer-events: none; display: none; }
+/* 마우스 고정 때 가운데 점 표시 안 함 (사용자 2026-11-12) */
+.lock-cross.on { display: none; }
+.joy-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(43,58,103,.25); transform: translate(-50%, -50%); }

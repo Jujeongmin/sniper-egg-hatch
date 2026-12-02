@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+.superpowers/
+server/node_modules/
+server/dist/
