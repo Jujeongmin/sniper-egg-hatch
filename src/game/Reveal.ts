@@ -1,4 +1,4 @@
-import { PROJECTILE_COLORS } from './projectiles';
+import { PROJECTILE_COLORS, TRAIL_COLORS } from './projectiles';
 import { BulletTrail } from './BulletTrail';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
@@ -268,8 +268,17 @@ export class Reveal {
       await wait(330);
     }
     clearInterval(spinT);
+    // LUCKY SNIPE: 주사위 뒤 행운 x25가 쾅 (참고작 확정 행운)
+    if (r.lucky) {
+      setText(this.luckText, t('reveal.luck', { n: r.luck }));
+      this.luck.classList.add('lucky');
+      app.hud.notify({ top: true, icon: 'star', title: 'LUCKY SNIPE!', body: t('lucky.hit'), ms: 2400 });
+      app.fx.boom();
+      await wait(700);
+    }
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
     await wait(350);
+    this.luck.classList.remove('lucky');
     this.show(this.dice, false);
     this.show(this.slash, false);
     this.show(this.speed, false);
@@ -279,7 +288,9 @@ export class Reveal {
     this.cam = null;
     this.bullet.visible = true;
     const tstyle = TRACER_STYLE[app.fx.tier] ?? TRACER_STYLE.common!;
-    const tc = new THREE.Color(PROJECTILE_COLORS[app.fx.gunId]?.trail ?? tstyle.color);
+    // 도감 보상 꼬리를 쓰면 그 색, 아니면 총 색
+    const tr = app.state.trail ?? 0;
+    const tc = new THREE.Color(tr > 0 ? TRAIL_COLORS[tr]! : PROJECTILE_COLORS[app.fx.gunId]?.trail ?? tstyle.color);
     this.bullet.visible = false;
     this.holdAt = null;
     this.shot.start(outAt, tc, tstyle.width);

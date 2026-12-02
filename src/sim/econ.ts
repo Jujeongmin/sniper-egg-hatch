@@ -1,5 +1,5 @@
 /** 경제 규칙 (클라이언트·서버 공유). 모든 함수는 입력 상태를 바꾸지 않고 새 상태를 돌려줌 */
-import { animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
+import { ANIMALS, animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
 import { BACKPACK_MAX, FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from './state.ts';
 
 export const TRAIN_MAX_CPS = 12;
@@ -27,7 +27,41 @@ export function slotIncome(slot: PenSlot, fenceTier: number): number {
 export function incomePerSec(s: GameState): number {
   let sum = 0;
   for (const p of s.pen) sum += slotIncome(p, s.fenceTier);
-  return sum;
+  return sum * (1 + zoneBonus(s));
+}
+
+/** 도감 지역 완성 보상 (참고작: 지역마다 꼬리 + 수익 %): 지역 n = +2n% 수익 */
+export function zoneRewardPct(zone: number): number {
+  return zone * 2;
+}
+
+export function zoneBonus(s: GameState): number {
+  let b = 0;
+  for (let z = 1; z <= ZONES.length; z++) if ((s.zoneClaims ?? 0) & (1 << (z - 1))) b += zoneRewardPct(z) / 100;
+  return b;
+}
+
+/** 지역 동물 8종 중 찾은 수 */
+export function zoneFound(s: GameState, zone: number): { found: number; all: number } {
+  const list = ANIMALS.filter((a) => a.zone === zone);
+  return { found: list.filter((a) => (s.dex[a.id] ?? 0) > 0).length, all: list.length };
+}
+
+/** 다 찾은 지역 보상 받기: 수익 보너스 + 그 지역 총알 꼬리를 바로 씀 */
+export function claimZone(s: GameState, zone: number): EconResult {
+  if (!Number.isInteger(zone) || zone < 1 || zone > ZONES.length) return fail('locked');
+  const bit = 1 << (zone - 1);
+  if ((s.zoneClaims ?? 0) & bit) return fail('owned');
+  const z = zoneFound(s, zone);
+  if (z.found < z.all) return fail('locked');
+  return { ok: true, state: { ...s, zoneClaims: (s.zoneClaims ?? 0) | bit, trail: zone } };
+}
+
+/** 받은 꼬리 중 하나로 바꾸기 (0 = 총 기본) */
+export function setTrail(s: GameState, zone: number): EconResult {
+  if (!Number.isInteger(zone) || zone < 0 || zone > ZONES.length) return fail('locked');
+  if (zone > 0 && !((s.zoneClaims ?? 0) & (1 << (zone - 1)))) return fail('locked');
+  return { ok: true, state: { ...s, trail: zone } };
 }
 
 export function applyTraining(s: GameState, clicks: number, elapsedMs: number): { state: GameState; accepted: number } {

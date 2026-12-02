@@ -4,10 +4,10 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
-import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
+import { checkShot, fieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { adLeftToday, adWaitMs, applyAdReward, isAdPlacement, recordAd, type AdBook } from '../../src/sim/ads.ts';
 import { worldPhase } from '../../src/sim/world.ts';
@@ -19,7 +19,7 @@ import { checkNickname } from '../../src/net/shared/nickFilter.ts';
 import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
-type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: [number, number, number]; distance: number; state: GameState };
+type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: [number, number, number]; distance: number; lucky: boolean; luckyLeft: number; state: GameState };
 interface Stored {
   save?: unknown;
   trainAt?: number;
@@ -36,6 +36,8 @@ interface Stored {
   quests?: QuestBook;
   /** 행운 알: 남은 횟수 (다음 포획 행운 x10) */
   luckEgg?: number;
+  /** LUCKY SNIPE까지 남은 포획 수 */
+  luckyLeft?: number;
   /** 무료 상자 마지막으로 받은 시각 */
   freeAt?: number;
 }
@@ -112,14 +114,14 @@ function econ(r: EconResult, s: GameState): { out: { ok: boolean; reason?: strin
 }
 
 export class Server {
-  async load(): Promise<{ state: GameState; now: number; offlineGained: number }> {
+  async load(): Promise<{ state: GameState; now: number; offlineGained: number; luckyLeft: number }> {
     const account = $sender.account;
     return $lock(`save:${account}`, async () => {
       const now = Date.now();
-      const { state } = await readMine(now);
+      const { st, state } = await readMine(now);
       const { state: next, gained } = accrue(state, now);
       await $global.updateMyState({ save: next });
-      return { state: next, now, offlineGained: gained };
+      return { state: next, now, offlineGained: gained, luckyLeft: st.luckyLeft ?? LUCKY_EVERY };
     });
   }
 
@@ -242,7 +244,8 @@ export class Server {
       const rng = mulberry32(hashSeed(sess.seed, shotId, now));
       const { dice, luck: diceLuck } = rollDice(rng);
       const egg = (st.luckEgg ?? 0) > 0;
-      const luck = egg ? diceLuck * LUCK_EGG_MULT : diceLuck;
+      const ls = luckyStep(st.luckyLeft);
+      const luck = diceLuck * (egg ? LUCK_EGG_MULT : 1) * (ls.lucky ? LUCKY_MULT : 1);
       const wp = worldPhase(now);
       if (isNight(now)) return { out: { ok: false, reason: 'night', state: s } };
       const roll = rollCatch(rng, c.animal.species, luck, wp.event === 'golden_sun');
@@ -250,9 +253,9 @@ export class Server {
       let next = placeCatch(s, roll.slot);
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
-      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, distance: c.distance };
+      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, distance: c.distance, lucky: ls.lucky, luckyLeft: ls.next };
       fresh = true;
-      return { out: { ...result, state: next }, save: next, extra: { quests, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
+      return { out: { ...result, state: next }, save: next, extra: { quests, luckyLeft: ls.next, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });
     if (fresh && res.ok) {
       // 랭킹·희귀 자랑은 포획 뒤 따로 (실패해도 포획은 그대로)
@@ -277,6 +280,17 @@ export class Server {
 
   async upgradePen() {
     return withState((s) => econ(upgradePenCap(s), s));
+  }
+
+  /** 도감 지역 완성 보상 */
+  async claimZone(zone: unknown) {
+    if (!isNum(zone)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(claimZone(s, zone), s));
+  }
+
+  async setTrail(zone: unknown) {
+    if (!isNum(zone)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(setTrail(s, zone), s));
   }
 
   /** 훈련 과녁 올리기 (한 발 사거리 배율) */

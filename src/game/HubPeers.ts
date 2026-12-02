@@ -19,7 +19,9 @@ import { HuntAvatar } from '../player/HuntAvatar';
 import { el, setText } from '../ui/dom';
 import { packUrl } from '../ui/uiPack';
 import type { GameApp } from './GameApp';
-import { PLOT_LOCAL, plotToWorld } from './layout';
+import { layoutFor, PLOT_LOCAL, plotToWorld } from './layout';
+import { buildTargetRobot, BUILD_SCALE, PALETTE } from './BaseScene';
+import { BrickBatch } from '../world/kit';
 
 interface PenAnimal { h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number }
 interface View {
@@ -37,6 +39,14 @@ interface View {
   yaw: number;
   vel: THREE.Vector3;
   loading: boolean;
+  /** 그 사람 자리 훈련 과녁 (받침 + 로봇) */
+  target: THREE.Group | null;
+  robot: THREE.Group | null;
+  tt: number;
+  /** 0 = 제자리, 1 = 훈련 중 (뒤로 물러남) */
+  trainK: number;
+  shotT: number;
+  shake: number;
 }
 
 const _s: HubSample = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, f: 0 };
@@ -64,6 +74,7 @@ export class HubPeers {
     const v: View = {
       peer: p, avatar: null, char: '', gun: -1, plate, badge, badgeImg, badgeInc, penKey: '', pen: [],
       pos: new THREE.Vector3(0, 0, -20), yaw: 0, vel: new THREE.Vector3(), loading: false,
+      target: null, robot: null, tt: -1, trainK: 0, shotT: 0, shake: 0,
     };
     this.views.set(p.account, v);
     this.change(p);
@@ -80,6 +91,30 @@ export class HubPeers {
     if (p.info.c !== v.char) this.rebuildAvatar(v);
     else if (p.info.gun !== v.gun && v.avatar) { v.gun = p.info.gun; v.avatar.setGun(makeGun(GUNS[p.info.gun]!.model, this.app.kit)); }
     if (p.info.d !== v.penKey) this.rebuildPen(v);
+    if ((p.info.tt ?? 0) !== v.tt) this.rebuildTarget(v);
+  }
+
+  /** 남의 자리 과녁: 받침 + 단계 색 로봇. 바뀔 때만 다시 (인스턴스 버퍼만 해제) */
+  private rebuildTarget(v: View): void {
+    v.tt = v.peer.info.tt ?? 0;
+    const dispose = (g: THREE.Group | null): void => { g?.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); g?.removeFromParent(); };
+    if (!v.target) {
+      v.target = new THREE.Group();
+      const BH = 0.096 * BUILD_SCALE;
+      const ped = new BrickBatch();
+      ped.add('brick-2x4', 0, 0, 0, PALETTE.woodDark, 0, BUILD_SCALE);
+      ped.add('brick-2x2', 0, BH, 0, PALETTE.wood, 0, BUILD_SCALE);
+      ped.add('round-1x1', 0, 2 * BH, 0, PALETTE.wood, 0, BUILD_SCALE);
+      v.target.add(ped.build(this.app.kit));
+      const d = layoutFor(v.peer.seat).dummy;
+      v.target.position.set(d.x, 0, d.z);
+      v.target.rotation.y = Math.atan2(d.dx, d.dz);
+      this.app.base.root.add(v.target);
+    }
+    dispose(v.robot);
+    v.robot = buildTargetRobot(this.app.kit, v.tt);
+    v.robot.position.y = 0.096 * BUILD_SCALE * 3;
+    v.target.add(v.robot);
   }
 
   leave(account: string): void {
@@ -88,6 +123,8 @@ export class HubPeers {
     v.avatar?.root.removeFromParent();
     v.avatar?.dispose();
     for (const a of v.pen) this.app.baseCrowd.remove(a.h);
+    v.target?.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
+    v.target?.removeFromParent();
     v.plate.remove();
     v.badge.remove();
     this.views.delete(account);
@@ -141,7 +178,27 @@ export class HubPeers {
         v.yaw = _s.yaw;
         v.vel.set(_s.vx, 0, _s.vz);
       }
-      if (v.avatar) v.avatar.update(dt, v.pos, v.yaw, v.vel);
+      // 훈련 중이면 과녁이 뒤로 물러나고, 그 사람 공격 속도로 +N이 과녁 위에 뜸 (참고작: 남이 쏘는 것도 보임)
+      const training = v.peer.info.s === 'training';
+      let kick = 0;
+      if (v.target) {
+        const d = layoutFor(v.peer.seat).dummy;
+        v.trainK += ((training ? 1 : 0) - v.trainK) * Math.min(1, dt * 4);
+        v.target.position.set(d.x - d.dx * 3 * v.trainK, 0, d.z - d.dz * 3 * v.trainK);
+        if (training) {
+          v.shotT -= dt;
+          if (v.shotT <= 0) {
+            v.shotT = 0.33;
+            v.shake = 1;
+            kick = 1;
+            const gain = (GUNS[v.peer.info.gun]?.rangePerShot ?? 1) * (1 + (v.peer.info.tt ?? 0));
+            if (base) app.floats.show(`+${formatNum(gain)}`, _v.set(v.target.position.x, 2.6, v.target.position.z), 'train', 'target');
+          }
+          v.yaw = Math.atan2(v.target.position.x - v.pos.x, v.target.position.z - v.pos.z);
+        }
+        if (v.robot && v.shake > 0) { v.shake = Math.max(0, v.shake - dt * 3); v.robot.rotation.x = -Math.sin(v.shake * Math.PI) * 0.25 * v.shake; }
+      }
+      if (v.avatar) v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05);
       // 울타리 동물 (내 PenView와 같은 어슬렁)
       for (const a of v.pen) {
         if (a.pause > 0) {

@@ -78,6 +78,7 @@ export function capBySave(patch: Partial<HubInfo>, st: Record<string, unknown>):
   if (patch.pw !== undefined) patch.pw = Math.min(patch.pw, incomePerSec(saved) * 1.5 + 100);
   if (patch.gun !== undefined && !saved.gunsOwned.includes(patch.gun)) patch.gun = saved.gun;
   if (patch.f !== undefined) patch.f = Math.min(patch.f, saved.fenceTier);
+  if (patch.tt !== undefined) patch.tt = Math.min(patch.tt, saved.targetTier ?? 0);
   if (patch.d !== undefined) {
     const shown = decodePen(patch.d) ?? [];
     const left = new Map<string, number>();

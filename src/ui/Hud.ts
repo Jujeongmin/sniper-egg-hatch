@@ -36,6 +36,9 @@ export class Hud {
   private readonly notesTop: HTMLElement;
   /** 아래 가운데 칸 (참고작 핫바): 1 = 든 총, 2 = 안고 있는 동물 */
   private readonly hotbar: HTMLElement;
+  /** LUCKY SNIPE 배지 (참고작 오른쪽 위: 클로버 + 남은 수 + DETAILS) */
+  private readonly lucky: HTMLElement;
+  private readonly luckyN: HTMLElement;
   private readonly hotGun: HTMLImageElement;
   private readonly hotAnimal: HTMLElement;
   onShop: (() => void) | null = null;
@@ -86,6 +89,12 @@ export class Hud {
     this.notes = el('div', 'h-notes');
     // 업그레이드 가능 알림: 화면 가운데 조금 위 (참고작)
     this.notesTop = el('div', 'h-notes top');
+    this.lucky = el('div', 'h-lucky ui-on');
+    this.luckyN = el('b', 'outline');
+    const lt = el('div', 'h-lucky-t');
+    lt.append(el('span', 'outline', 'LUCKY SNIPE'), this.luckyN);
+    const det = button(t('lucky.details'), () => this.notify({ top: true, icon: 'star', title: 'LUCKY SNIPE', body: t('lucky.desc', { n: this.luckyLeft }), ms: 5000 }), 'btn small blue h-lucky-btn');
+    this.lucky.append(el('div', 'h-lucky-ico', '🍀'), lt, det);
     this.hotbar = el('div', 'h-hotbar');
     const s1 = el('div', 'h-slot on');
     this.hotGun = el('img');
@@ -97,7 +106,7 @@ export class Hud {
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.hint);
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
@@ -151,6 +160,13 @@ export class Hud {
     while (box.children.length > (o.top ? 1 : 3)) box.lastElementChild!.remove();
     requestAnimationFrame(() => card.classList.add('on'));
     window.setTimeout(close, o.ms ?? 4500);
+  }
+
+  private luckyLeft = 25;
+  setLucky(n: number): void {
+    this.luckyLeft = n;
+    setText(this.luckyN, String(n));
+    this.lucky.classList.toggle('soon', n <= 3);
   }
 
   setHotbarGun(url: string): void {

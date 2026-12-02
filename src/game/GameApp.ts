@@ -150,6 +150,7 @@ export class GameApp {
     this.cam.pitch = BASE_PITCH;
     this.cam.lookUp = BASE_LOOKUP;
     // 방치 보상: 오른쪽 아래 알림 카드 (참고작 토스트)
+    this.hud.setLucky(loaded.luckyLeft ?? 25);
     if (loaded.offlineGained >= 1) this.hud.notify({ icon: 'coin', title: t('idle.title'), body: t('hud.offline', { n: formatNum(loaded.offlineGained) }), ms: 6000 });
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
@@ -173,7 +174,7 @@ export class GameApp {
   /** 남에게 보이는 내 정보 (허브) */
   private hubInfo(): HubInfo {
     const s = this.state;
-    return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier };
+    return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier, tt: s.targetTier ?? 0 };
   }
 
   /** 희귀 포획 자랑 배너 (방 전체) */

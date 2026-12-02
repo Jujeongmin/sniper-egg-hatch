@@ -81,8 +81,8 @@ export class GunShop {
       const owned = s.gunsOwned.includes(i);
       const btn = owned
         ? button(s.gun === i ? t('shop.equipped') : t('shop.equip'), () => void this.act(i, 'equip'), `btn ${s.gun === i ? 'on' : 'eq'}`)
-        : button(formatNum(g.price), () => void this.act(i, 'buy'), 'btn buy');
-      if (!owned && this.app.displayCoins < g.price) btn.style.opacity = '.75';
+        // 참고작: 살 수 있으면 초록, 모자라면 빨강
+        : button(formatNum(g.price), () => void this.act(i, 'buy'), `btn buy ${this.app.displayCoins >= g.price ? 'can' : 'cant'}`);
       card.append(
         el('div', 'nm outline', t(`gun.${g.id}`)),
         el('div', 'rr outline', t(`rarity.${g.rarity}`)),

@@ -134,3 +134,20 @@ test('full pen sends catches to the backpack; pick up, equip, equip best, sell a
   const all = e.sellAllBackpack(s);
   assert.ok(all.ok && all.state.backpack.length === 0 && all.state.coins > s.coins);
 });
+
+test('zone completion reward: needs all 8, adds income bonus once', async () => {
+  const e = await import('../../src/sim/econ.ts');
+  const c = await import('../../src/sim/content.ts');
+  const s0 = st();
+  assert.equal(e.claimZone(s0, 1).ok, false);
+  const dex: Record<string, number> = {};
+  for (const a of c.ANIMALS.filter((x) => x.zone === 1)) dex[a.id] = 1;
+  const s1 = { ...s0, dex, pen: [{ animal: 'bunny', size: 'normal' as const, mutation: 'none' as const }] };
+  const r = e.claimZone(s1, 1);
+  assert.ok(r.ok);
+  if (r.ok) {
+    assert.equal(r.state.trail, 1);
+    assert.ok(Math.abs(e.incomePerSec(r.state) - e.incomePerSec(s1) * 1.02) < 1e-9);
+    assert.equal(e.claimZone(r.state, 1).ok, false);
+  }
+});

@@ -10,7 +10,7 @@ import { normalizeState } from '../sim/state.ts';
 import { NetClient } from './NetClient';
 import { installLocalRuntime } from './LocalServer';
 
-export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: [number, number, number]; distance: number; state: GameState };
+export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: [number, number, number]; distance: number; lucky?: boolean; luckyLeft?: number; state: GameState };
 export type Fail = { ok: false; reason: string; state?: GameState };
 export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number }
 export type StateReply = { ok: boolean; reason?: string; state: GameState };
@@ -67,9 +67,9 @@ export class Api {
     return r;
   }
 
-  async load(): Promise<{ state: GameState; now: number; offlineGained: number }> {
+  async load(): Promise<{ state: GameState; now: number; offlineGained: number; luckyLeft?: number }> {
     const sent = Date.now();
-    const r = await this.call<{ state: GameState; now: number; offlineGained: number }>('load');
+    const r = await this.call<{ state: GameState; now: number; offlineGained: number; luckyLeft?: number }>('load');
     this.clockOffset = r.now - (sent + Date.now()) / 2;
     return r;
   }
@@ -80,6 +80,8 @@ export class Api {
   buyGun(i: number) { return this.call<StateReply>('buyGun', i); }
   equipGun(i: number) { return this.call<StateReply>('equipGun', i); }
   upgradePen() { return this.call<StateReply>('upgradePen'); }
+  claimZone(zone: number) { return this.call<StateReply>('claimZone', zone); }
+  setTrail(zone: number) { return this.call<StateReply>('setTrail', zone); }
   upgradeTarget() { return this.call<StateReply>('upgradeTarget'); }
   upgradeFence() { return this.call<StateReply>('upgradeFence'); }
   sell(index: number) { return this.call<StateReply>('sell', index); }

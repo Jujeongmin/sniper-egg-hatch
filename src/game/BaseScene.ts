@@ -234,35 +234,7 @@ export class BaseScene {
       this.targetMesh.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
       this.targetMesh.removeFromParent();
     }
-    // [몸, 팔·다리, 가슴 십자] 단계별
-    const LOOKS: ReadonlyArray<readonly [string, string, string]> = [
-      ['#c89a62', '#8a5a33', '#d9433f'], ['#b5b9c2', '#6e7480', '#d9433f'], ['#d98b4a', '#8a4b22', '#ffe066'],
-      ['#9aa3ad', '#3d4a63', '#4fb3ff'], ['#ffd34d', '#c99a00', '#ffffff'], ['#bfe9ff', '#4fb3ff', '#ffffff'],
-      ['#ff8a80', '#e2445c', '#ffe066'], ['#d7b8ff', '#9b5cff', '#ffffff'], ['#e8fbff', '#7fe0ff', '#4fb3ff'],
-      ['#ff9de0', '#7ef06a', '#ffd34d'], ['#2b2140', '#b98cff', '#7fe0ff'],
-    ];
-    const [BODY, BLUE, RED] = LOOKS[Math.min(tier, LOOKS.length - 1)]!;
-    const DARK = '#3d4a63';
-    const tb = new BrickBatch();
-    const RS = BUILD_SCALE * 0.7, RST = 0.079 * RS, RH = 0.096 * RS;
-    for (const sx of [-0.5, 0.5]) tb.add('round-1x1', sx * RST, 0, 0, BLUE, 0, RS); // 다리
-    tb.add('brick-2x2', 0, RH, 0, BLUE, 0, RS); // 골반
-    tb.add('brick-2x2', 0, RH * 2, 0, BODY, 0, RS); // 몸통
-    tb.add('brick-2x2', 0, RH * 3, 0, BODY, 0, RS);
-    for (const sx of [-1.5, 1.5]) { tb.add('round-1x1', sx * RST, RH * 3, 0, BLUE, 0, RS); tb.add('round-1x1', sx * RST, RH * 2, 0, BLUE, 0, RS * 0.9); } // 팔
-    // 가슴 십자 (앞면 = +z)
-    tb.add('plate-1x2', 0, RH * 2.5, RST * 1.05, RED, Math.PI / 2, RS * 0.45);
-    tb.add('plate-1x2', 0, RH * 2.62, RST * 1.05, RED, 0, RS * 0.45);
-    tb.add('brick-2x2', 0, RH * 4, 0, BODY, 0, RS); // 머리
-    // XX 눈: 점 다섯 개씩 X 모양
-    for (const ex of [-0.5, 0.5]) for (const [dx, dy] of [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]] as const) {
-      tb.add('round-1x1', (ex + dx * 0.16) * RST, RH * 4.45 + dy * RH * 0.16, RST * 1.0, DARK, 0, RS * 0.14);
-    }
-    tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
-    tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
-    // 높은 단계는 모자(챙) 하나 더
-    if (tier >= 2) tb.add('plate-2x2', 0, RH * 5, 0, BLUE, 0, RS * 1.1);
-    this.targetMesh = tb.build(this.kitRef);
+    this.targetMesh = buildTargetRobot(this.kitRef, tier);
     this.dummyBody.add(this.targetMesh);
   }
 
@@ -410,4 +382,37 @@ export class BaseScene {
     for (const r of this.owned) r.dispose();
     this.root.removeFromParent();
   }
+}
+
+/** 훈련 과녁 로봇 (단계마다 색). BaseScene(내 자리)·HubPeers(남의 자리)가 같이 씀. 인스턴스 버퍼만 소유 (키트 공유) */
+export function buildTargetRobot(kit: Record<BrickName, KitModel>, tier: number): THREE.Group {
+  // [몸, 팔·다리, 가슴 십자] 단계별
+  const LOOKS: ReadonlyArray<readonly [string, string, string]> = [
+    ['#c89a62', '#8a5a33', '#d9433f'], ['#b5b9c2', '#6e7480', '#d9433f'], ['#d98b4a', '#8a4b22', '#ffe066'],
+    ['#9aa3ad', '#3d4a63', '#4fb3ff'], ['#ffd34d', '#c99a00', '#ffffff'], ['#bfe9ff', '#4fb3ff', '#ffffff'],
+    ['#ff8a80', '#e2445c', '#ffe066'], ['#d7b8ff', '#9b5cff', '#ffffff'], ['#e8fbff', '#7fe0ff', '#4fb3ff'],
+    ['#ff9de0', '#7ef06a', '#ffd34d'], ['#2b2140', '#b98cff', '#7fe0ff'],
+  ];
+  const [BODY, BLUE, RED] = LOOKS[Math.min(tier, LOOKS.length - 1)]!;
+  const DARK = '#3d4a63';
+  const tb = new BrickBatch();
+  const RS = BUILD_SCALE * 0.7, RST = 0.079 * RS, RH = 0.096 * RS;
+  for (const sx of [-0.5, 0.5]) tb.add('round-1x1', sx * RST, 0, 0, BLUE, 0, RS); // 다리
+  tb.add('brick-2x2', 0, RH, 0, BLUE, 0, RS); // 골반
+  tb.add('brick-2x2', 0, RH * 2, 0, BODY, 0, RS); // 몸통
+  tb.add('brick-2x2', 0, RH * 3, 0, BODY, 0, RS);
+  for (const sx of [-1.5, 1.5]) { tb.add('round-1x1', sx * RST, RH * 3, 0, BLUE, 0, RS); tb.add('round-1x1', sx * RST, RH * 2, 0, BLUE, 0, RS * 0.9); } // 팔
+  // 가슴 십자 (앞면 = +z)
+  tb.add('plate-1x2', 0, RH * 2.5, RST * 1.05, RED, Math.PI / 2, RS * 0.45);
+  tb.add('plate-1x2', 0, RH * 2.62, RST * 1.05, RED, 0, RS * 0.45);
+  tb.add('brick-2x2', 0, RH * 4, 0, BODY, 0, RS); // 머리
+  // XX 눈: 점 다섯 개씩 X 모양
+  for (const ex of [-0.5, 0.5]) for (const [dx, dy] of [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]] as const) {
+    tb.add('round-1x1', (ex + dx * 0.16) * RST, RH * 4.45 + dy * RH * 0.16, RST * 1.0, DARK, 0, RS * 0.14);
+  }
+  tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
+  tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
+  // 높은 단계는 모자(챙) 하나 더
+  if (tier >= 2) tb.add('plate-2x2', 0, RH * 5, 0, BLUE, 0, RS * 1.1);
+  return tb.build(kit);
 }

@@ -414,3 +414,28 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 /* NPC 상호작용 표시 (참고작: 어두운 판 + E 키 + 대화) */
 .npc-prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; align-items: center; gap: 1.2vh; background: rgba(20,24,40,.85); border: .3vh solid rgba(255,255,255,.4); border-radius: 1.4vh; padding: .8vh 1.6vh .8vh .8vh; color: #fff; font: inherit; font-size: 2.2vh; cursor: pointer; }
 .npc-prompt .key { width: 4.2vh; height: 4.2vh; border-radius: 50%; border: .3vh solid #fff; display: flex; align-items: center; justify-content: center; font-size: 2vh; }
+/* 총 상점 가격 버튼: 살 수 있음 = 초록, 모자람 = 빨강 */
+.gun-card .btn.buy.can { background: linear-gradient(180deg, #7ee26b, #3fae35) !important; color: #fff; }
+.gun-card .btn.buy.cant { background: linear-gradient(180deg, #ff6b6b, #e23b3b) !important; color: #fff; }
+
+/* LUCKY SNIPE 배지 (참고작: 오른쪽 위 보라 띠 + 클로버 + 숫자 + DETAILS) */
+.h-lucky { position: absolute; right: 1.2vw; top: 7vh; display: flex; align-items: center; gap: .8vh; background: linear-gradient(180deg, #a06bff, #6b2fd4); border: .35vh solid #2b1a55; border-radius: 1.6vh; padding: .5vh 1vh .5vh .4vh; box-shadow: 0 .5vh 0 rgba(0,0,0,.3); }
+.h-lucky-ico { font-size: 4vh; line-height: 1; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }
+.h-lucky-t { display: flex; flex-direction: column; align-items: center; }
+.h-lucky-t span { font-size: 1.9vh; color: #ffe27a; }
+.h-lucky-t b { font-size: 2.4vh; }
+.h-lucky-btn { font-size: 1.5vh; padding: .3vh .8vh; }
+.h-lucky.soon { animation: q-pulse .8s ease-in-out infinite; }
+.rv-luck.lucky { color: #7ef06a; transform: translateX(-50%) scale(1.4) !important; text-shadow: 0 0 2vh #b98cff; }
+
+/* 도감 지역 보상 (참고작: 진행 막대 + 꼬리 보상 + 받기/잠김) */
+.dex-prog { display: flex; gap: 1.4vh; align-items: center; margin: .4vh 0 1vh; }
+.dex-bar { position: relative; flex: 1; height: 3vh; border-radius: 99px; background: #1b2340; overflow: hidden; }
+.dex-bar > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #8ef07a, #3fae35); border-radius: 99px; }
+.dex-bar > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.8vh; }
+.dex-reward { display: flex; align-items: center; gap: 1vh; background: #1f2438; border: .3vh solid #0d1020; border-radius: 1.4vh; padding: .6vh 1vh; }
+.dex-reward.ready { background: linear-gradient(180deg, #ffb340, #f76707); animation: q-pulse 1s ease-in-out infinite; }
+.dex-reward .ico { width: 4vh; height: 4vh; }
+.dex-trail { width: 5vh; height: 1.2vh; border-radius: 99px; }
+.dex-rinfo { font-size: 1.8vh; text-align: center; }
+.dex-pct { color: #7ef06a; }

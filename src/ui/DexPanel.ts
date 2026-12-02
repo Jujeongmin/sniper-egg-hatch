@@ -3,7 +3,10 @@ import { ANIMALS, MUTATION_IDS, SIZE_IDS, ZONES } from '../sim/content.ts';
 import { formatNum } from '../sim/format.ts';
 import type { GameApp } from '../game/GameApp';
 import { RARITY_COLOR } from '../game/Reveal';
-import { el } from './dom';
+import { button, el } from './dom';
+import { icon } from './icons';
+import { zoneFound, zoneRewardPct } from '../sim/econ.ts';
+import { TRAIL_COLORS, TRAIL_KEYS } from '../game/projectiles';
 import { Modal } from './Modal';
 import { portraitImg, setPortraitKit } from './PenPanel';
 
@@ -18,6 +21,14 @@ export class DexPanel {
     setPortraitKit(app.kit);
     this.modal = new Modal(app.ui, t('dex.title'));
     app.onState(() => { if (this.modal.isOpen) this.render(); });
+  }
+
+  private busy = false;
+
+  private async act(call: () => Promise<{ ok?: boolean; state: import('../sim/state.ts').GameState }>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try { const r = await call(); this.app.setState(r.state); } catch { this.app.hud.toast(t('range.busy')); } finally { this.busy = false; }
   }
 
   open(): void {
@@ -59,6 +70,28 @@ export class DexPanel {
       grid.append(card);
     }
     const head = el('div', 'mdl-desc', s.range < zd.rangeNeed ? t('dex.locked', { n: formatNum(zd.rangeNeed) }) : t('dex.count', { n: found, all: ANIMALS.length }));
-    this.modal.body.replaceChildren(tabs, head, grid);
+    // 지역 완성 보상 (참고작: 진행 막대 n/8 + 꼬리 + 수익 %, 받기 / 잠김)
+    const zf = zoneFound(s, this.zone);
+    const bit = 1 << (this.zone - 1);
+    const claimed = ((s.zoneClaims ?? 0) & bit) !== 0;
+    const done = zf.found >= zf.all;
+    const prog = el('div', 'dex-prog');
+    const bar = el('div', 'dex-bar');
+    const fill = el('i');
+    fill.style.width = `${(zf.found / zf.all) * 100}%`;
+    bar.append(fill, el('span', 'outline', `${zf.found}/${zf.all}`));
+    const reward = el('div', `dex-reward${done && !claimed ? ' ready' : ''}`);
+    const sw = el('div', 'dex-trail');
+    sw.style.background = `linear-gradient(90deg, transparent, ${TRAIL_COLORS[this.zone]})`;
+    const info = el('div', 'dex-rinfo');
+    info.append(el('div', 'outline', t(`trail.${TRAIL_KEYS[this.zone]}`)), el('div', 'dex-pct outline', `+${zoneRewardPct(this.zone)}%`));
+    const using = (s.trail ?? 0) === this.zone;
+    const btn = claimed
+      ? button(using ? t('dex.using') : t('dex.use'), () => void this.act(() => this.app.api.setTrail(using ? 0 : this.zone)), `btn small ${using ? 'gray' : 'blue'}`)
+      : button(done ? t('dex.claim') : t('dex.lockedBtn'), () => void this.act(() => this.app.api.claimZone(this.zone)), `btn small ${done ? 'green' : 'gray'}`);
+    if (!claimed && !done) btn.disabled = true;
+    reward.append(icon('gift'), sw, info, btn);
+    prog.append(bar, reward);
+    this.modal.body.replaceChildren(tabs, head, prog, grid);
   }
 }

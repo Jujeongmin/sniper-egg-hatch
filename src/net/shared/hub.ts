@@ -3,7 +3,7 @@
 // 서버는 물리가 없어 위치는 형식·범위·빈도·속도만 검사. 모든 값은 서버가 다시 검사 (sanitize*), 클라이언트 검사는 편의용.
 
 import { ANIMALS, CHAR_IDS, GUNS, MUTATION_IDS, SIZE_IDS, type Mutation, type Size } from '../../sim/content.ts';
-import { FENCE_TIER_MAX, PEN_CAP_MAX, type PenSlot } from '../../sim/state.ts';
+import { FENCE_TIER_MAX, PEN_CAP_MAX, TARGET_TIER_MAX, type PenSlot } from '../../sim/state.ts';
 
 /** 룸 정원 = 기지 자리 수 (game/layout.ts PLOTS) */
 export const HUB_MAX_PLAYERS = 8;
@@ -72,6 +72,8 @@ export interface HubInfo {
   d: string;
   /** 울타리 재질 단계 */
   f: number;
+  /** 훈련 과녁 단계 (남의 자리 과녁 색) */
+  tt?: number;
 }
 
 /** 서버가 쓰는 칸까지 포함한 룸 사용자 상태 */
@@ -91,8 +93,8 @@ export interface HubUserState extends Partial<HubInfo> {
 }
 
 export type HubInfoField = keyof HubInfo;
-export const HUB_FIELDS: readonly HubInfoField[] = ['c', 'gun', 'pw', 's', 'd', 'f'];
-export const HUB_DEFAULTS: HubInfo = { c: 'blue', gun: 0, pw: 0, s: 'hub', d: '', f: 0 };
+export const HUB_FIELDS: readonly HubInfoField[] = ['c', 'gun', 'pw', 's', 'd', 'f', 'tt'];
+export const HUB_DEFAULTS: HubInfo = { c: 'blue', gun: 0, pw: 0, s: 'hub', d: '', f: 0, tt: 0 };
 
 const ANIMAL_INDEX = new Map(ANIMALS.map((a, i) => [a.id, i]));
 
@@ -124,6 +126,7 @@ export function sanitizeHubField(k: HubInfoField, v: unknown): HubInfo[HubInfoFi
     case 's': return typeof v === 'string' && (HUB_STATUSES as readonly string[]).includes(v) ? v as HubStatus : undefined;
     case 'd': return typeof v === 'string' && decodePen(v) !== null ? v : undefined;
     case 'f': return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= FENCE_TIER_MAX ? v as number : undefined;
+    case 'tt': return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= TARGET_TIER_MAX ? v as number : undefined;
   }
 }
 

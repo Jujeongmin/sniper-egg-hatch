@@ -107,6 +107,7 @@ async function boot(): Promise<void> {
   const reveal = new Reveal(app);
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
+    if (typeof r.luckyLeft === 'number') app.hud.setLucky(r.luckyLeft);
     await reveal.play(r, hit, from, () => range.markHit(hit.fid), (on) => range.setFieldVisible(on));
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();

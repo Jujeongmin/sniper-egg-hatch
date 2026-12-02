@@ -154,3 +154,7 @@ export function projectileFor(gunId: string): THREE.Group {
   if (!g) { g = build(gunId); cache.set(gunId, g); }
   return g;
 }
+
+/** 도감 지역 보상 총알 꼬리 색 (지역 1~8: 건초, 나뭇잎, 모래, 덩굴, 눈송이, 늪 거품, 구름, 용암) */
+export const TRAIL_COLORS: readonly string[] = ['', '#f2d16b', '#7ed957', '#ffcf6b', '#3fbf6f', '#dff6ff', '#8fd18a', '#ffffff', '#ff6a2e'];
+export const TRAIL_KEYS: readonly string[] = ['', 'hay', 'leaf', 'sand', 'vine', 'snow', 'bubble', 'cloud', 'lava'];

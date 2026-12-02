@@ -94,6 +94,16 @@ export function fieldAt(seed: number, maxZone: number, tMs: number): FieldAnimal
  */
 export const GOLD_DIE: readonly number[] = [1, 2, 2, 3, 3, 5];
 export const WHITE_DIE: readonly number[] = [1, 1, 1, 2, 2, 3];
+/**
+ * LUCKY SNIPE (참고작 오른쪽 위 "LUCKY SNIPE ⊙14"): 잡을 때마다 하나씩 줄고, 0이 되는 포획은 행운 x25 (확정 큰 행운), 다시 25부터.
+ */
+export const LUCKY_EVERY = 25;
+export const LUCKY_MULT = 25;
+export function luckyStep(left: number | undefined): { lucky: boolean; next: number } {
+  const l = Number.isInteger(left) && (left as number) > 0 ? (left as number) : LUCKY_EVERY;
+  return l <= 1 ? { lucky: true, next: LUCKY_EVERY } : { lucky: false, next: l - 1 };
+}
+
 export function rollDice(rng: () => number): { dice: [number, number, number]; luck: number } {
   const face = (d: readonly number[]): number => d[Math.min(d.length - 1, Math.floor(rng() * d.length))]!;
   const dice: [number, number, number] = [face(GOLD_DIE), face(GOLD_DIE), face(WHITE_DIE)];

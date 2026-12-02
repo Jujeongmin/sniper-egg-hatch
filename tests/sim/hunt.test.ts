@@ -121,3 +121,13 @@ test('world cycle: night closes, new day = new field, golden sun forces gold hal
   for (let i = 0; i < 4000; i++) if (h.rollCatch(rng, 'bunny', 1, true).slot.mutation === 'gold') gold++;
   assert.ok(gold / 4000 > 0.45, String(gold));
 });
+
+test('lucky snipe: every 25th catch is lucky, then resets', async () => {
+  const h = await import('../../src/sim/hunt.ts');
+  let left: number | undefined;
+  let lucky = 0;
+  for (let i = 0; i < 50; i++) { const r = h.luckyStep(left); if (r.lucky) lucky++; left = r.next; }
+  assert.equal(lucky, 2);
+  assert.equal(h.luckyStep(1).lucky, true);
+  assert.equal(h.luckyStep(undefined).next, h.LUCKY_EVERY - 1);
+});

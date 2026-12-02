@@ -92,7 +92,7 @@ export interface BaseLayout {
   free: { x: number; z: number; reach: number };
 }
 
-function layoutFor(i: number): BaseLayout {
+export function layoutFor(i: number): BaseLayout {
   const pen = plotToWorld(i, PLOT_LOCAL.pen.x, PLOT_LOCAL.pen.z);
   const dummy = plotFeature(i, PLOT_LOCAL.dummy.x, PLOT_LOCAL.dummy.z);
   return {
