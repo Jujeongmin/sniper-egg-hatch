@@ -160,3 +160,9 @@
 @keyframes x2-pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes x2-bob { 50% { transform: translateY(-.8vh) scale(1.05); } }
 .float-text.train.boost { color: #c77dff; font-size: 30px; }
+/* 탄환 비행: 지역 이름 배지 (지역 경계마다 바뀜), 행운 숫자 튀기 */
+.rv-zone { position: absolute; left: 50%; top: 20vh; transform: translateX(-50%) scale(.6); opacity: 0; font-size: 3.4vh; padding: .6vh 2.4vh; border-radius: 99px; background: rgba(43,58,103,.55); white-space: nowrap; }
+.rv-zone.on { animation: rv-zone-pop .45s cubic-bezier(.3,1.7,.5,1) forwards; }
+@keyframes rv-zone-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.rv-luck.tick { animation: rv-tick .25s ease-out; }
+@keyframes rv-tick { 50% { transform: translateX(-50%) scale(1.18); } }
