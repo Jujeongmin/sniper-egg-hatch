@@ -1,0 +1,128 @@
+/** 경제 규칙 (클라이언트·서버 공유). 모든 함수는 입력 상태를 바꾸지 않고 새 상태를 돌려줌 */
+import { animalById, GUNS, MUTATIONS, RANGE_MAX, SIZES, ZONES } from './content.ts';
+import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from './state.ts';
+
+export const TRAIN_MAX_CPS = 12;
+export const OFFLINE_CAP_MS = 4 * 3600_000;
+/** 팔 때 = 초당 수익 × 이 초 */
+export const SELL_SECONDS = 60;
+
+export type EconFail = 'coins' | 'owned' | 'max' | 'locked' | 'empty' | 'full';
+export type EconResult = { ok: true; state: GameState } | { ok: false; reason: EconFail };
+const fail = (reason: EconFail): EconResult => ({ ok: false, reason });
+
+export function slotIncome(slot: PenSlot, fenceTier: number): number {
+  const a = animalById(slot.animal);
+  if (!a) return 0;
+  return a.income * SIZES[slot.size].mult * MUTATIONS[slot.mutation].mult * (1 + 0.25 * fenceTier);
+}
+
+export function incomePerSec(s: GameState): number {
+  let sum = 0;
+  for (const p of s.pen) sum += slotIncome(p, s.fenceTier);
+  return sum;
+}
+
+export function applyTraining(s: GameState, clicks: number, elapsedMs: number): { state: GameState; accepted: number } {
+  const want = Number.isFinite(clicks) ? Math.max(0, Math.floor(clicks)) : 0;
+  const cap = Number.isFinite(elapsedMs) && elapsedMs > 0 ? Math.floor((elapsedMs / 1000) * TRAIN_MAX_CPS) : 0;
+  const accepted = Math.min(want, cap);
+  if (accepted === 0) return { state: s, accepted };
+  return { state: { ...s, range: s.range + accepted * GUNS[s.gun]!.rangePerShot }, accepted };
+}
+
+export function zoneUnlocked(s: GameState, zone: number): boolean {
+  const z = ZONES[zone - 1];
+  return !!z && s.range >= z.rangeNeed;
+}
+
+export function maxZone(s: GameState): number {
+  return maxZoneFor(s.range);
+}
+
+export function maxZoneFor(range: number): number {
+  let z = 1;
+  for (const d of ZONES) if (range >= d.rangeNeed) z = d.id;
+  return z;
+}
+
+/** 지금 사거리로 닿는 최대 거리(m): 가장 먼 열린 지역 안에서 다음 지역 기준까지의 진행만큼 (최소 그 지역의 25%) */
+export function maxShotDistance(range: number): number {
+  const z = maxZoneFor(range);
+  const d = ZONES[z - 1]!;
+  const next = ZONES[z]?.rangeNeed ?? RANGE_MAX;
+  const frac = Math.min(1, Math.max(0.25, (range - d.rangeNeed) / (next - d.rangeNeed)));
+  return d.distFrom + (d.distTo - d.distFrom) * frac;
+}
+
+export function penCapCost(cap: number): number {
+  return Math.round(100 * 3 ** (cap - 6));
+}
+
+export function fenceTierCost(tier: number): number {
+  return Math.round(500 * 4 ** tier);
+}
+
+export function buyGun(s: GameState, i: number): EconResult {
+  const g = GUNS[i];
+  if (!g) return fail('locked');
+  if (s.gunsOwned.includes(i)) return fail('owned');
+  if (s.coins < g.price) return fail('coins');
+  return { ok: true, state: { ...s, coins: s.coins - g.price, gunsOwned: [...s.gunsOwned, i].sort((a, b) => a - b), gun: i } };
+}
+
+export function equipGun(s: GameState, i: number): EconResult {
+  if (!s.gunsOwned.includes(i)) return fail('locked');
+  return { ok: true, state: { ...s, gun: i } };
+}
+
+export function upgradePenCap(s: GameState): EconResult {
+  if (s.penCap >= PEN_CAP_MAX) return fail('max');
+  const c = penCapCost(s.penCap);
+  if (s.coins < c) return fail('coins');
+  return { ok: true, state: { ...s, coins: s.coins - c, penCap: s.penCap + 1 } };
+}
+
+export function upgradeFence(s: GameState): EconResult {
+  if (s.fenceTier >= FENCE_TIER_MAX) return fail('max');
+  const c = fenceTierCost(s.fenceTier);
+  if (s.coins < c) return fail('coins');
+  return { ok: true, state: { ...s, coins: s.coins - c, fenceTier: s.fenceTier + 1 } };
+}
+
+/** 칸이 남으면 울타리에, 꽉 찼으면 대기 칸에 (대기 칸이 이미 차 있는 경우는 서버가 사격장 입장에서 막음) */
+export function placeCatch(s: GameState, slot: PenSlot): GameState {
+  if (s.pen.length < s.penCap) return { ...s, pen: [...s.pen, slot] };
+  return { ...s, pending: slot };
+}
+
+export function sellValue(slot: PenSlot, fenceTier: number): number {
+  return slotIncome(slot, fenceTier) * SELL_SECONDS;
+}
+
+export function sellSlot(s: GameState, index: number): EconResult {
+  const slot = s.pen[index];
+  if (!slot) return fail('empty');
+  const pen = s.pen.slice();
+  pen.splice(index, 1);
+  return { ok: true, state: { ...s, pen, coins: s.coins + sellValue(slot, s.fenceTier) } };
+}
+
+/** 대기 칸 처리: replace = 그 칸의 동물을 팔고 대기 동물을 넣음, sell = 대기 동물을 팖 */
+export function resolvePending(s: GameState, action: { kind: 'replace'; index: number } | { kind: 'sell' }): EconResult {
+  const p = s.pending;
+  if (!p) return fail('empty');
+  if (action.kind === 'sell') return { ok: true, state: { ...s, pending: null, coins: s.coins + sellValue(p, s.fenceTier) } };
+  const old = s.pen[action.index];
+  if (!old) return fail('empty');
+  const pen = s.pen.slice();
+  pen[action.index] = p;
+  return { ok: true, state: { ...s, pen, pending: null, coins: s.coins + sellValue(old, s.fenceTier) } };
+}
+
+/** 지난 접속 뒤 수익 (시계가 뒤로 가면 0, 상한 4시간). lastSeen = now */
+export function accrue(s: GameState, now: number): { state: GameState; gained: number } {
+  const dt = Math.min(OFFLINE_CAP_MS, Math.max(0, now - s.lastSeen));
+  const gained = (incomePerSec(s) * dt) / 1000;
+  return { state: { ...s, coins: s.coins + gained, lastSeen: Math.max(s.lastSeen, now) }, gained };
+}

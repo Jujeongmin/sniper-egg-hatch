@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ANIMALS, GUNS } from '../../src/sim/content.ts';
+import {
+  accrue, applyTraining, buyGun, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
+  placeCatch, resolvePending, sellSlot, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
+} from '../../src/sim/econ.ts';
+import { newState, type GameState, type PenSlot } from '../../src/sim/state.ts';
+
+const A = ANIMALS[0]!;
+const slot = (over: Partial<PenSlot> = {}): PenSlot => ({ animal: A.id, size: 'normal', mutation: 'none', ...over });
+const st = (over: Partial<GameState> = {}): GameState => ({ ...newState(0), ...over });
+
+test('training is capped by elapsed time', () => {
+  const r = applyTraining(st(), 100, 1000);
+  assert.equal(r.accepted, 12);
+  assert.equal(r.state.range, 12 * GUNS[0]!.rangePerShot);
+});
+test('training with zero/negative elapsed accepts 0', () => {
+  assert.equal(applyTraining(st(), 5, 0).accepted, 0);
+  assert.equal(applyTraining(st(), 5, -500).accepted, 0);
+});
+test('training ignores negative/non-integer clicks', () => {
+  assert.equal(applyTraining(st(), -4, 5000).accepted, 0);
+  assert.equal(applyTraining(st(), 2.7, 5000).accepted, 2);
+});
+test('zone 2 unlocks at range 750', () => {
+  assert.equal(zoneUnlocked(st({ range: 749 }), 2), false);
+  assert.equal(zoneUnlocked(st({ range: 750 }), 2), true);
+  assert.equal(maxZone(st({ range: 3000 })), 3);
+});
+test('max shot distance grows with range inside a zone', () => {
+  assert.ok(maxShotDistance(0) >= 20);
+  assert.ok(maxShotDistance(700) > maxShotDistance(100));
+  assert.equal(maxShotDistance(749.9) <= 150, true);
+  assert.equal(maxShotDistance(1e9), 1300);
+});
+test('buyGun rejects when poor and when owned', () => {
+  assert.deepEqual(buyGun(st({ coins: 0 }), 1), { ok: false, reason: 'coins' });
+  assert.deepEqual(buyGun(st({ coins: 1e9 }), 0), { ok: false, reason: 'owned' });
+  const r = buyGun(st({ coins: 1000 }), 1);
+  assert.ok(r.ok && r.state.coins === 1000 - GUNS[1]!.price && r.state.gunsOwned.includes(1) && r.state.gun === 1);
+});
+test('equipGun requires ownership', () => {
+  assert.deepEqual(equipGun(st(), 3), { ok: false, reason: 'locked' });
+});
+test('placeCatch goes to pending when pen full', () => {
+  const full = st({ pen: Array.from({ length: 6 }, () => slot()) });
+  const s = placeCatch(full, slot({ mutation: 'gold' }));
+  assert.equal(s.pen.length, 6);
+  assert.deepEqual(s.pending, slot({ mutation: 'gold' }));
+});
+test('pending sell gives slotIncome*60 coins and clears pending', () => {
+  const p = slot({ size: 'big' });
+  const r = resolvePending(st({ pending: p }), { kind: 'sell' });
+  assert.ok(r.ok);
+  if (r.ok) { assert.equal(r.state.pending, null); assert.equal(r.state.coins, slotIncome(p, 0) * 60); }
+});
+test('replace puts pending into index and clears pending', () => {
+  const p = slot({ mutation: 'silver' });
+  const r = resolvePending(st({ pen: [slot(), slot()], pending: p }), { kind: 'replace', index: 1 });
+  assert.ok(r.ok);
+  if (r.ok) { assert.deepEqual(r.state.pen[1], p); assert.equal(r.state.pending, null); assert.ok(r.state.coins > 0); }
+});
+test('resolvePending without pending fails', () => assert.deepEqual(resolvePending(st(), { kind: 'sell' }), { ok: false, reason: 'empty' }));
+test('sellSlot removes slot and pays', () => {
+  const r = sellSlot(st({ pen: [slot()] }), 0);
+  assert.ok(r.ok && r.state.pen.length === 0 && r.state.coins === slotIncome(slot(), 0) * 60);
+  assert.deepEqual(sellSlot(st(), 0), { ok: false, reason: 'empty' });
+});
+test('accrue caps at 4h and ignores clock going backwards', () => {
+  const s = st({ pen: [slot()], lastSeen: 10_000 });
+  assert.equal(accrue(s, 9_000).gained, 0);
+  const ten = accrue(s, 10_000 + 10 * 3600_000);
+  assert.equal(ten.gained, incomePerSec(s) * OFFLINE_CAP_MS / 1000);
+  assert.equal(ten.state.lastSeen, 10_000 + 10 * 3600_000);
+});
+test('gold colossal slot income = base * 15 * 3', () => {
+  assert.equal(slotIncome(slot({ size: 'colossal', mutation: 'gold' }), 0), A.income * 45);
+});
+test('fence tier multiplies income', () => assert.equal(slotIncome(slot(), 4), A.income * 2));
+test('upgrades cost coins and are geometric', () => {
+  assert.ok(penCapCost(7) > penCapCost(6) * 1.5);
+  assert.ok(fenceTierCost(1) > fenceTierCost(0) * 1.5);
+  assert.deepEqual(upgradePenCap(st()), { ok: false, reason: 'coins' });
+  const r = upgradePenCap(st({ coins: penCapCost(6) }));
+  assert.ok(r.ok && r.state.penCap === 7 && r.state.coins === 0);
+  assert.deepEqual(upgradePenCap(st({ coins: 1e300, penCap: 20 })), { ok: false, reason: 'max' });
+  const f = upgradeFence(st({ coins: fenceTierCost(0) }));
+  assert.ok(f.ok && f.state.fenceTier === 1);
+});
+test('econ functions do not mutate input', () => {
+  const s = st({ coins: 1000 });
+  const before = JSON.stringify(s);
+  buyGun(s, 1); applyTraining(s, 3, 1000); placeCatch(s, slot()); accrue(s, 99999);
+  assert.equal(JSON.stringify(s), before);
+});
