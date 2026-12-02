@@ -71,7 +71,9 @@ export class HubPeers {
     const badgeImg = el('img');
     badgeImg.alt = '';
     const badgeInc = el('div', 'inc outline');
-    badge.append(badgeImg, el('div', 'nick outline'), badgeInc);
+    const face = el('div', 'pb-face');
+    face.append(badgeImg);
+    badge.append(face, el('div', 'nick outline'), badgeInc);
     this.layer.append(plate, badge);
     const v: View = {
       peer: p, avatar: null, char: '', gun: -1, plate, badge, badgeImg, badgeInc, penKey: '', pen: [],
@@ -231,7 +233,7 @@ export class HubPeers {
       }
       if (!base) continue;
       // 이름표 (캐릭터 머리 위)
-      _v.set(v.pos.x, 2.3, v.pos.z).project(cam);
+      _v.set(v.pos.x, 1.5, v.pos.z).project(cam);
       let on = _v.z < 1;
       v.plate.style.display = on ? '' : 'none';
       if (on) v.plate.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;

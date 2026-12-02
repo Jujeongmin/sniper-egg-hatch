@@ -26,7 +26,10 @@ export class PlotBadge {
     this.img.alt = '';
     this.img.src = packUrl(`chars/${app.state.char}`) ?? `${import.meta.env.BASE_URL}ui/chars/${app.state.char}.webp`;
     this.income = el('div', 'inc outline');
-    this.root.append(this.img, this.income);
+    // 그림은 전신이라 동그라미 안에서 얼굴 쪽만 크게 (.pb-face가 잘라 냄)
+    const face = el('div', 'pb-face');
+    face.append(this.img);
+    this.root.append(face, this.income);
     app.ui.prepend(this.root);
   }
 
