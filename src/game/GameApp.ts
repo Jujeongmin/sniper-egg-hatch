@@ -335,7 +335,8 @@ export class GameApp {
     void bars.offsetWidth;
     bars.classList.add('on');
     // 사냥터를 등지고 서서 정면을 보여줌
-    this.pos.set(THREE.MathUtils.clamp(this.pos.x, -6, 6), 0, -8.6);
+    // 사격 시점은 늘 협곡 가운데: 연출도 가운데에 세워서 시작 (끝에 시점이 옆으로 미끄러지지 않게)
+    this.pos.set(0, 0, -8.6);
     this.yaw = Math.PI;
     this.avatar.setGunVisible(false);
     const p = this.pos;
