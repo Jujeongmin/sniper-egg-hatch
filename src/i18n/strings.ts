@@ -1,5 +1,6 @@
 /** 문구 표 (ko·en). 동물·총·지역 이름은 animal.<id>, gun.<id>, zone.<key> */
 export const STRINGS = {
+  'game.title': { ko: '동물 저격왕', en: 'Animal Sniper King' },
   'loading': { ko: '불러오는 중...', en: 'Loading...' },
   'hud.range': { ko: '사거리', en: 'Range' },
   'hud.next': { ko: '다음: {zone}', en: 'NEXT: {zone}' },

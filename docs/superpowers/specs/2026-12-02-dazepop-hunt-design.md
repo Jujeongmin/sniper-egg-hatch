@@ -1,4 +1,4 @@
-# Dazepop Hunt (가제) — 설계 문서
+# 동물 저격왕 (Animal Sniper King) — 설계 문서
 
 작성: 2026-12-02. 상태: 승인 대기.
 

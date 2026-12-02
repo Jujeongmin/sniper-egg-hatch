@@ -20,6 +20,7 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const ui = document.getElementById('ui') as HTMLElement;
   await Promise.all([applyLang(), loadUiPack()]);
+  document.title = t('game.title');
   const app = new GameApp(canvas, ui);
   await app.start();
   const range = new RangeScene(app);
