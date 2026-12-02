@@ -9,7 +9,7 @@ import { diceIcons } from '../ui/diceIcons';
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, paintEgg, paletteOf, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, paintEgg, paletteOf, bodyScale, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
 import { animalById, ZONES } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
@@ -198,7 +198,7 @@ export class Reveal {
     for (const e of [this.luck, this.dice, this.slash, this.odds, this.size, this.name, this.income, this.cont]) this.show(e, false);
     void this.ui.offsetWidth;
     this.ui.classList.add('on');
-    const sizeScale = SIZE_SCALE[r.slot.size] * speciesScale(r.slot.animal);
+    const sizeScale = bodyScale(r.slot.animal, r.slot.size);
     this.at.set(hit.x, RANGE_Y, hit.z);
     const look = new THREE.Vector3(hit.x, RANGE_Y + 1.1, hit.z);
     const dir = look.clone().sub(from).normalize();

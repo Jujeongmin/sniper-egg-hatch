@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { fontFamily, t } from '../i18n/i18n';
-import { SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
+import { bodyScale, type AnimalHandle } from '../models/brickModel';
 import { penCapCost, slotIncome, targetTierCost } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import { PEN_CAP_MAX, TARGET_TIER_MAX, type GameState, type PenSlot } from '../sim/state.ts';
@@ -284,7 +284,7 @@ export class PenView {
     const W = innerWidth, H = innerHeight;
     for (let wi = 0; wi < this.walkers.length; wi++) {
       const w = this.walkers[wi]!;
-      const scale = wi === this.carryIndex ? 0.0001 : SIZE_SCALE[w.slot.size] * speciesScale(w.slot.animal);
+      const scale = wi === this.carryIndex ? 0.0001 : bodyScale(w.slot.animal, w.slot.size);
       w.tag.style.visibility = wi === this.carryIndex ? 'hidden' : '';
       if (w.pause > 0) {
         w.pause -= dt;
@@ -301,6 +301,7 @@ export class PenView {
         app.baseCrowd.setMoving(w.h, w.pause > 0 ? 0 : 1);
       }
       app.baseCrowd.setTransform(w.h, w.x, 0, w.z, w.yaw, scale);
+      if (wi !== this.carryIndex) app.rarityFx.add(w.x, w.z, scale, w.slot.animal, w.slot.mutation);
       _v.set(w.x, 1.5 * scale + 0.4, w.z);
       // 표지판·가판대 뒤에 있으면 이름표도 숨김 (HTML이라 3D 물체에 안 가려짐)
       const hidden = app.base.occluded(cam.position, _v);

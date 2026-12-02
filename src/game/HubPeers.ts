@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { loadCharacter } from '../assets/loadAssets';
 import { asCharacterId } from '../config/characters';
 import { t } from '../i18n/i18n';
-import { makeGun, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
+import { makeGun, bodyScale, type AnimalHandle } from '../models/brickModel';
 import type { HubPeer } from '../net/HubClient';
 import type { HubSample } from '../net/hubBuffer';
 import { decodePen, HUB_TIMING } from '../net/shared/hub.ts';
@@ -220,8 +220,9 @@ export class HubPeers {
           else { const st = Math.min(d, dt * 1.1); a.x += (dx / d) * st; a.z += (dz / d) * st; a.yaw = Math.atan2(dx, dz); }
           app.baseCrowd.setMoving(a.h, a.pause > 0 ? 0 : 1);
         }
-        const sc = SIZE_SCALE[a.slot.size] * speciesScale(a.slot.animal);
+        const sc = bodyScale(a.slot.animal, a.slot.size);
         app.baseCrowd.setTransform(a.h, a.x, 0, a.z, a.yaw, sc);
+        if (base) app.rarityFx.add(a.x, a.z, sc, a.slot.animal, a.slot.mutation);
         // 이름표: 기지에서 카메라 35m 안일 때만 (멀리 있는 울타리까지 다 띄우면 화면이 지저분)
         if (!base || cam.position.distanceTo(_v.set(a.x, 0, a.z)) > 35) { a.tag.style.display = 'none'; continue; }
         _v.set(a.x, 1.5 * sc + 0.4, a.z);

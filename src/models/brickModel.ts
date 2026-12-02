@@ -236,6 +236,12 @@ export function speciesScale(id: string): number {
 /** 크기별 보이는 배율 */
 // 참고작: 큰 등급은 엄청 큼 (사용자 2026-12-02). 예전 1.35 / 1.8 / 2.5
 export const SIZE_SCALE = { normal: 1, big: 1.6, huge: 2.4, colossal: 3.6 } as const;
+/** 등급별 최소 크기: 작은 동물(1지역 토끼 등)도 HUGE·거대면 확실히 커 보이게 (사용자 2026-12-02 "우와 할 정도") */
+export const SIZE_MIN = { normal: 0, big: 1.5, huge: 2.6, colossal: 4 } as const;
+/** 동물 보이는 크기 = 종 기본 × 등급, 등급별 최소값 이상 */
+export function bodyScale(species: string, size: keyof typeof SIZE_SCALE): number {
+  return Math.max(SIZE_SCALE[size] * speciesScale(species), SIZE_MIN[size]);
+}
 /** 키트 단위 → 월드: 스터드 0.079 × 4 ≈ 0.32m, 몸길이 4스터드 ≈ 1.3m */
 export const ANIMAL_WORLD_SCALE = 4;
 const TINT: Record<Mutation, [number, number, number, number]> = {

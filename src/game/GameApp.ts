@@ -6,7 +6,7 @@ import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
 import { t } from '../i18n/i18n';
 import { portraitImg } from '../ui/PenPanel';
-import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry, hasGunModel, makeGun, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry, hasGunModel, makeGun, bodyScale, type AnimalHandle } from '../models/brickModel';
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
@@ -19,6 +19,7 @@ import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
 import { HubPeers } from './HubPeers';
+import { RarityFx } from './RarityFx';
 import { HubClient } from '../net/HubClient';
 import { encodePen, type HubInfo } from '../net/shared/hub.ts';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
@@ -61,6 +62,8 @@ export class GameApp {
   floats!: FloatText;
   /** 기지 울타리 동물 등 (사격장은 자기 무리를 따로 가짐) */
   baseCrowd!: AnimalCrowd;
+  /** 좋은 동물 오라·반짝이 (울타리 동물이 매 프레임 add) */
+  readonly rarityFx = new RarityFx();
   state!: GameState;
   /** state를 받은 내 시각 (코인 표시 보간) */
   private stateAt = 0;
@@ -132,6 +135,7 @@ export class GameApp {
     this.stage.scene.add(this.base.root);
     this.baseCrowd = new AnimalCrowd(kit);
     this.stage.scene.add(this.baseCrowd.root);
+    this.stage.scene.add(this.rarityFx.root);
     this.avatar = new HuntAvatar(charModel, char, this.gunModel(this.state.gun));
     this.heldGun = this.state.gun;
     this.stage.scene.add(this.avatar.root);
@@ -516,7 +520,7 @@ export class GameApp {
   /** 안고 있는 동물: 두 팔 사이에서 흔들흔들, 울타리 안에 들어가면 폴짝 뛰어내려 들어감 */
   private updateCarry(dt: number): void {
     const c = this.carry!;
-    const sc = SIZE_SCALE[c.slot.size] * speciesScale(c.slot.animal);
+    const sc = bodyScale(c.slot.animal, c.slot.size);
     if (c.drop < 0) {
       const r = this.avatar.carryPoint(_v);
       // 안은 크기: 동물 경계구가 두 팔 사이 공(hugRadius)보다 조금 크게, 경계구 가운데 = 품은 자리
