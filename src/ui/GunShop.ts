@@ -20,7 +20,36 @@ export class GunShop {
     this.modal = new Modal(app.ui, t('shop.title'));
     this.row = el('div', 'gun-row');
     this.modal.body.append(this.row);
+    this.enableScroll(this.row);
     app.onState(() => { if (this.modal.isOpen) this.render(); });
+  }
+
+  /** PC: 휠 = 가로 넘기기, 마우스로 잡고 끌기. 끌다 뗀 것은 버튼 클릭으로 치지 않음 */
+  private enableScroll(row: HTMLElement): void {
+    row.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); }
+    }, { passive: false });
+    let down: { x: number; left: number; moved: boolean } | null = null;
+    row.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      down = { x: e.clientX, left: row.scrollLeft, moved: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - down.x;
+      if (Math.abs(dx) > 6) { down.moved = true; row.classList.add('drag'); }
+      if (down.moved) row.scrollLeft = down.left - dx;
+    });
+    window.addEventListener('pointerup', () => {
+      if (down?.moved) {
+        // 끌기를 끝낸 pointerup이 카드 버튼 클릭으로 처리되지 않게 한 번 막음
+        const stop = (ev: Event): void => { ev.stopPropagation(); ev.preventDefault(); };
+        row.addEventListener('pointerup', stop, { capture: true, once: true });
+        setTimeout(() => row.removeEventListener('pointerup', stop, { capture: true }), 0);
+      }
+      down = null;
+      row.classList.remove('drag');
+    });
   }
 
   open(): void {
