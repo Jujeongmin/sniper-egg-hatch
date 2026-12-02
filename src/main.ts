@@ -37,7 +37,7 @@ async function boot(): Promise<void> {
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     await reveal.play(r, hit, from);
-    if (app.state.pending) { range.exit(); pending.openIfPending(); return; }
+    if (app.state.pending) { await range.exit(); pending.openIfPending(); return; }
     range.resume();
   };
   const w = window as unknown as Record<string, unknown>;

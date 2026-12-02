@@ -40,6 +40,12 @@ export class FollowCamera {
     this.initialized = false;
   }
 
+  /** 연출이 끝난 뒤: 지금 카메라 자리에서 부드럽게 이어서 따라가게 (순간이동 없이) */
+  syncFrom(pos: THREE.Vector3): void {
+    this.pos.copy(pos);
+    this.initialized = true;
+  }
+
   /** 짧은 흔들림 (m) */
   shake(amp: number): void {
     this.shakeAmp = Math.max(this.shakeAmp, amp);

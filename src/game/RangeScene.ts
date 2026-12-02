@@ -12,6 +12,9 @@ import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } fro
 import { button, el, setText } from '../ui/dom';
 import { BrickBatch } from '../world/kit';
 import type { GameApp } from './GameApp';
+import { BASE_LAYOUT as L } from './layout';
+
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** 사격장에서는 멀리서도 보이게 동물을 키움 */
 export const RANGE_ANIMAL_SCALE = 2;
@@ -30,6 +33,10 @@ const _c = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _sphere = new THREE.Sphere();
+/** 바닥 위 표시선: 깊이 쓰기 없이 바닥보다 앞에 그림 (먼 거리 Z-파이팅 방지) */
+function decalMaterial(color: string, opacity: number): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+}
 
 export class RangeScene {
   private readonly app: GameApp;
@@ -55,6 +62,10 @@ export class RangeScene {
   private readonly keys = new Set<string>();
   private savedFog: { near: number; far: number; color: THREE.Color } | null = null;
   private savedBg: THREE.Color | null = null;
+  /** 입장 연출: 0→1 동안 넓은 시야각에서 조준 시야각으로 좁아짐 */
+  private introT = 1;
+  private exiting = false;
+  private readonly title: HTMLElement;
   /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
   onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
   onExit: (() => void) | null = null;
@@ -79,7 +90,8 @@ export class RangeScene {
     const leave = button(t('range.leave'), () => this.exit(), 'btn pink r-leave');
     const fire = button('●', () => this.fire(), 'btn r-fire');
     fire.hidden = !app.controls.touchMode;
-    this.uiRoot.append(this.scope, el('div', 'r-title', t('range.title')), cross, this.distEl, this.maxTag, zoomBox, fire, leave);
+    this.title = el('div', 'r-title outline', t('range.title'));
+    this.uiRoot.append(this.scope, this.title, cross, this.distEl, this.maxTag, zoomBox, fire, leave);
     app.ui.append(this.uiRoot);
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -117,9 +129,23 @@ export class RangeScene {
     } finally {
       this.busy = false;
     }
-    this.build();
     const app = this.app;
+    // 입장 연출 1: 카메라가 캐릭터 뒤에서 문 안으로 돌진 (시야각이 넓어지며 속도감) → 흰 화면
+    app.place = 'transition';
+    app.hud.setVisible(false);
+    const g = L.gate;
+    const fly = app.director.move({
+      pos: new THREE.Vector3(g.x, 1.7, g.z - 2),
+      look: new THREE.Vector3(g.x, 1.6, g.z - 40),
+      fov: 78,
+    }, 0.8, { curve: (k) => k * k * k });
+    await wait(520);
+    await app.director.fade(true, '#ffffff', 260);
+    await fly;
+    this.build();
+    app.director.release();
     app.place = 'range';
+    this.introT = 0;
     app.base.root.visible = app.avatar.root.visible = app.baseCrowd.root.visible = false;
     app.hud.setVisible(false);
     app.controls.setJoystickEnabled(false);
@@ -139,13 +165,24 @@ export class RangeScene {
     fog.color.set(ZONE_SKY[z]!);
     (scene.background as THREE.Color).set(ZONE_SKY[z]!);
     app.stage.camera.far = CANYON_LEN + 300;
+    // 먼 거리 깊이 정밀도: near를 올림 (1인칭이라 가까운 물체 없음)
+    app.stage.camera.near = 0.5;
     this.updateMaxLine();
+    // 입장 연출 2: 흰 화면이 걷히며 1인칭 조준 시점으로 좁아짐 + 제목 쾅
+    this.title.classList.remove('slam');
+    void this.title.offsetWidth;
+    this.title.classList.add('slam');
+    void app.director.fade(false, '#ffffff', 420);
     return true;
   }
 
-  exit(): void {
-    if (!this.active) return;
+  async exit(): Promise<void> {
+    if (!this.active || this.exiting) return;
+    this.exiting = true;
     const app = this.app;
+    // 나가기 연출: 검은 화면으로 덮고 바꾼 뒤 걷음
+    this.uiRoot.hidden = true;
+    await app.director.fade(true, '#000000', 220);
     for (const e of this.handles.values()) this.crowd?.remove(e.h);
     this.handles.clear();
     this.session = null;
@@ -161,11 +198,14 @@ export class RangeScene {
     }
     if (this.savedBg) (scene.background as THREE.Color).copy(this.savedBg);
     app.stage.camera.far = 400;
+    app.stage.camera.near = 0.1;
     app.stage.camera.fov = BASE_FOV;
     app.stage.camera.updateProjectionMatrix();
     app.controls.setJoystickEnabled(true);
     app.returnToBase();
     this.onExit?.();
+    this.exiting = false;
+    await app.director.fade(false, '#000000', 320);
   }
 
   /** 연출이 끝나고 다시 사격 */
@@ -215,17 +255,19 @@ export class RangeScene {
       }
       // 지역 경계 표시선
       if (zi > 0) {
-        const line = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }));
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.2), decalMaterial('#ffffff', 0.6));
         line.rotation.x = -Math.PI / 2;
-        line.position.set(0, 0.02, zd.distFrom);
+        line.position.set(0, 0.01, zd.distFrom);
+        line.renderOrder = 1;
         root.add(line);
       }
     }
     root.add(b.build(kit));
     // 최대 사거리 선
-    this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), new THREE.MeshBasicMaterial({ color: '#e2445c', transparent: true, opacity: 0.85 }));
+    this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), decalMaterial('#e2445c', 0.85));
     this.maxLine.rotation.x = -Math.PI / 2;
-    this.maxLine.position.y = 0.04;
+    this.maxLine.position.y = 0.01;
+    this.maxLine.renderOrder = 2;
     root.add(this.maxLine);
     this.crowd = new AnimalCrowd(kit);
     root.add(this.crowd.root);
@@ -319,7 +361,12 @@ export class RangeScene {
     cam.rotation.set(0, 0, 0);
     _v.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     cam.lookAt(_v.add(cam.position));
-    const fov = BASE_FOV / this.zoom;
+    let fov = BASE_FOV / this.zoom;
+    if (this.introT < 1) {
+      this.introT = Math.min(1, this.introT + dt / 0.5);
+      const k = 1 - (1 - this.introT) ** 3;
+      fov = 78 + (fov - 78) * k;
+    }
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.scope.classList.toggle('on', this.zoom > 1.5);
     for (const _tap of app.controls.drainTaps()) void this.fire();

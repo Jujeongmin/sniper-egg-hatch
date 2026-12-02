@@ -16,6 +16,7 @@ import { FloatText } from '../ui/FloatText';
 import { Hud } from '../ui/Hud';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
+import { CameraDirector } from './CameraDirector';
 import { BASE_LAYOUT as L } from './layout';
 
 const WALK_SPEED = 7;
@@ -24,7 +25,7 @@ const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
 
-export type Place = 'base' | 'range' | 'reveal';
+export type Place = 'base' | 'range' | 'reveal' | 'transition';
 
 /** 게임 전체: 무대, 입력, 플레이어, 서버 상태, 기지. 사격장·연출·창은 place와 훅으로 붙음 */
 export class GameApp {
@@ -33,6 +34,9 @@ export class GameApp {
   readonly cam: FollowCamera;
   readonly ui: HTMLElement;
   readonly api = new Api();
+  director!: CameraDirector;
+  /** 훈련 자리로 걸어가는 중 (도착하면 앉음) */
+  private walkTo: THREE.Vector3 | null = null;
   kit!: Record<BrickName, KitModel>;
   avatar!: HuntAvatar;
   base!: BaseScene;
@@ -86,6 +90,7 @@ export class GameApp {
     this.heldGun = this.state.gun;
     this.stage.scene.add(this.avatar.root);
     this.hud = new Hud(this.ui, this.api.mode);
+    this.director = new CameraDirector(this.stage.camera, this.ui);
     this.hud.onLeave = () => this.leaveTraining();
     this.floats = new FloatText(this.ui, this.stage.camera);
     this.lastZoneShown = maxZoneFor(this.state.range);
@@ -147,12 +152,14 @@ export class GameApp {
     this.pendingClicks++;
     this.kick = 1;
     this.base.hitDummy();
+    this.director.kick(0.6);
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
     this.floats.show(`+${formatNum(GUNS[this.state.gun]!.rangePerShot)}`, this.base.dummyTop(_v), 'train');
   }
 
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
+    const directed = this.director.update(dt);
     if (this.place !== 'base') return;
     const now = performance.now();
     const look = this.controls.drainLook(_look);
@@ -169,11 +176,17 @@ export class GameApp {
     this.hud.hint.hidden = this.training || !nearDummy;
     if (nearDummy && !this.training) this.hud.hint.textContent = t('train.enter');
     const m = this.training ? { x: 0, y: 0 } : this.controls.move();
-    if (this.training) {
+    if (this.training && !this.walkTo) {
       const k = this.controls.move();
       if (Math.abs(k.x) + Math.abs(k.y) > 0.5) this.leaveTraining();
     }
-    this.cam.toWorld(m.x, m.y, _move);
+    if (this.walkTo) {
+      // 자리로 걸어감 (훈련 입장 연출)
+      _move.subVectors(this.walkTo, this.pos).setY(0);
+      const d = _move.length();
+      if (d < 0.08) { this.pos.copy(this.walkTo); this.walkTo = null; _move.set(0, 0, 0); this.yaw = Math.PI; }
+      else _move.multiplyScalar(Math.min(1, d / (WALK_SPEED * dt + 1e-6)) / d);
+    } else this.cam.toWorld(m.x, m.y, _move);
     this.velocity.copy(_move).multiplyScalar(WALK_SPEED);
     this.pos.addScaledVector(this.velocity, dt);
     const r = Math.hypot(this.pos.x, this.pos.z);
@@ -186,7 +199,7 @@ export class GameApp {
     }
     this.kick = Math.max(0, this.kick - dt * 8);
     this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05);
-    this.cam.update(dt, this.pos);
+    if (!directed) this.cam.update(dt, this.pos);
     this.base.update(dt);
     this.floats.update(dt);
     // 장소 닿음 (들어설 때 한 번)
@@ -212,11 +225,14 @@ export class GameApp {
   enterTraining(): void {
     if (this.training) return;
     this.training = true;
-    this.pos.set(L.dummy.x, 0, L.dummy.z + L.dummy.seat);
-    this.velocity.set(0, 0, 0);
-    this.yaw = Math.PI;
-    this.cam.snapTo(0);
-    this.cam.focus = 1;
+    // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
+    this.walkTo = new THREE.Vector3(L.dummy.x, 0, L.dummy.z + L.dummy.seat);
+    const seat = this.walkTo;
+    void this.director.move({
+      pos: new THREE.Vector3(seat.x + 1.7, 3.3, seat.z + 4.8),
+      look: new THREE.Vector3(L.dummy.x - 0.4, 1.7, L.dummy.z),
+      fov: 46,
+    }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);
     this.hud.leave.hidden = false;
   }
@@ -224,7 +240,13 @@ export class GameApp {
   leaveTraining(): void {
     if (!this.training) return;
     this.training = false;
-    this.cam.focus = 0;
+    this.walkTo = null;
+    // 추적 카메라가 지금 자리에서 이어받아 부드럽게 돌아감
+    this.director.release();
+    this.cam.syncFrom(this.stage.camera.position);
+    this.cam.yaw = this.yaw + Math.PI;
+    this.stage.camera.fov = 50;
+    this.stage.camera.updateProjectionMatrix();
     this.controls.setJoystickEnabled(true);
     this.hud.leave.hidden = true;
   }
