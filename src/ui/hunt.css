@@ -439,3 +439,10 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .dex-trail { width: 5vh; height: 1.2vh; border-radius: 99px; }
 .dex-rinfo { font-size: 1.8vh; text-align: center; }
 .dex-pct { color: #7ef06a; }
+
+/* 첫 안내: 위 한 줄 + 갈 곳 위 노란 화살표 (통통) */
+.tut-bar { position: absolute; left: 50%; top: 21vh; transform: translateX(-50%); background: rgba(20,24,40,.82); border: .35vh solid #ffd34d; border-radius: 1.6vh; padding: .8vh 2vh; font-size: 2.6vh; color: #fff; white-space: nowrap; pointer-events: none; }
+.tut-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.tut-arrow::before { content: ''; position: absolute; left: -3vh; top: -7vh; border-left: 3vh solid transparent; border-right: 3vh solid transparent; border-top: 4.6vh solid #ffd34d; filter: drop-shadow(0 .4vh 0 #9a6a00) drop-shadow(0 0 .2vh #1b2036); animation: tut-bob .8s ease-in-out infinite; }
+@keyframes tut-bob { 50% { transform: translateY(-1.6vh); } }
+.pen-tag .mu { color: #ffd34d; font-size: .85em; }

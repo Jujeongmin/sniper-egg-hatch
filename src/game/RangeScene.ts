@@ -88,7 +88,7 @@ export class RangeScene {
   private readonly reticle: HTMLElement;
   private readonly msg: HTMLElement;
   private hoverFid = '';
-  /** 희귀 이상 동물 머리 위 등급 표시 (DOM 풀 재사용) */
+  /** 동물 머리 위 등급 표시 (DOM 풀 32개 재사용) */
   private readonly rarityTags: HTMLDivElement[] = [];
   /** 영웅 이상 동물 주위를 맴도는 빛 입자 (Points 하나, 버퍼 재사용) */
   private sparkles: THREE.Points | null = null;
@@ -146,7 +146,7 @@ export class RangeScene {
     this.title = el('div', 'r-title outline', t('range.title'));
     this.reticle = el('div', 'r-reticle');
     this.msg = el('div', 'r-msg outline');
-    for (let i = 0; i < 12; i++) { const tg = el('div', 'r-rarity outline'); tg.hidden = true; this.rarityTags.push(tg); }
+    for (let i = 0; i < 32; i++) { const tg = el('div', 'r-rarity outline'); tg.hidden = true; this.rarityTags.push(tg); }
     this.uiRoot.append(...this.rarityTags);
     this.uiRoot.append(this.scope, this.title, this.msg, cross, this.reticle, this.distEl, this.maxTag, zoomBox, leave);
     cross.hidden = true;
@@ -722,13 +722,13 @@ export class RangeScene {
     }
     this.distEl.style.left = `${ax}px`;
     this.distEl.style.top = `${ay + 30}px`;
-    // 희귀 이상 동물 머리 위 등급 (참고작: EPIC 등)
+    // 모든 동물 머리 위 등급 (참고작: COMMON·UNCOMMON·RARE … 스코프 안 전부)
     let ti = 0;
     for (const a of this.field) {
       if (ti >= this.rarityTags.length) break;
       if (this.caught.has(a.fid)) continue;
       const def = animalById(a.species);
-      if (!def || RARITY_ORDER.indexOf(def.rarity) < 2) continue;
+      if (!def) continue;
       _v.set(a.x, RANGE_Y + 1.8 * RANGE_ANIMAL_SCALE * speciesScale(a.species), a.z).project(cam);
       if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
       const tg = this.rarityTags[ti++]!;

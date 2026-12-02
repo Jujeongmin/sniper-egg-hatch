@@ -14,6 +14,7 @@ import { decodePen, HUB_TIMING } from '../net/shared/hub.ts';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
 import { GUNS } from '../sim/content.ts';
 import { formatNum } from '../sim/format.ts';
+import { slotIncome } from '../sim/econ.ts';
 import type { PenSlot } from '../sim/state.ts';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { el, setText } from '../ui/dom';
@@ -23,7 +24,8 @@ import { layoutFor, PLOT_LOCAL, plotToWorld } from './layout';
 import { buildTargetRobot, BUILD_SCALE, PALETTE } from './BaseScene';
 import { BrickBatch } from '../world/kit';
 
-interface PenAnimal { h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number }
+/** tag = 머리 위 이름·크기·초당 수익 (참고작: 남의 동물에도 붙음) */
+interface PenAnimal { h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number; tag: HTMLDivElement }
 interface View {
   peer: HubPeer;
   avatar: HuntAvatar | null;
@@ -122,7 +124,7 @@ export class HubPeers {
     if (!v) return;
     v.avatar?.root.removeFromParent();
     v.avatar?.dispose();
-    for (const a of v.pen) this.app.baseCrowd.remove(a.h);
+    for (const a of v.pen) { this.app.baseCrowd.remove(a.h); a.tag.remove(); }
     v.target?.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
     v.target?.removeFromParent();
     v.plate.remove();
@@ -150,11 +152,16 @@ export class HubPeers {
   /** 그 사람 울타리 동물: 바뀌었을 때만 다시 */
   private rebuildPen(v: View): void {
     v.penKey = v.peer.info.d;
-    for (const a of v.pen) this.app.baseCrowd.remove(a.h);
+    for (const a of v.pen) { this.app.baseCrowd.remove(a.h); a.tag.remove(); }
     v.pen = [];
     for (const slot of decodePen(v.peer.info.d) ?? []) {
       const [x, z] = this.spot(v.peer.seat);
-      v.pen.push({ h: this.app.baseCrowd.add(slot.animal, slot.mutation), slot, x, z, tx: x, tz: z, yaw: Math.random() * 6, pause: Math.random() * 2 });
+      const tag = el('div', 'pen-tag outline');
+      const size = slot.size !== 'normal' ? `<div class="sz">${t(`size.${slot.size}`)}</div>` : '';
+      const mut = slot.mutation !== 'none' ? `<div class="mu">${t(`mut.${slot.mutation}`)}</div>` : '';
+      tag.innerHTML = `${mut}<div>${t(`animal.${slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(slot, v.peer.info.f)) })}</div>`;
+      this.layer.append(tag);
+      v.pen.push({ h: this.app.baseCrowd.add(slot.animal, slot.mutation), slot, x, z, tx: x, tz: z, yaw: Math.random() * 6, pause: Math.random() * 2, tag });
     }
   }
 
@@ -211,7 +218,14 @@ export class HubPeers {
           else { const st = Math.min(d, dt * 1.1); a.x += (dx / d) * st; a.z += (dz / d) * st; a.yaw = Math.atan2(dx, dz); }
           app.baseCrowd.setMoving(a.h, a.pause > 0 ? 0 : 1);
         }
-        app.baseCrowd.setTransform(a.h, a.x, 0, a.z, a.yaw, SIZE_SCALE[a.slot.size] * speciesScale(a.slot.animal));
+        const sc = SIZE_SCALE[a.slot.size] * speciesScale(a.slot.animal);
+        app.baseCrowd.setTransform(a.h, a.x, 0, a.z, a.yaw, sc);
+        // 이름표: 기지에서 카메라 35m 안일 때만 (멀리 있는 울타리까지 다 띄우면 화면이 지저분)
+        if (!base || cam.position.distanceTo(_v.set(a.x, 0, a.z)) > 35) { a.tag.style.display = 'none'; continue; }
+        _v.set(a.x, 1.5 * sc + 0.4, a.z).project(cam);
+        if (_v.z >= 1) { a.tag.style.display = 'none'; continue; }
+        a.tag.style.display = '';
+        a.tag.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
       }
       if (!base) continue;
       // 이름표 (캐릭터 머리 위)

@@ -15,6 +15,17 @@ export class SettingsPanel {
   private readonly input: HTMLInputElement;
   private readonly err: HTMLElement;
   private readonly nickSec: HTMLElement;
+  private readonly musRow: HTMLElement;
+  /** main이 넣어 줌 */
+  bgm: { enabled: boolean; setEnabled(v: boolean): void } | null = null;
+
+  private renderMusic(): void {
+    const on = this.bgm?.enabled ?? false;
+    this.musRow.replaceChildren(
+      button(t('set.on'), () => { this.bgm?.setEnabled(true); this.renderMusic(); }, `btn ${on ? 'blue' : 'gray'} set-lang`),
+      button(t('set.off'), () => { this.bgm?.setEnabled(false); this.renderMusic(); }, `btn ${on ? 'gray' : 'blue'} set-lang`),
+    );
+  }
 
   constructor(app: GameApp) {
     this.app = app;
@@ -43,12 +54,17 @@ export class SettingsPanel {
     }
     langSec.append(el('div', 'set-label outline', t('set.lang')), langRow);
 
+    // 배경음악 켜기/끄기
+    const musSec = el('div', 'set-sec');
+    this.musRow = el('div', 'set-row');
+    musSec.append(el('div', 'set-label outline', t('set.music')), this.musRow);
     const box = el('div', 'set-box');
-    box.append(this.nickSec, langSec);
+    box.append(this.nickSec, langSec, musSec);
     this.modal.body.append(box);
   }
 
   open(): void {
+    this.renderMusic();
     this.err.textContent = '';
     this.input.value = '';
     const server = this.app.api.mode === 'server';

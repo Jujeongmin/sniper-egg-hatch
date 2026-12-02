@@ -16,6 +16,8 @@ import { SellPanel } from './ui/SellPanel';
 import { QuestPanel } from './ui/QuestPanel';
 import { WorldClock } from './game/WorldClock';
 import { FreeChest } from './game/FreeChest';
+import { Tutorial } from './game/Tutorial';
+import { Bgm } from './game/Bgm';
 import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
@@ -88,6 +90,9 @@ async function boot(): Promise<void> {
   app.hud.onDex = () => dex.open();
   // 설정(톱니): 닉네임 바꾸기 + 언어
   const settings = new SettingsPanel(app);
+  // 배경음악 (PixelLab으로 만든 곡, 스트리밍)
+  // 반복 구간: 47.83초 ~ 118.57초 (PixelLab 이음매 없는 반복 지점), 앞은 한 번만 나오는 시작부
+  settings.bgm = new Bgm(`${import.meta.env.BASE_URL}audio/bgm_hub_v1.mp3`, 47.833, 118.573);
   const gear = button('', () => settings.open(), 'h-gear ui-on');
   gear.append(icon('gear'), el('span', 'outline', t('set.title')));
   app.hud.root.append(gear);
@@ -96,6 +101,7 @@ async function boot(): Promise<void> {
   // 낮·밤 (참고작): 밤에는 사격장이 닫힘, 낮이 되면 다시 열리고 동물이 새로 나옴
   const clock = new WorldClock(app);
   new FreeChest(app);
+  new Tutorial(app);
   clock.onNight = () => { app.base.setGateClosed(true); if (app.place === 'range') void range.exit(); app.hud.showBanner(t('world.closed'), 2600); };
   clock.onDay = () => { app.base.setGateClosed(false); app.hud.showBanner(t('world.open'), 2600); };
   app.base.setGateClosed(clock.phase.night, true);
