@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { t } from '../i18n/i18n';
 import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
-import { animalById, ZONES, type Rarity } from '../sim/content.ts';
+import { animalById, ZONES } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
 import { luckMult, type FieldAnimal } from '../sim/hunt.ts';
 import { formatNum } from '../sim/format.ts';
@@ -16,9 +16,8 @@ import { icon } from '../ui/icons';
 import type { GameApp } from './GameApp';
 import { RANGE_ANIMAL_SCALE } from './RangeScene';
 
-export const RARITY_COLOR: Record<Rarity, string> = {
-  common: '#b8c0cc', uncommon: '#6cd26a', rare: '#4aa3ff', epic: '#b06cff', legendary: '#ffb020', mythic: '#ff4fa3',
-};
+export { RARITY_COLOR } from './rarity';
+import { RARITY_COLOR } from './rarity';
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const SHARDS = 36;
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

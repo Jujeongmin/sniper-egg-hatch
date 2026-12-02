@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { t } from '../i18n/i18n';
 import { AnimalCrowd, makeGun, type AnimalHandle } from '../models/brickModel';
 import type { SessionInfo, ShootOk } from '../net/Api';
-import { GUNS, ZONES } from '../sim/content.ts';
+import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
+import { RARITY_COLOR } from './rarity';
 import { maxShotDistance } from '../sim/econ.ts';
 import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
@@ -78,6 +79,8 @@ export class RangeScene {
   private introT = 1;
   private exiting = false;
   private readonly title: HTMLElement;
+  /** 희귀 이상 동물 머리 위 등급 표시 (DOM 풀 재사용) */
+  private readonly rarityTags: HTMLDivElement[] = [];
   /** 1인칭 손에 든 총 (카메라 자식) */
   private viewGun: THREE.Object3D | null = null;
   private viewGunId = -1;
@@ -111,6 +114,8 @@ export class RangeScene {
     const fire = button('●', () => this.fire(), 'btn r-fire');
     fire.hidden = !app.controls.touchMode;
     this.title = el('div', 'r-title outline', t('range.title'));
+    for (let i = 0; i < 12; i++) { const tg = el('div', 'r-rarity outline'); tg.hidden = true; this.rarityTags.push(tg); }
+    this.uiRoot.append(...this.rarityTags);
     this.uiRoot.append(this.scope, this.title, cross, this.distEl, this.maxTag, zoomBox, fire, leave);
     app.ui.append(this.uiRoot);
     // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
@@ -267,6 +272,9 @@ export class RangeScene {
     const kit = this.app.kit;
     const root = new THREE.Group();
     const b = new BrickBatch();
+    // 동굴 굴 (모두 같은 지오메트리·재질 하나)
+    const caveGeo = new THREE.PlaneGeometry(4.2, 4.8);
+    const caveMat = new THREE.MeshBasicMaterial({ color: '#141018' });
     const S = 15; // 큰 브릭 (스터드 1.2m)
     const brickLen = 0.318 * S;
     const brickH = 0.096 * S;
@@ -275,7 +283,8 @@ export class RangeScene {
       // 첫 지역은 입구 바로 앞(-6)부터: 기지 바닥(-6까지)과 겹치지 않게
       const from = zi === 0 ? -6 : zd.distFrom;
       const len = zd.distTo - from + (zi === ZONES.length - 1 ? 60 : 0);
-      const g = studGround(WALL_X * 2 + 6, len, ZONE_GROUND[zi]!, 1.2);
+      // 두 톤 체크 브릭판 (참고작 사냥터 바닥)
+      const g = studGround(WALL_X * 2 + 6, len, ZONE_GROUND[zi]!, 1.6, shadeHex(ZONE_GROUND[zi]!, 1.22));
       g.position.set(0, 0, from + len / 2);
       root.add(g);
       for (let z = from; z < from + len; z += brickLen) {
@@ -289,12 +298,36 @@ export class RangeScene {
         }
       }
       // 장식: 지역마다 둥근 브릭 나무·바위 (협곡 가장자리)
+      const zl = zd.distTo - zd.distFrom;
+      // 버섯나무 (흰 줄기 + 분홍/지역색 갓 세 층)
       for (let k = 0; k < 10; k++) {
-        const z = zd.distFrom + ((k + 0.5) / 10) * (zd.distTo - zd.distFrom);
-        const x = (k % 2 ? 1 : -1) * (WALL_X - 2.5);
-        for (let i = 0; i < 3; i++) b.add('round-1x1', x, i * 0.096 * 8, z, ZONE_WALL[zi]!, 0, 8);
-        b.add('brick-2x2', x, 3 * 0.096 * 8, z, ZONE_DECOR[zi]!, 0, 8);
-        b.add('brick-2x2', x, 4 * 0.096 * 8, z, ZONE_DECOR[zi]!, Math.PI / 4, 6);
+        const z = zd.distFrom + ((k + 0.5) / 10) * zl;
+        const x = (k % 2 ? 1 : -1) * (WALL_X - 2.5 - (k % 3));
+        const cap = zi === 0 || zi === 3 ? '#d96fb0' : ZONE_DECOR[zi]!;
+        for (let i = 0; i < 4; i++) b.add('round-1x1', x, i * 0.096 * 8, z, '#efe9df', 0, 8);
+        b.add('brick-2x4', x, 4 * 0.096 * 8, z, cap, 0, 8);
+        b.add('brick-2x2', x, 5 * 0.096 * 8, z, cap, Math.PI / 4, 8);
+        b.add('brick-2x2', x, 6 * 0.096 * 8, z, shadeHex(cap, 1.1), 0, 5);
+      }
+      // 빨간 점박이 버섯 (작게, 바닥 여기저기)
+      for (let k = 0; k < 14; k++) {
+        const z = zd.distFrom + ((k * 0.618) % 1) * zl;
+        const x = ((k * 0.381) % 1 - 0.5) * (WALL_X * 1.6);
+        b.add('round-1x1', x, 0, z, '#f2ece2', 0, 5);
+        b.add('brick-2x2', x, 0.096 * 5, z, '#c8443a', 0, 4);
+        b.add('round-1x1', x, 0.096 * 5 + 0.096 * 4, z, '#ffffff', 0, 2);
+      }
+      // 벽 동굴 입구: 검은 굴 + 밝은 파랑 테두리 브릭 (양쪽 벽, 지역마다 4개)
+      for (let k = 0; k < 4; k++) {
+        const z = zd.distFrom + ((k + 0.5) / 4) * zl;
+        const side = k % 2 ? 1 : -1;
+        const wx = side * (WALL_X - 1.3);
+        const cave = new THREE.Mesh(caveGeo, caveMat);
+        cave.position.set(wx, 2.4, z);
+        cave.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        root.add(cave);
+        for (const dz of [-2.6, 2.6]) for (let i = 0; i < 4; i++) b.add('brick-2x2', wx, i * 1.44, z + dz, '#8ec9e8', 0, 8);
+        for (let dz = -2.6; dz <= 2.61; dz += 1.3) b.add('brick-2x2', wx, 4 * 1.44, z + dz, '#8ec9e8', 0, 8);
       }
       // 지역 경계 표시선
       if (zi > 0) {
@@ -455,6 +488,23 @@ export class RangeScene {
       setText(this.distEl, p.dist > max ? `${Math.round(p.dist)}m · ${t('range.tooFar')}` : `${Math.round(p.dist)}m`);
       this.distEl.classList.toggle('far', p.dist > max);
     } else setText(this.distEl, '');
+    // 희귀 이상 동물 머리 위 등급 (참고작: EPIC 등)
+    let ti = 0;
+    for (const a of this.field) {
+      if (ti >= this.rarityTags.length) break;
+      if (this.caught.has(a.fid)) continue;
+      const def = animalById(a.species);
+      if (!def || RARITY_ORDER.indexOf(def.rarity) < 2) continue;
+      _v.set(a.x, 3.6, a.z).project(cam);
+      if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
+      const tg = this.rarityTags[ti++]!;
+      tg.hidden = false;
+      tg.textContent = t(`rarity.${def.rarity}`);
+      tg.style.color = RARITY_COLOR[def.rarity];
+      tg.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`;
+      tg.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+    }
+    for (; ti < this.rarityTags.length; ti++) this.rarityTags[ti]!.hidden = true;
     // 최대 사거리 표시 위치
     _v.set(0, 2, max).project(cam);
     const vis = _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;

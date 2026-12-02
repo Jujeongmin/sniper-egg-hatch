@@ -166,3 +166,4 @@
 @keyframes rv-zone-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .rv-luck.tick { animation: rv-tick .25s ease-out; }
 @keyframes rv-tick { 50% { transform: translateX(-50%) scale(1.18); } }
+.r-rarity { position: absolute; transform: translate(-50%, -100%); font-size: 2.6vh; white-space: nowrap; pointer-events: none; letter-spacing: .05em; }
