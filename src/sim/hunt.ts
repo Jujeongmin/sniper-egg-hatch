@@ -1,0 +1,120 @@
+/**
+ * 사격장 시뮬레이션 (클라이언트·서버 공유, 스펙 6.9).
+ * 동물 위치 = (세션 시드, 경과 ms)의 결정적 함수 → 서버가 발사 시각의 동물 위치를 다시 계산해 거리·사거리를 검증.
+ */
+import { ANIMALS, MUTATIONS, MUTATION_IDS, SIZES, SIZE_IDS, ZONES, animalById, type AnimalDef, type Mutation, type Size } from './content.ts';
+import { maxShotDistance } from './econ.ts';
+import { hashSeed, mulberry32 } from './rng.ts';
+import type { PenSlot } from './state.ts';
+
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number }
+
+export const ANIMALS_PER_ZONE_ON_FIELD = 4;
+export const SHOT_COOLDOWN_MS = 700;
+export const SHOT_T_SLACK_MS = 1500;
+export const SESSION_TTL_MS = 10 * 60_000;
+/** 이 시간마다 각 자리의 동물이 새 개체로 바뀜 */
+export const EPOCH_MS = 20_000;
+/** 협곡 반폭(m) */
+export const FIELD_HALF_WIDTH = 12;
+
+export interface FieldAnimal { fid: string; zone: number; species: string; x: number; z: number; heading: number; moving: boolean }
+
+const zoneAnimals: AnimalDef[][] = ZONES.map((z) => ANIMALS.filter((a) => a.zone === z.id));
+const zoneWeight: number[] = zoneAnimals.map((list) => list.reduce((s, a) => s + a.weight, 0));
+
+function pickSpecies(zone: number, r: number): AnimalDef {
+  const list = zoneAnimals[zone - 1]!;
+  let x = r * zoneWeight[zone - 1]!;
+  for (const a of list) { x -= a.weight; if (x < 0) return a; }
+  return list[list.length - 1]!;
+}
+
+/** out을 재사용해 채움 (매 프레임 호출용, 메모리 체크리스트). 반환 = 개수 */
+export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number): number {
+  const epoch = Math.floor(tMs / EPOCH_MS);
+  const local = (tMs - epoch * EPOCH_MS) / 1000;
+  let n = 0;
+  for (let zi = 0; zi < Math.min(maxZone, ZONES.length); zi++) {
+    const zd = ZONES[zi]!;
+    const pad = (zd.distTo - zd.distFrom) * 0.05;
+    const zMin = zd.distFrom + pad;
+    const zSpan = zd.distTo - zd.distFrom - pad * 2;
+    for (let k = 0; k < ANIMALS_PER_ZONE_ON_FIELD; k++) {
+      const r = mulberry32(hashSeed(seed, zd.id, k, epoch));
+      const sp = pickSpecies(zd.id, r());
+      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = zMin + r() * zSpan;
+      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = zMin + r() * zSpan;
+      const speed = 1.5 + r() * 2.5;
+      const pause = 1 + r() * 2;
+      const len = Math.max(0.001, Math.hypot(x2 - x1, z2 - z1));
+      const leg = len / speed;
+      // 왕복: 가기(leg) → 쉬기(pause) → 오기(leg) → 쉬기(pause)
+      const cycle = (leg + pause) * 2;
+      const c = local % cycle;
+      let u: number, dir: number, moving: boolean;
+      if (c < leg) { u = c / leg; dir = 1; moving = true; }
+      else if (c < leg + pause) { u = 1; dir = 1; moving = false; }
+      else if (c < leg * 2 + pause) { u = 1 - (c - leg - pause) / leg; dir = -1; moving = true; }
+      else { u = 0; dir = -1; moving = false; }
+      const a = out[n] ?? (out[n] = { fid: '', zone: 0, species: '', x: 0, z: 0, heading: 0, moving: false });
+      a.fid = `${zd.id}-${k}-${epoch}`;
+      a.zone = zd.id;
+      a.species = sp.id;
+      a.x = x1 + (x2 - x1) * u;
+      a.z = z1 + (z2 - z1) * u;
+      a.heading = Math.atan2((x2 - x1) * dir, (z2 - z1) * dir);
+      a.moving = moving;
+      n++;
+    }
+  }
+  out.length = n;
+  return n;
+}
+
+export function fieldAt(seed: number, maxZone: number, tMs: number): FieldAnimal[] {
+  const out: FieldAnimal[] = [];
+  fieldAtInto(out, seed, maxZone, tMs);
+  return out;
+}
+
+/** 멀리 쏠수록 큰 행운 배율 (20m → x1, 1300m → x33) */
+export function luckMult(distance: number): number {
+  return Math.max(1, Math.round(1 + (distance - 20) / 40));
+}
+
+function pickWeighted<K extends string>(ids: readonly K[], table: Record<K, { weight: number }>, luck: number, r: number): K {
+  const boost = Math.sqrt(Math.max(1, luck));
+  let total = 0;
+  for (let i = 0; i < ids.length; i++) total += table[ids[i]!].weight * (i === 0 ? 1 : boost);
+  let x = r * total;
+  for (let i = 0; i < ids.length; i++) {
+    x -= table[ids[i]!].weight * (i === 0 ? 1 : boost);
+    if (x < 0) return ids[i]!;
+  }
+  return ids[ids.length - 1]!;
+}
+
+/** 맞힌 종의 크기·변이 뽑기. oneIn = 1 / (지역 안 종 확률 × 크기 기본 확률 × 변이 기본 확률) */
+export function rollCatch(rng: () => number, species: string, luck: number): { slot: PenSlot; oneIn: number } {
+  const a = animalById(species);
+  if (!a) throw new Error(`unknown species ${species}`);
+  const size: Size = pickWeighted(SIZE_IDS, SIZES, luck, rng());
+  const mutation: Mutation = pickWeighted(MUTATION_IDS, MUTATIONS, luck, rng());
+  const p = (a.weight / zoneWeight[a.zone - 1]!) * SIZES[size].weight * MUTATIONS[mutation].weight;
+  return { slot: { animal: species, size, mutation }, oneIn: Math.max(1, Math.round(1 / p)) };
+}
+
+export type ShotCheck = { ok: true; animal: FieldAnimal; distance: number } | { ok: false; reason: 'session' | 'cooldown' | 'time' | 'gone' | 'range' };
+
+export function checkShot(sess: RangeSession, fid: string, tClient: number, nowServer: number, range: number): ShotCheck {
+  const elapsed = nowServer - sess.t0;
+  if (elapsed < 0 || elapsed > SESSION_TTL_MS || !Number.isFinite(tClient)) return { ok: false, reason: 'session' };
+  if (nowServer - sess.lastShotAt < SHOT_COOLDOWN_MS) return { ok: false, reason: 'cooldown' };
+  if (Math.abs(elapsed - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
+  const animal = fieldAt(sess.seed, sess.maxZone, tClient).find((a) => a.fid === fid);
+  if (!animal) return { ok: false, reason: 'gone' };
+  const distance = Math.hypot(animal.x, animal.z);
+  if (distance > maxShotDistance(range)) return { ok: false, reason: 'range' };
+  return { ok: true, animal, distance };
+}
