@@ -5,6 +5,7 @@ import './ui/ui.css';
 import './ui/skin.css';
 import './ui/hunt.css';
 import { GameApp } from './game/GameApp';
+import { RangeScene } from './game/RangeScene';
 import { applyLang } from './i18n/i18n';
 import { loadUiPack } from './ui/uiPack';
 
@@ -14,7 +15,16 @@ async function boot(): Promise<void> {
   await Promise.all([applyLang(), loadUiPack()]);
   const app = new GameApp(canvas, ui);
   await app.start();
-  (window as unknown as { __app: GameApp }).__app = app;
+  const range = new RangeScene(app);
+  app.stage.onFrame((dt) => range.update(dt));
+  app.onGate = () => void range.enter();
+  // 공개 연출(Task 9) 전 임시: 결과를 토스트로
+  range.onCatch = (r) => {
+    app.hud.toast(`${r.slot.animal} ${r.slot.size} ${r.slot.mutation} 1/${r.oneIn}`);
+    range.resume();
+  };
+  (window as unknown as { __app: GameApp; __range: RangeScene }).__app = app;
+  (window as unknown as { __range: RangeScene }).__range = range;
 }
 
-void boot();
+boot().catch((e) => console.error("[boot]", e));

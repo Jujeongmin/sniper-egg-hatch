@@ -87,3 +87,7 @@ test('checkShot rejects expired session', () => {
   const t = SESSION_TTL_MS + 10;
   assert.deepEqual(checkShot(sess(), 'x', t, T0 + t, 0), { ok: false, reason: 'session' });
 });
+test('checkShot rejects an animal already caught in this session', () => {
+  const t = 5_000, a = target(t);
+  assert.deepEqual(checkShot(sess({ killed: [a.fid] }), a.fid, t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+});

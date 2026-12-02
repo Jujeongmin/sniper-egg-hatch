@@ -7,7 +7,7 @@ import { maxShotDistance } from './econ.ts';
 import { hashSeed, mulberry32 } from './rng.ts';
 import type { PenSlot } from './state.ts';
 
-export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number }
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
 
 export const ANIMALS_PER_ZONE_ON_FIELD = 4;
 export const SHOT_COOLDOWN_MS = 700;
@@ -113,7 +113,7 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   if (nowServer - sess.lastShotAt < SHOT_COOLDOWN_MS) return { ok: false, reason: 'cooldown' };
   if (Math.abs(elapsed - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
   const animal = fieldAt(sess.seed, sess.maxZone, tClient).find((a) => a.fid === fid);
-  if (!animal) return { ok: false, reason: 'gone' };
+  if (!animal || sess.killed?.includes(fid)) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
   if (distance > maxShotDistance(range)) return { ok: false, reason: 'range' };
   return { ok: true, animal, distance };

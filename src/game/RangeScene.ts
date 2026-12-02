@@ -1,0 +1,340 @@
+/**
+ * 사격장 (스펙 6.3): 1인칭 스코프로 긴 브릭 협곡의 동물을 저격.
+ * 동물 위치 = fieldAtInto(서버 시드, 서버 기준 경과 ms) → 서버가 같은 함수로 검증. 맞힌 판정은 동물 둘레 구.
+ */
+import * as THREE from 'three';
+import { t } from '../i18n/i18n';
+import { AnimalCrowd, type AnimalHandle } from '../models/brickModel';
+import type { SessionInfo, ShootOk } from '../net/Api';
+import { GUNS, ZONES } from '../sim/content.ts';
+import { maxShotDistance } from '../sim/econ.ts';
+import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
+import { button, el, setText } from '../ui/dom';
+import { BrickBatch } from '../world/kit';
+import type { GameApp } from './GameApp';
+
+/** 사격장에서는 멀리서도 보이게 동물을 키움 */
+export const RANGE_ANIMAL_SCALE = 2;
+const EYE_Y = 1.6;
+const CANYON_LEN = 1360;
+const WALL_X = FIELD_HALF_WIDTH + 3;
+const BASE_FOV = 50;
+const ZONE_GROUND = ['#8fdc6a', '#4fa35a', '#f2cf8a', '#eef6ff', '#5b4a63'];
+const ZONE_WALL = ['#c98b5e', '#7a5c3e', '#e0a86a', '#cfe3f5', '#3b2f3f'];
+const ZONE_DECOR = ['#ff9ec4', '#2f7d46', '#e9b44c', '#ffffff', '#ff6b3d'];
+const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#e6f2ff', '#ffc2a8'];
+
+const _ray = new THREE.Ray();
+const _dir = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _look = { x: 0, y: 0 };
+const _sphere = new THREE.Sphere();
+
+export class RangeScene {
+  private readonly app: GameApp;
+  private root: THREE.Group | null = null;
+  private crowd: AnimalCrowd | null = null;
+  private readonly handles = new Map<string, { h: AnimalHandle; mark: number }>();
+  private mark = 0;
+  /** 이번 세션에 잡은 개체 (화면에서 뺌, 서버도 거부) */
+  private readonly caught = new Set<string>();
+  private readonly field: FieldAnimal[] = [];
+  private session: SessionInfo | null = null;
+  private yaw = 0;
+  private pitch = 0;
+  zoom = 1;
+  private lastShot = 0;
+  private busy = false;
+  private maxLine: THREE.Mesh | null = null;
+  private readonly uiRoot: HTMLDivElement;
+  private readonly scope: HTMLElement;
+  private readonly distEl: HTMLElement;
+  private readonly maxTag: HTMLElement;
+  private readonly zoomInput: HTMLInputElement;
+  private readonly keys = new Set<string>();
+  private savedFog: { near: number; far: number; color: THREE.Color } | null = null;
+  private savedBg: THREE.Color | null = null;
+  /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
+  onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
+  onExit: (() => void) | null = null;
+
+  constructor(app: GameApp) {
+    this.app = app;
+    this.uiRoot = el('div', 'r-ui');
+    this.uiRoot.hidden = true;
+    this.scope = el('div', 'r-scope');
+    const cross = el('div', 'r-cross');
+    this.distEl = el('div', 'r-dist');
+    this.maxTag = el('div', 'r-max', t('range.maxLine'));
+    const zoomBox = el('div', 'r-zoom ui-on');
+    this.zoomInput = el('input');
+    this.zoomInput.type = 'range';
+    this.zoomInput.min = '1';
+    this.zoomInput.step = '0.1';
+    this.zoomInput.value = '1';
+    this.zoomInput.className = 'ui-on';
+    this.zoomInput.addEventListener('input', () => { this.zoom = Number(this.zoomInput.value); });
+    zoomBox.append(el('div', 'key', `W ${t('range.zoomIn')}`), this.zoomInput, el('div', 'key', `S ${t('range.zoomOut')}`));
+    const leave = button(t('range.leave'), () => this.exit(), 'btn pink r-leave');
+    const fire = button('●', () => this.fire(), 'btn r-fire');
+    fire.hidden = !app.controls.touchMode;
+    this.uiRoot.append(this.scope, el('div', 'r-title', t('range.title')), cross, this.distEl, this.maxTag, zoomBox, fire, leave);
+    app.ui.append(this.uiRoot);
+    window.addEventListener('keydown', (e) => this.keys.add(e.code));
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('wheel', (e) => {
+      if (this.app.place !== 'range') return;
+      this.setZoom(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+    }, { passive: true });
+  }
+
+  get active(): boolean {
+    return this.app.place === 'range' || this.app.place === 'reveal';
+  }
+
+  private get maxZoom(): number {
+    return GUNS[this.app.state.gun]!.maxZoom;
+  }
+
+  private setZoom(z: number): void {
+    this.zoom = Math.min(this.maxZoom, Math.max(1, z));
+    this.zoomInput.value = String(this.zoom);
+  }
+
+  /** 문에 닿으면: 서버 세션을 받고 사격장으로 */
+  async enter(): Promise<boolean> {
+    if (this.busy) return false;
+    this.busy = true;
+    try {
+      const r = await this.app.api.rangeEnter();
+      if (!r.ok) {
+        if (r.reason === 'pending') this.app.hud.toast(t('range.pending'), 2600);
+        if (r.state) this.app.setState(r.state);
+        return false;
+      }
+      this.session = r.session;
+    } finally {
+      this.busy = false;
+    }
+    this.build();
+    const app = this.app;
+    app.place = 'range';
+    app.base.root.visible = app.avatar.root.visible = app.baseCrowd.root.visible = false;
+    app.hud.setVisible(false);
+    app.controls.setJoystickEnabled(false);
+    this.root!.visible = true;
+    this.yaw = 0;
+    this.pitch = -0.02;
+    this.zoomInput.max = String(this.maxZoom);
+    this.setZoom(1);
+    this.uiRoot.hidden = false;
+    const scene = app.stage.scene;
+    const fog = scene.fog as THREE.Fog;
+    this.savedFog = { near: fog.near, far: fog.far, color: fog.color.clone() };
+    this.savedBg = (scene.background as THREE.Color).clone();
+    fog.near = 300;
+    fog.far = CANYON_LEN + 200;
+    const z = Math.min(this.session!.maxZone, ZONES.length) - 1;
+    fog.color.set(ZONE_SKY[z]!);
+    (scene.background as THREE.Color).set(ZONE_SKY[z]!);
+    app.stage.camera.far = CANYON_LEN + 300;
+    this.updateMaxLine();
+    return true;
+  }
+
+  exit(): void {
+    if (!this.active) return;
+    const app = this.app;
+    for (const e of this.handles.values()) this.crowd?.remove(e.h);
+    this.handles.clear();
+    this.session = null;
+    this.caught.clear();
+    if (this.root) this.root.visible = false;
+    this.uiRoot.hidden = true;
+    const scene = app.stage.scene;
+    if (this.savedFog) {
+      const fog = scene.fog as THREE.Fog;
+      fog.near = this.savedFog.near;
+      fog.far = this.savedFog.far;
+      fog.color.copy(this.savedFog.color);
+    }
+    if (this.savedBg) (scene.background as THREE.Color).copy(this.savedBg);
+    app.stage.camera.far = 400;
+    app.stage.camera.fov = BASE_FOV;
+    app.stage.camera.updateProjectionMatrix();
+    app.controls.setJoystickEnabled(true);
+    app.returnToBase();
+    this.onExit?.();
+  }
+
+  /** 연출이 끝나고 다시 사격 */
+  resume(): void {
+    this.app.place = 'range';
+    this.uiRoot.hidden = false;
+    this.updateMaxLine();
+  }
+
+  hideUi(): void {
+    this.uiRoot.hidden = true;
+  }
+
+  /** 정적 협곡은 처음 한 번만 만들고 다시 씀 */
+  private build(): void {
+    if (this.root) return;
+    const kit = this.app.kit;
+    const root = new THREE.Group();
+    const b = new BrickBatch();
+    const S = 15; // 큰 브릭 (스터드 1.2m)
+    const brickLen = 0.318 * S;
+    const brickH = 0.096 * S;
+    for (const zd of ZONES) {
+      const zi = zd.id - 1;
+      const from = zi === 0 ? -10 : zd.distFrom;
+      const len = zd.distTo - from + (zi === ZONES.length - 1 ? 60 : 0);
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2 + 30, len), new THREE.MeshStandardMaterial({ color: ZONE_GROUND[zi] }));
+      g.rotation.x = -Math.PI / 2;
+      g.position.set(0, 0, from + len / 2);
+      g.receiveShadow = true;
+      root.add(g);
+      for (let z = from; z < from + len; z += brickLen) {
+        for (let row = 0; row < 4; row++) {
+          const off = row % 2 ? brickLen / 2 : 0;
+          const c = row === 3 ? ZONE_DECOR[zi]! : ZONE_WALL[zi]!;
+          b.add('brick-2x4', -WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
+          b.add('brick-2x4', WALL_X, row * brickH, z + off, c, Math.PI / 2, S);
+        }
+      }
+      // 장식: 지역마다 둥근 브릭 나무·바위 (협곡 가장자리)
+      for (let k = 0; k < 10; k++) {
+        const z = zd.distFrom + ((k + 0.5) / 10) * (zd.distTo - zd.distFrom);
+        const x = (k % 2 ? 1 : -1) * (WALL_X - 2.5);
+        for (let i = 0; i < 3; i++) b.add('round-1x1', x, i * 0.096 * 8, z, ZONE_WALL[zi]!, 0, 8);
+        b.add('brick-2x2', x, 3 * 0.096 * 8, z, ZONE_DECOR[zi]!, 0, 8);
+        b.add('brick-2x2', x, 4 * 0.096 * 8, z, ZONE_DECOR[zi]!, Math.PI / 4, 6);
+      }
+      // 지역 경계 표시선
+      if (zi > 0) {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }));
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(0, 0.02, zd.distFrom);
+        root.add(line);
+      }
+    }
+    root.add(b.build(kit));
+    // 최대 사거리 선
+    this.maxLine = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, 1.6), new THREE.MeshBasicMaterial({ color: '#e2445c', transparent: true, opacity: 0.85 }));
+    this.maxLine.rotation.x = -Math.PI / 2;
+    this.maxLine.position.y = 0.04;
+    root.add(this.maxLine);
+    this.crowd = new AnimalCrowd(kit);
+    root.add(this.crowd.root);
+    this.root = root;
+    this.app.stage.scene.add(root);
+  }
+
+  private updateMaxLine(): void {
+    if (this.maxLine) this.maxLine.position.z = maxShotDistance(this.app.state.range);
+  }
+
+  private serverT(): number {
+    return Date.now() + this.app.api.clockOffset - this.session!.t0;
+  }
+
+  /** 조준선 방향으로 가장 가까이 맞는 동물 (구 판정) */
+  private pick(): { a: FieldAnimal; dist: number } | null {
+    const cam = this.app.stage.camera;
+    cam.getWorldDirection(_dir);
+    _ray.set(cam.position, _dir);
+    let best: FieldAnimal | null = null;
+    let bestT = Infinity;
+    const s = RANGE_ANIMAL_SCALE;
+    for (const a of this.field) {
+      if (this.caught.has(a.fid)) continue;
+      const r = 0.75 * s;
+      _c.set(a.x, 0.55 * s, a.z);
+      _sphere.center.copy(_c);
+      _sphere.radius = r;
+      const hit = _ray.intersectSphere(_sphere, _v);
+      if (!hit) continue;
+      const tt = _v.distanceTo(cam.position);
+      if (tt < bestT) { bestT = tt; best = a; }
+    }
+    return best ? { a: best, dist: Math.hypot(best.x, best.z) } : null;
+  }
+
+  private async fire(): Promise<void> {
+    if (this.app.place !== 'range' || !this.session || this.busy) return;
+    const now = performance.now();
+    if (now - this.lastShot < SHOT_COOLDOWN_MS) return;
+    this.lastShot = now;
+    const p = this.pick();
+    if (!p) { this.app.hud.toast(t('range.missed')); return; }
+    if (p.dist > maxShotDistance(this.app.state.range)) { this.app.hud.toast(t('range.tooFar')); return; }
+    this.busy = true;
+    const hit = { ...p.a };
+    const tShot = this.serverT();
+    try {
+      const r = await this.app.api.shoot(crypto.randomUUID(), hit.fid, tShot);
+      if (r.state) this.app.setState(r.state);
+      if (!r.ok) {
+        this.app.hud.toast(r.reason === 'range' ? t('range.tooFar') : t('range.missed'));
+        return;
+      }
+      this.caught.add(hit.fid);
+      this.app.place = 'reveal';
+      this.onCatch?.(r, hit, this.app.stage.camera.position.clone());
+    } catch {
+      this.app.hud.toast(t('range.busy'));
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  update(dt: number): void {
+    if (!this.active || !this.session || !this.crowd) return;
+    const app = this.app;
+    // 동물 (연출 중에도 계속 움직임)
+    fieldAtInto(this.field, this.session.seed, this.session.maxZone, this.serverT());
+    const mark = ++this.mark;
+    for (const a of this.field) {
+      if (this.caught.has(a.fid)) continue;
+      let e = this.handles.get(a.fid);
+      if (!e) { e = { h: this.crowd.add(a.species), mark }; this.handles.set(a.fid, e); }
+      e.mark = mark;
+      this.crowd.setTransform(e.h, a.x, 0, a.z, a.heading, RANGE_ANIMAL_SCALE);
+      this.crowd.setMoving(e.h, a.moving ? 1 : 0);
+    }
+    for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
+    if (app.place !== 'range') return;
+    // 조준
+    const look = app.controls.drainLook(_look);
+    const sens = 1 / this.zoom;
+    this.yaw = THREE.MathUtils.clamp(this.yaw - look.x * sens, -0.9, 0.9);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - look.y * sens, -0.5, 0.3);
+    if (this.keys.has('KeyW')) this.setZoom(this.zoom * (1 + dt * 2.5));
+    if (this.keys.has('KeyS')) this.setZoom(this.zoom / (1 + dt * 2.5));
+    const cam = app.stage.camera;
+    cam.position.set(0, EYE_Y, 0);
+    cam.rotation.set(0, 0, 0);
+    _v.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    cam.lookAt(_v.add(cam.position));
+    const fov = BASE_FOV / this.zoom;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    this.scope.classList.toggle('on', this.zoom > 1.5);
+    for (const _tap of app.controls.drainTaps()) void this.fire();
+    // 조준한 동물 거리
+    const p = this.pick();
+    const max = maxShotDistance(app.state.range);
+    if (p) {
+      setText(this.distEl, p.dist > max ? `${Math.round(p.dist)}m · ${t('range.tooFar')}` : `${Math.round(p.dist)}m`);
+      this.distEl.classList.toggle('far', p.dist > max);
+    } else setText(this.distEl, '');
+    // 최대 사거리 표시 위치
+    _v.set(0, 2, max).project(cam);
+    const vis = _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;
+    this.maxTag.hidden = !vis;
+    if (vis) this.maxTag.style.left = `${(_v.x * 0.5 + 0.5) * innerWidth}px`, this.maxTag.style.top = `${(-_v.y * 0.5 + 0.5) * innerHeight}px`;
+  }
+}
+

@@ -95,7 +95,7 @@ export class Server {
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
       const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, distance: c.distance };
-      return { out: { ...result, state: next }, save: next, extra: { sess: { ...sess, lastShotAt: now }, lastShot: { shotId, result } } };
+      return { out: { ...result, state: next }, save: next, extra: { sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });
   }
 

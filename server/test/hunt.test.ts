@@ -91,3 +91,19 @@ describe('shop', () => {
     expect(r.reason).toBe('coins');
   });
 });
+
+describe('caught animals', () => {
+  test('same animal cannot be caught twice in a session', async (server) => {
+    await seedSave('farmer', { range: 1e9 });
+    server.connect({ account: 'farmer' });
+    const e = await server.rangeEnter();
+    const t = Date.now() - e.session.t0;
+    const a = fieldAt(e.session.seed, e.session.maxZone, t)[0];
+    expect((await server.shoot('f-1', a.fid, t)).ok).toBe(true);
+    spin(750);
+    const t2 = Date.now() - e.session.t0;
+    const r = await server.shoot('f-2', a.fid, t2);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('gone');
+  });
+});

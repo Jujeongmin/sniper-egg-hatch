@@ -17,6 +17,7 @@ export class Hud {
   private readonly banner: HTMLElement;
   private readonly toastEl: HTMLElement;
   readonly hint: HTMLElement;
+  private readonly panels: HTMLElement[];
   private bannerTimer = 0;
   private toastTimer = 0;
   onShop: (() => void) | null = null;
@@ -46,6 +47,7 @@ export class Hud {
     this.toastEl = el('div', 'h-toast');
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
+    this.panels = [top, left, right, this.hint];
     this.root.append(top, left, right, this.banner, this.toastEl, this.hint);
     if (mode === 'local') this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
@@ -83,7 +85,8 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), ms);
   }
 
+  /** 사격장·연출 중엔 기지 HUD만 숨김 (배너·토스트는 계속) */
   setVisible(v: boolean): void {
-    this.root.hidden = !v;
+    for (const p of this.panels) p.style.display = v ? '' : 'none';
   }
 }
