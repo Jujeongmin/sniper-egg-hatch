@@ -24,20 +24,17 @@ export class RebirthPanel {
   constructor(app: GameApp) {
     this.app = app;
     this.modal = new Modal(app.ui, t('reb.title'));
-    this.modal.body.parentElement?.classList.add('reb-panel');
-    const head = el('div', 'reb-head');
-    this.countEl = el('div', 'reb-count outline');
-    this.multEl = el('div', 'reb-mult outline');
-    head.append(icon('reb'), this.countEl, this.multEl);
-    const lists = el('div', 'reb-lists');
-    const reset = el('div', 'reb-box reset');
-    reset.append(el('b', '', t('reb.resetT')), el('div', '', t('reb.reset')));
-    const keep = el('div', 'reb-box keep');
-    keep.append(el('b', '', t('reb.keepT')), el('div', '', t('reb.keep')));
-    lists.append(reset, keep);
-    this.needEl = el('div', 'reb-need');
-    this.go = button(t('reb.go'), () => this.press(), 'btn reb-go');
-    this.modal.body.append(head, lists, this.needEl, this.go);
+    this.modal.body.parentElement?.classList.add('rb-panel');
+    // 짧게: 큰 배율 하나 + 한 줄씩 (사용자 2026-12-02 "텍스트가 너무 많다")
+    const head = el('div', 'rb-head');
+    this.multEl = el('div', 'rb-mult outline');
+    head.append(icon('reb'), this.multEl);
+    this.countEl = el('div', 'rb-count');
+    const lines = el('div', 'rb-lines');
+    lines.append(el('div', 'rb-line reset', t('reb.reset')), el('div', 'rb-line keep', t('reb.keep')));
+    this.needEl = el('div', 'rb-need');
+    this.go = button(t('reb.go'), () => this.press(), 'btn rb-go');
+    this.modal.body.append(head, this.countEl, lines, this.needEl, this.go);
     this.modal.onClose = () => this.disarm();
     app.onState((s) => { if (this.modal.isOpen) this.sync(s); });
   }
@@ -51,8 +48,8 @@ export class RebirthPanel {
   private sync(s: GameState): void {
     const n = s.rebirths ?? 0;
     setText(this.countEl, t('reb.count', { n }));
-    const now = Math.round(rebirthMult(s) * 100);
-    setText(this.multEl, t('reb.mult', { a: now, b: now + Math.round(REBIRTH_BONUS * 100) }));
+    const now = rebirthMult(s);
+    setText(this.multEl, t('reb.mult', { a: now.toFixed(1), b: (now + REBIRTH_BONUS).toFixed(1) }));
     const ok = canRebirth(s);
     this.needEl.hidden = ok;
     setText(this.needEl, t('reb.need', { zone: t(`zone.${ZONES[ZONES.length - 1]!.key}`) }));
@@ -79,7 +76,7 @@ export class RebirthPanel {
       this.app.setState(r.state);
       if (r.ok) {
         this.modal.close();
-        this.app.hud.notify({ top: true, icon: 'star', title: t('reb.done'), body: t('reb.mult', { a: Math.round(rebirthMult(r.state) * 100) - Math.round(REBIRTH_BONUS * 100), b: Math.round(rebirthMult(r.state) * 100) }), ms: 4000 });
+        this.app.hud.notify({ top: true, icon: 'star', title: t('reb.done'), body: t('reb.now', { a: rebirthMult(r.state).toFixed(1) }), ms: 3000 });
       } else {
         this.app.hud.toast(r.reason === 'full' ? t('reb.pending') : t('reb.need', { zone: t(`zone.${ZONES[ZONES.length - 1]!.key}`) }));
       }

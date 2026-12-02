@@ -65,20 +65,19 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .h-ibtn.purple { background: linear-gradient(180deg, #b48cff, #7a4fe0); }
 .h-ibtn.purple.ready { animation: reb-pulse 1.2s ease-in-out infinite; }
 @keyframes reb-pulse { 50% { transform: scale(1.08); } }
-/* 환생 창 */
-.reb-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6vh 1.4vh; justify-content: center; margin-bottom: 1.6vh; }
-.reb-head .ico { width: 7vh; height: 7vh; }
-.reb-count { font-size: 3.2vh; white-space: nowrap; }
-.reb-mult { font-size: 2.4vh; color: #8af07a; white-space: nowrap; background: none; padding: 0; flex-basis: 100%; text-align: center; }
-.reb-lists { display: flex; gap: 1.2vh; }
-.reb-box { flex: 1; border-radius: 1.4vh; padding: 1.2vh 1.4vh; font-size: 2vh; line-height: 1.35; color: #2b3a67; }
-.reb-box b { display: block; font-size: 2.3vh; margin-bottom: .4vh; }
-.reb-box.reset { background: #ffe1e5; }
-.reb-box.keep { background: #dcf7d6; }
-.reb-need { margin-top: 1.4vh; text-align: center; font-size: 2.1vh; color: #e2445c; }
-.btn.reb-go { display: block; margin: 1.6vh auto 0; min-width: 26vh; padding: 1.2vh 3vh; font-size: 2.8vh; color: #fff; -webkit-text-stroke: .14em #2b1a55; paint-order: stroke fill; background: linear-gradient(180deg, #b48cff, #7a4fe0); }
-.btn.reb-go.armed { background: linear-gradient(180deg, #ff7a85, #e2445c); }
-.btn.reb-go.off { filter: grayscale(1); opacity: .6; }
+/* 환생 창 (rb-: 예전 템플릿 ui.css·skin.css의 .reb-* 규칙과 이름이 겹치지 않게) */
+.rb-head { display: flex; align-items: center; justify-content: center; gap: 1.4vh; }
+.rb-head .ico { width: 7vh; height: 7vh; }
+.rb-mult { font-size: 4.6vh; color: #8af07a; white-space: nowrap; }
+.rb-count { text-align: center; font-size: 1.9vh; color: #c9d2ea; margin: .4vh 0 1.4vh; }
+.rb-lines { display: flex; flex-direction: column; gap: .8vh; }
+.rb-line { border-radius: 1.2vh; padding: .9vh 1.4vh; font-size: 2.2vh; color: #2b3a67; text-align: center; white-space: nowrap; }
+.rb-line.reset { background: #ffe1e5; }
+.rb-line.keep { background: #dcf7d6; }
+.rb-need { margin-top: 1.2vh; text-align: center; font-size: 2.1vh; color: #ff8a8a; }
+.btn.rb-go { display: block; margin: 1.6vh auto 0; min-width: 26vh; padding: 1.2vh 3vh; font-size: 2.8vh; color: #fff; -webkit-text-stroke: .14em #2b1a55; paint-order: stroke fill; background: linear-gradient(180deg, #b48cff, #7a4fe0); }
+.btn.rb-go.armed { background: linear-gradient(180deg, #ff7a85, #e2445c); }
+.btn.rb-go.off { filter: grayscale(1); opacity: .6; }
 .h-ibtn:active { transform: translateY(.4vh); box-shadow: 0 .2vh 0 rgba(43,58,103,.45); }
 .h-right { position: absolute; right: 1.2vw; top: 42vh; }
 .h-stats { position: absolute; left: 1.2vw; bottom: 2vh; display: flex; flex-direction: column; gap: .4vh; font-size: 3.4vh; }
