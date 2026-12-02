@@ -14,7 +14,10 @@ const _s = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _c = new THREE.Color();
 
-function glowTexture(): THREE.CanvasTexture {
+let glowCache: THREE.CanvasTexture | null = null;
+/** 둥근 빛 텍스처 (공유: dispose하지 않음) */
+export function glowTexture(): THREE.CanvasTexture {
+  if (glowCache) return glowCache;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
@@ -26,6 +29,7 @@ function glowTexture(): THREE.CanvasTexture {
   g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  glowCache = t;
   return t;
 }
 

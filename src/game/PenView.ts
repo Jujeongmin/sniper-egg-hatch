@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { fontFamily, t } from '../i18n/i18n';
-import { SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
+import { SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
 import { fenceTierCost, penCapCost, slotIncome } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import { FENCE_TIER_MAX, PEN_CAP_MAX, type GameState, type PenSlot } from '../sim/state.ts';
@@ -221,7 +221,7 @@ export class PenView {
     const cam = app.stage.camera;
     const W = innerWidth, H = innerHeight;
     for (const w of this.walkers) {
-      const scale = SIZE_SCALE[w.slot.size];
+      const scale = SIZE_SCALE[w.slot.size] * speciesScale(w.slot.animal);
       if (w.pause > 0) {
         w.pause -= dt;
         app.baseCrowd.setMoving(w.h, 0);

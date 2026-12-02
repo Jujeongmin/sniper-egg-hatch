@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, SIZE_SCALE, speciesScale, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
 import { animalById, ZONES } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
@@ -117,7 +117,7 @@ export class Reveal {
     for (const e of [this.luck, this.dice, this.slash, this.odds, this.size, this.name, this.income, this.cont]) this.show(e, false);
     void this.ui.offsetWidth;
     this.ui.classList.add('on');
-    const sizeScale = SIZE_SCALE[r.slot.size];
+    const sizeScale = SIZE_SCALE[r.slot.size] * speciesScale(r.slot.animal);
     this.at.set(hit.x, RANGE_Y, hit.z);
     // 1) 주사위 (행운 x1에서 시작)
     setText(this.luckText, t('reveal.luck', { n: 1 }));

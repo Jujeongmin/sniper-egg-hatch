@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Mutation } from '../sim/content.ts';
+import { animalById, type Mutation } from '../sim/content.ts';
 import type { KitModel } from '../world/kit';
 import type { BrickModelDef, BrickName, BrickPart, PartGroup } from './modelDef.ts';
 
@@ -118,6 +118,9 @@ function getAnimalMaterial(): THREE.MeshStandardMaterial {
         attribute float aPhase;
         attribute float aMove;
         attribute vec4 aTint;
+        attribute float aFx;
+        varying float vFx;
+        varying vec3 vFxPos;
         vec3 rotX(vec3 p, vec3 c, float a) { p -= c; float s = sin(a), k = cos(a); return vec3(p.x, p.y * k - p.z * s, p.y * s + p.z * k) + c; }
         vec3 rotY(vec3 p, vec3 c, float a) { p -= c; float s = sin(a), k = cos(a); return vec3(p.x * k + p.z * s, p.y, -p.x * s + p.z * k) + c; }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -127,9 +130,24 @@ function getAnimalMaterial(): THREE.MeshStandardMaterial {
         else if (aSwing > 2.5) transformed = rotY(transformed, aPivot, sin(uTime * 6.0 + aPhase) * (0.35 + 0.25 * aMove));
         transformed.y += aMove * abs(sin(tt)) * 0.018 + (1.0 - aMove) * (sin(uTime * 2.4 + aPhase) * 0.5 + 0.5) * 0.004;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
-        vColor.rgb = mix(vColor.rgb, aTint.rgb, aTint.a);`);
+        vColor.rgb = mix(vColor.rgb, aTint.rgb, aTint.a);
+        vFx = aFx;
+        vFxPos = position;`);
+    // 등급 효과: 영웅 = 보랏빛 맥동, 전설 = 금빛 발광 맥동, 신화 = 무지개 색 순환 발광
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        varying float vFx;
+        varying vec3 vFxPos;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vFx > 0.5) {
+          float pulse = 0.5 + 0.5 * sin(uTime * 3.0 + vFxPos.y * 6.0);
+          vec3 fxc = vFx < 1.5 ? vec3(0.55, 0.25, 0.95) : vFx < 2.5 ? vec3(1.0, 0.78, 0.25)
+            : 0.5 + 0.5 * cos(6.2831 * (uTime * 0.3 + vFxPos.y * 4.0 + vec3(0.0, 0.33, 0.67)));
+          totalEmissiveRadiance += fxc * (vFx < 1.5 ? 0.12 + 0.18 * pulse : 0.22 + 0.38 * pulse);
+        }`);
   };
-  m.customProgramCacheKey = () => 'brick-animal-v1';
+  m.customProgramCacheKey = () => 'brick-animal-v2';
   animalMaterial = m;
   return m;
 }
@@ -140,9 +158,19 @@ export function animalGeometry(id: string, kit: Record<BrickName, KitModel>): TH
     const def = animalDefs.get(id);
     if (!def) throw new Error(`동물 모델 없음: ${id}`);
     g = buildBrickGeometry(def, kit);
+    // 등급 효과 단계 (종마다 고정): 영웅 1, 전설 2, 신화 3
+    const r = animalById(id)?.rarity;
+    const fx = r === 'epic' ? 1 : r === 'legendary' ? 2 : r === 'mythic' ? 3 : 0;
+    g.setAttribute('aFx', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(fx), 1));
     animalGeoCache.set(id, g);
   }
   return g;
+}
+
+/** 종별 기본 크기: 앞 지역은 작고 뒤 지역일수록 큼 (1지역 0.75 → 8지역 1.8) */
+export function speciesScale(id: string): number {
+  const z = animalById(id)?.zone ?? 1;
+  return 0.75 + (z - 1) * 0.15;
 }
 
 /** 크기별 보이는 배율 */

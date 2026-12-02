@@ -4,10 +4,11 @@
  */
 import * as THREE from 'three';
 import { t } from '../i18n/i18n';
-import { AnimalCrowd, makeGun, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, makeGun, speciesScale, type AnimalHandle } from '../models/brickModel';
 import type { SessionInfo, ShootOk } from '../net/Api';
 import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
 import { RARITY_COLOR } from './rarity';
+import { glowTexture } from './ShotFx';
 import { maxShotDistance } from '../sim/econ.ts';
 import { FIELD_HALF_WIDTH, fieldAtInto, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
@@ -39,6 +40,9 @@ const _c = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _muzzle = new THREE.Vector3();
+const _col = new THREE.Color();
+const SPARK_PER = 8;
+const SPARK_N = SPARK_PER * 12;
 const _hitP = new THREE.Vector3();
 function shadeHex(hex: string, k: number): string {
   return `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
@@ -87,6 +91,10 @@ export class RangeScene {
   private hoverFid = '';
   /** 희귀 이상 동물 머리 위 등급 표시 (DOM 풀 재사용) */
   private readonly rarityTags: HTMLDivElement[] = [];
+  /** 영웅 이상 동물 주위를 맴도는 빛 입자 (Points 하나, 버퍼 재사용) */
+  private sparkles: THREE.Points | null = null;
+  private readonly sparkPos = new Float32Array(SPARK_N * 3);
+  private readonly sparkCol = new Float32Array(SPARK_N * 3);
   /** 1인칭 손에 든 총 (카메라 자식) */
   private viewGun: THREE.Object3D | null = null;
   private viewGunId = -1;
@@ -376,6 +384,13 @@ export class RangeScene {
     this.crowd = new AnimalCrowd(kit);
     root.add(this.crowd.root);
     this.root = root;
+    // 빛 입자
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(this.sparkPos, 3).setUsage(THREE.DynamicDrawUsage));
+    sg.setAttribute('color', new THREE.BufferAttribute(this.sparkCol, 3).setUsage(THREE.DynamicDrawUsage));
+    this.sparkles = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.9, map: glowTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.sparkles.frustumCulled = false;
+    root.add(this.sparkles);
     root.position.y = RANGE_Y;
     this.app.stage.scene.add(root);
   }
@@ -393,11 +408,11 @@ export class RangeScene {
   private pick(sx: number, sy: number): { a: FieldAnimal; dist: number } | null {
     const cam = this.app.stage.camera;
     const W = innerWidth, H = innerHeight;
-    const s = RANGE_ANIMAL_SCALE;
     let best: FieldAnimal | null = null;
     let bestD = Infinity;
     for (const a of this.field) {
       if (this.caught.has(a.fid)) continue;
+      const s = RANGE_ANIMAL_SCALE * speciesScale(a.species);
       _c.set(a.x, RANGE_Y + 0.55 * s, a.z).project(cam);
       if (_c.z >= 1) continue;
       const px = (_c.x * 0.5 + 0.5) * W, py = (-_c.y * 0.5 + 0.5) * H;
@@ -475,7 +490,7 @@ export class RangeScene {
     // 탄환은 커서(탭) 방향으로
     _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
-      _hitP.set(target.x, RANGE_Y + 0.55 * RANGE_ANIMAL_SCALE, target.z);
+      _hitP.set(target.x, RANGE_Y + 0.55 * RANGE_ANIMAL_SCALE * speciesScale(target.species), target.z);
       this.app.fx.fire(_muzzle, _hitP, { shardColor: '#ffffff', flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     } else {
       // 땅에 맞은 자리 (광선과 y=0 평면), 하늘이면 앞으로 400m
@@ -485,6 +500,35 @@ export class RangeScene {
     }
     // 반동: 조준이 살짝 튀었다 돌아옴
     this.pitch = Math.min(0.2, this.pitch + 0.012 / this.zoom);
+  }
+
+  /** 영웅 이상 동물 주위로 빛 입자가 맴돎 (등급 색, 신화는 무지개) */
+  private updateSparkles(): void {
+    const sp = this.sparkles;
+    if (!sp) return;
+    const tt = performance.now() * 0.001;
+    let n = 0;
+    for (const a of this.field) {
+      if (n >= SPARK_N) break;
+      if (this.caught.has(a.fid)) continue;
+      const def = animalById(a.species);
+      const lvl = def ? RARITY_ORDER.indexOf(def.rarity) : 0;
+      if (lvl < 3) continue;
+      const s = RANGE_ANIMAL_SCALE * speciesScale(a.species);
+      _col.set(RARITY_COLOR[def!.rarity]);
+      for (let k = 0; k < SPARK_PER; k++, n++) {
+        const ang = tt * (1.2 + k * 0.07) + (k / SPARK_PER) * Math.PI * 2;
+        const r = s * (0.9 + 0.25 * Math.sin(tt * 2 + k));
+        this.sparkPos[n * 3] = a.x + Math.cos(ang) * r;
+        this.sparkPos[n * 3 + 1] = s * (0.4 + ((k * 0.37 + tt * 0.5) % 1) * 1.4);
+        this.sparkPos[n * 3 + 2] = a.z + Math.sin(ang) * r;
+        if (lvl >= 5) _col.setHSL((tt * 0.2 + k / SPARK_PER) % 1, 0.9, 0.65);
+        this.sparkCol[n * 3] = _col.r; this.sparkCol[n * 3 + 1] = _col.g; this.sparkCol[n * 3 + 2] = _col.b;
+      }
+    }
+    sp.geometry.setDrawRange(0, n);
+    (sp.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    (sp.geometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
   }
 
   /** 세션이 끝났으면 조용히 새 세션 (새 시드·시각) */
@@ -514,10 +558,12 @@ export class RangeScene {
       let e = this.handles.get(a.fid);
       if (!e) { e = { h: this.crowd.add(a.species), mark }; this.handles.set(a.fid, e); }
       e.mark = mark;
-      this.crowd.setTransform(e.h, a.x, 0, a.z, a.heading, RANGE_ANIMAL_SCALE);
+      this.crowd.setTransform(e.h, a.x, 0, a.z, a.heading, RANGE_ANIMAL_SCALE * speciesScale(a.species));
       this.crowd.setMoving(e.h, a.moving ? 1 : 0);
     }
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
+    // 기지에서도 보이게 (미리보기 동물 포함)
+    this.updateSparkles();
     if (app.place !== 'range') { if (this.viewGun) this.viewGun.visible = false; return; }
     // 조준
     const look = app.controls.drainLook(_look);
@@ -582,7 +628,7 @@ export class RangeScene {
       if (this.caught.has(a.fid)) continue;
       const def = animalById(a.species);
       if (!def || RARITY_ORDER.indexOf(def.rarity) < 2) continue;
-      _v.set(a.x, RANGE_Y + 3.6, a.z).project(cam);
+      _v.set(a.x, RANGE_Y + 1.8 * RANGE_ANIMAL_SCALE * speciesScale(a.species), a.z).project(cam);
       if (_v.z >= 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
       const tg = this.rarityTags[ti++]!;
       tg.hidden = false;
