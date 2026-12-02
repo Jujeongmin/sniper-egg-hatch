@@ -1,7 +1,7 @@
 import { Verse8Ads } from '@verse8/ads';
 import { t } from '../i18n/i18n';
 import type { GameApp } from '../game/GameApp';
-import { adCash, adLeftToday, adRange, adWaitMs, AD_PLACEMENTS, type AdBook, type AdPlacement } from '../sim/ads.ts';
+import { adCash, adLeftToday, adRange, adWaitMs, SHOP_PLACEMENTS, type AdBook, type AdPlacement } from '../sim/ads.ts';
 import { formatNum } from '../sim/format.ts';
 import { button, el, setText } from './dom';
 import { icon } from './icons';
@@ -26,7 +26,7 @@ export class AdShop {
     this.modal = new Modal(app.ui, t('ad.title'));
     this.modal.body.parentElement?.classList.add('ad-shop');
     const row = el('div', 'ad-row');
-    for (const p of AD_PLACEMENTS) {
+    for (const p of SHOP_PLACEMENTS) {
       const card = el('div', `ad-card ${p}`);
       const art = el('div', 'ad-art');
       art.append(icon(p === 'cash-pack' ? 'coin' : 'target'));

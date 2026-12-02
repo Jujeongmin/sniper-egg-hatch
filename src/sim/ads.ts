@@ -6,14 +6,18 @@ import { GUNS } from './content.ts';
 import { incomePerSec } from './econ.ts';
 import type { GameState } from './state.ts';
 
-export type AdPlacement = 'cash-pack' | 'range-pack';
-export const AD_PLACEMENTS: readonly AdPlacement[] = ['cash-pack', 'range-pack'];
+export type AdPlacement = 'cash-pack' | 'range-pack' | 'quest-skip';
+export const AD_PLACEMENTS: readonly AdPlacement[] = ['cash-pack', 'range-pack', 'quest-skip'];
+/** 상점 창에 카드로 보이는 것 (quest-skip은 퀘스트 창의 타이머 건너뛰기) */
+export const SHOP_PLACEMENTS: readonly AdPlacement[] = ['cash-pack', 'range-pack'];
 
 export const AD_RULES: Record<AdPlacement, { cooldownMs: number; daily: number }> = {
   // 돈 묶음: 지금 초당 수익 5분치 (최소 500)
   'cash-pack': { cooldownMs: 3 * 60_000, daily: 20 },
   // 사거리 묶음: 지금 총으로 300발 훈련한 만큼 (최소 100)
   'range-pack': { cooldownMs: 5 * 60_000, daily: 15 },
+  // 일일 퀘스트 타이머 건너뛰기: 새 퀘스트 3개 (하루 3번)
+  'quest-skip': { cooldownMs: 10 * 60_000, daily: 3 },
 };
 
 export function isAdPlacement(v: unknown): v is AdPlacement {
@@ -29,7 +33,9 @@ export function adRange(s: GameState): number {
 }
 
 export function applyAdReward(s: GameState, p: AdPlacement): GameState {
-  return p === 'cash-pack' ? { ...s, coins: s.coins + adCash(s) } : { ...s, range: s.range + adRange(s) };
+  if (p === 'cash-pack') return { ...s, coins: s.coins + adCash(s) };
+  if (p === 'range-pack') return { ...s, range: s.range + adRange(s) };
+  return s; // quest-skip: 서버가 퀘스트를 새로 뽑음
 }
 
 /** 하루 번호 (UTC) */

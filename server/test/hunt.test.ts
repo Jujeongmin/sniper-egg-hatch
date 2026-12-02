@@ -177,3 +177,17 @@ describe('ad rewards', () => {
     (globalThis as any).__V8_LOCAL_ADS = false;
   });
 });
+
+describe('daily quests', () => {
+  test('info gives 3 quests, reroll once, claim needs completion', async (server) => {
+    server.connect({ account: 'quester' });
+    await server.load();
+    const a = await server.questInfo();
+    expect(a.quests.list.length).toBe(3);
+    expect((await server.questReroll(0)).ok).toBe(true);
+    expect((await server.questReroll(0)).ok).toBe(false);
+    expect((await server.questClaim(1)).ok).toBe(false);
+    const b = await server.questInfo();
+    expect(b.quests.list[0].rerolled).toBe(true);
+  });
+});

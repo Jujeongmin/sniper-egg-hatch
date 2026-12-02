@@ -10,6 +10,7 @@ import {
 import { checkShot, fieldSeed, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { adLeftToday, adWaitMs, applyAdReward, isAdPlacement, recordAd, type AdBook } from '../../src/sim/ads.ts';
+import { claimQuestTier, LUCK_EGG_MULT, newQuestBook, progressQuests, questBookFor, rerollQuest, type QuestBook } from '../../src/sim/quests.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
 import { HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
@@ -30,6 +31,10 @@ interface Stored {
   boostUntil?: number;
   /** 광고 보상: 오늘 횟수·종류별 마지막 시각·받은 requestId (최근 50개) */
   ads?: AdBook;
+  /** 일일 퀘스트 (오늘 것) */
+  quests?: QuestBook;
+  /** 행운 알: 남은 횟수 (다음 포획 행운 x10) */
+  luckEgg?: number;
 }
 
 const AD_STATUS_URL = 'https://ads-verifier.verse8.io/ads/status?requestId=';
@@ -132,7 +137,40 @@ export class Server {
       if (wait > 0) return { out: { ok: false, reason: 'cooldown', waitMs: wait, state: s } };
       if (adLeftToday(book, placement, now) <= 0) return { out: { ok: false, reason: 'daily', state: s } };
       const next = applyAdReward(s, placement);
-      return { out: { ok: true, state: next }, save: next, extra: { ads: recordAd(book, placement, requestId, now) } };
+      const extra: Partial<Stored> = { ads: recordAd(book, placement, requestId, now) };
+      if (placement === 'quest-skip') extra.quests = newQuestBook($sender.account, now, maxZone(s), (st.quests?.salt ?? 0) + 1);
+      return { out: { ok: true, state: next }, save: next, extra };
+    });
+  }
+
+  /** 일일 퀘스트 보기 (오늘 것이 없으면 새로 뽑아 저장) */
+  async questInfo(): Promise<{ ok: true; now: number; quests: QuestBook; luckEgg: number }> {
+    return withState((s, st, now) => {
+      const quests = questBookFor(st.quests, $sender.account, now, maxZone(s));
+      const out = { ok: true as const, now, quests, luckEgg: st.luckEgg ?? 0 };
+      return quests === st.quests ? { out } : { out, extra: { quests } };
+    });
+  }
+
+  /** 퀘스트 하나 무료 다시 뽑기 (하루 한 번씩) */
+  async questReroll(i: unknown): Promise<{ ok: boolean; quests?: QuestBook }> {
+    if (!Number.isInteger(i)) return { ok: false };
+    return withState<{ ok: boolean; quests?: QuestBook }>((s, st, now) => {
+      const book = questBookFor(st.quests, $sender.account, now, maxZone(s));
+      const next = rerollQuest(book, i as number, $sender.account, maxZone(s));
+      return next ? { out: { ok: true, quests: next }, extra: { quests: next } } : { out: { ok: false, quests: book } };
+    });
+  }
+
+  /** 보상 받기: 1 = 돈, 2 = 사거리, 3 = 행운 알 */
+  async questClaim(tier: unknown): Promise<{ ok: boolean; state?: GameState; quests?: QuestBook; luckEgg?: number }> {
+    if (!isNum(tier)) return { ok: false };
+    return withState<{ ok: boolean; state?: GameState; quests?: QuestBook; luckEgg?: number }>((s, st, now) => {
+      const book = questBookFor(st.quests, $sender.account, now, maxZone(s));
+      const r = claimQuestTier(book, tier, s);
+      if (!r) return { out: { ok: false, state: s, quests: book } };
+      const luckEgg = (st.luckEgg ?? 0) + (r.luckEgg ? 1 : 0);
+      return { out: { ok: true, state: r.state, quests: r.book, luckEgg }, save: r.state, extra: { quests: r.book, luckEgg } };
     });
   }
 
@@ -176,14 +214,17 @@ export class Server {
       const c = checkShot(sess, fid, t, now, s.range);
       if (!c.ok) return { out: { ok: false, reason: c.reason, state: s } };
       const rng = mulberry32(hashSeed(sess.seed, shotId, now));
-      const { dice, luck } = rollDice(rng);
+      const { dice, luck: diceLuck } = rollDice(rng);
+      const egg = (st.luckEgg ?? 0) > 0;
+      const luck = egg ? diceLuck * LUCK_EGG_MULT : diceLuck;
       const roll = rollCatch(rng, c.animal.species, luck);
+      const quests = progressQuests(questBookFor(st.quests, $sender.account, now, maxZone(s)), roll.slot);
       let next = placeCatch(s, roll.slot);
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
       const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, distance: c.distance };
       fresh = true;
-      return { out: { ...result, state: next }, save: next, extra: { lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
+      return { out: { ...result, state: next }, save: next, extra: { quests, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });
     if (fresh && res.ok) {
       // 랭킹·희귀 자랑은 포획 뒤 따로 (실패해도 포획은 그대로)

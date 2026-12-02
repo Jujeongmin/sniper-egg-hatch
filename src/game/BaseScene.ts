@@ -141,7 +141,7 @@ export class BaseScene {
     // 표적은 앉는 자리(길 쪽)를 봄
     this.dummyGroup.rotation.y = Math.atan2(dmy.dx, dmy.dz);
     this.root.add(this.dummyGroup);
-    // 책상·의자는 브릭이 아닌 매끈한 둥근 상자 (나무 상판 + 연파랑 다리·의자)
+    // 책상은 브릭이 아닌 매끈한 둥근 상자 (나무 상판 + 연파랑 다리)
     const wood = new THREE.MeshStandardMaterial({ color: '#d9b27c', roughness: 0.6 });
     const blue = new THREE.MeshStandardMaterial({ color: '#8fbce8', roughness: 0.5 });
     const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
@@ -153,11 +153,10 @@ export class BaseScene {
       this.deskGroup.add(m);
       this.owned.push(geo);
     };
-    part(2.2, 0.14, 1.0, wood, 0, 0.86, -1.1); // 상판
-    for (const dx of [-0.9, 0.9]) part(0.16, 0.86, 0.8, blue, dx, 0, -1.1); // 다리
-    part(0.9, 0.12, 0.8, blue, 0, 0.5, 0.75); // 의자 앉는 판
-    part(0.9, 0.8, 0.12, blue, 0, 0.62, 1.12); // 등받이
-    for (const dx of [-0.36, 0.36]) part(0.1, 0.5, 0.6, blue, dx, 0, 0.75); // 의자 다리
+    // 참고작: 의자 없이 서서 쏘는 허리 높이 책상 (캐릭터 키 ≈ 1m에 맞춤), 캐릭터 바로 앞
+    part(1.5, 0.09, 0.62, wood, 0, 0.46, -0.62); // 상판
+    for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.1, 0.46, 0.1, blue, dx, 0, dz); // 다리
+    part(1.36, 0.06, 0.08, blue, 0, 0.16, -0.62); // 다리 가로대
     this.owned.push(wood, blue);
     this.deskGroup.position.set(dmy.x + dmy.dx * dmy.seat, 0, dmy.z + dmy.dz * dmy.seat);
     // 책상 로컬 -z(상판)가 표적 쪽

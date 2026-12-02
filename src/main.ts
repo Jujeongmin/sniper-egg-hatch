@@ -13,6 +13,7 @@ import { RankBoards } from './game/RankBoards';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { AdShop } from './ui/AdShop';
 import { SellPanel } from './ui/SellPanel';
+import { QuestPanel } from './ui/QuestPanel';
 import { applyLang, t } from './i18n/i18n';
 import { DexPanel } from './ui/DexPanel';
 import { GunShop } from './ui/GunShop';
@@ -60,6 +61,9 @@ async function boot(): Promise<void> {
   app.onSellReach = () => sellPanel.open();
   app.onSellLeave = () => sellPanel.close();
   app.onShopLeave = () => shop.close();
+  const quests = new QuestPanel(app);
+  app.onQuestReach = () => quests.open();
+  app.onQuestLeave = () => quests.close();
   // 가판대 주인: 데이즈팝 캐릭터 (총 상점 = 빨강, 팔기 = 노랑), 카운터 뒤에서 가만히 숨쉬기
   void spawnKeepers(app);
   // HUD 상점 버튼 그림 = 게임에 있는 총 (번개 총)
@@ -114,6 +118,8 @@ async function spawnKeepers(app: GameApp): Promise<void> {
   const spots = [
     { char: 'red' as const, x: BASE_LAYOUT.shop.x + 2.6 + 0.35, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2 },
     { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 2.6 - 0.35, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2 },
+    // 현상금 사냥꾼: 벽 앞에서 광장 쪽을 봄 + 머리 위 이름
+    { char: 'black' as const, x: BASE_LAYOUT.quest.x - 1.2, z: BASE_LAYOUT.quest.z, yaw: Math.PI / 2, label: true },
   ];
   for (const sp of spots) {
     try {
@@ -124,6 +130,21 @@ async function spawnKeepers(app: GameApp): Promise<void> {
       const pos = new THREE.Vector3(sp.x, 0, sp.z);
       const still = new THREE.Vector3();
       app.stage.onFrame((dt) => { if (app.place === 'base') av.update(dt, pos, sp.yaw, still); });
+      if ('label' in sp) addNpcLabel(app, pos);
     } catch { /* 주인 없이 */ }
   }
+}
+
+/** NPC 머리 위 이름 (참고작: 노란 "현상금 사냥꾼" + 흰 "일일 퀘스트") */
+function addNpcLabel(app: GameApp, pos: THREE.Vector3): void {
+  const tag = el('div', 'npc-tag');
+  tag.append(el('div', 'npc-name outline', t('quest.npc')), el('div', 'npc-sub outline', t('quest.title')));
+  app.ui.prepend(tag);
+  const v = new THREE.Vector3();
+  app.stage.onFrame(() => {
+    const on = app.place === 'base';
+    v.set(pos.x, 2.4, pos.z).project(app.stage.camera);
+    tag.hidden = !on || v.z >= 1;
+    if (!tag.hidden) tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+  });
 }

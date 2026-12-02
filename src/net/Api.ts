@@ -1,4 +1,5 @@
 import type { AdBook } from '../sim/ads.ts';
+import type { QuestBook } from '../sim/quests.ts';
 import { lang } from '../i18n/i18n';
 /**
  * 서버 RPC 타입 래퍼. Verse8 서버에 붙으면 NetClient, 아니면 같은 서버 코드를 브라우저에서 (LocalServer).
@@ -77,5 +78,8 @@ export class Api {
   nickSet(nick: string) { return this.call<{ ok: boolean; nick?: string; reason?: string; retryMs?: number }>('nickSet', nick); }
   setChar(id: string) { return this.call<StateReply>('setChar', id); }
   adClaim(placement: string, requestId: string) { return this.call<{ ok: boolean; reason?: string; waitMs?: number; state?: GameState }>('adClaim', placement, requestId); }
+  questInfo() { return this.call<{ ok: true; now: number; quests: QuestBook; luckEgg: number }>('questInfo'); }
+  questReroll(i: number) { return this.call<{ ok: boolean; quests?: QuestBook }>('questReroll', i); }
+  questClaim(tier: number) { return this.call<{ ok: boolean; state?: GameState; quests?: QuestBook; luckEgg?: number }>('questClaim', tier); }
   adInfo() { return this.call<{ ok: true; now: number; ads: AdBook | null }>('adInfo'); }
 }
