@@ -26,38 +26,46 @@ export interface ZoneDef { id: number; key: string; rangeNeed: number; distFrom:
 /** 거리 = 사격장에서 플레이어로부터 m. 지역 구간은 이어짐 */
 export const ZONES: readonly ZoneDef[] = [
   { id: 1, key: 'meadow', rangeNeed: 0, distFrom: 20, distTo: 150 },
-  { id: 2, key: 'woods', rangeNeed: 750, distFrom: 150, distTo: 350 },
-  { id: 3, key: 'dunes', rangeNeed: 3000, distFrom: 350, distTo: 600 },
-  { id: 4, key: 'snow', rangeNeed: 12000, distFrom: 600, distTo: 900 },
-  { id: 5, key: 'volcano', rangeNeed: 50000, distFrom: 900, distTo: 1300 },
+  { id: 2, key: 'woods', rangeNeed: 750, distFrom: 150, distTo: 330 },
+  { id: 3, key: 'dunes', rangeNeed: 3000, distFrom: 330, distTo: 540 },
+  { id: 4, key: 'jungle', rangeNeed: 12000, distFrom: 540, distTo: 780 },
+  { id: 5, key: 'snow', rangeNeed: 50000, distFrom: 780, distTo: 1050 },
+  { id: 6, key: 'swamp', rangeNeed: 200000, distFrom: 1050, distTo: 1350 },
+  { id: 7, key: 'sky', rangeNeed: 800000, distFrom: 1350, distTo: 1700 },
+  { id: 8, key: 'volcano', rangeNeed: 3200000, distFrom: 1700, distTo: 2100 },
 ];
 /** 마지막 지역 끝까지 닿는 사거리 */
-export const RANGE_MAX = 200000;
+export const RANGE_MAX = 13000000;
 
 export interface AnimalDef { id: string; zone: number; rarity: Rarity; weight: number; income: number; model: string }
 
+/** 지역마다 8칸 등급 사다리 (출현 가중치 합 100) */
 const LADDER: ReadonlyArray<{ rarity: Rarity; weight: number; income: number }> = [
-  { rarity: 'common', weight: 40, income: 1 },
-  { rarity: 'common', weight: 30, income: 1.4 },
-  { rarity: 'uncommon', weight: 18, income: 2.5 },
-  { rarity: 'rare', weight: 8, income: 6 },
-  { rarity: 'epic', weight: 3.5, income: 15 },
-  { rarity: 'legendary', weight: 0.5, income: 50 },
+  { rarity: 'common', weight: 36, income: 1 },
+  { rarity: 'common', weight: 27, income: 1.3 },
+  { rarity: 'uncommon', weight: 15, income: 2.2 },
+  { rarity: 'uncommon', weight: 11, income: 2.8 },
+  { rarity: 'rare', weight: 7, income: 6 },
+  { rarity: 'epic', weight: 3.2, income: 15 },
+  { rarity: 'legendary', weight: 0.7, income: 50 },
+  { rarity: 'mythic', weight: 0.1, income: 250 },
 ];
 
 const ZONE_ANIMALS: readonly (readonly string[])[] = [
-  ['bunny', 'chick', 'piglet', 'fox', 'deer', 'rainbow_pony'],
-  ['squirrel', 'hedgehog', 'raccoon', 'owl', 'bear', 'moon_stag'],
-  ['lizard', 'meerkat', 'camel', 'fennec', 'armadillo', 'sphinx_cat'],
-  ['penguin', 'seal', 'walrus', 'polar_bear', 'snow_yak', 'crystal_reindeer'],
-  ['lava_toad', 'magma_beetle', 'ember_boar', 'flame_ram', 'obsidian_drake', 'jelly_dragon'],
+  ['bunny', 'chick', 'piglet', 'lamb', 'fox', 'deer', 'rainbow_pony', 'golden_goose'],
+  ['squirrel', 'hedgehog', 'raccoon', 'badger', 'owl', 'bear', 'moon_stag', 'crown_moose'],
+  ['lizard', 'meerkat', 'camel', 'fennec', 'scorpion', 'armadillo', 'sphinx_cat', 'sand_wyrm'],
+  ['frog', 'parrot', 'monkey', 'sloth', 'elephant', 'tiger', 'peacock', 'emerald_serpent'],
+  ['penguin', 'seal', 'arctic_hare', 'walrus', 'polar_bear', 'snow_yak', 'crystal_reindeer', 'frost_mammoth'],
+  ['newt', 'duck', 'turtle', 'beaver', 'heron', 'crocodile', 'hippo', 'swamp_hydra'],
+  ['cloud_sheep', 'bluebird', 'cloud_bat', 'star_bunny', 'pegasus', 'griffin', 'thunder_eagle', 'sky_whale'],
+  ['lava_toad', 'magma_beetle', 'ember_boar', 'fire_salamander', 'flame_ram', 'obsidian_drake', 'sun_lion', 'jelly_dragon'],
 ];
 
 export const ANIMALS: readonly AnimalDef[] = ZONE_ANIMALS.flatMap((ids, zi) =>
   ids.map((id, k) => {
     const l = LADDER[k]!;
-    const rarity: Rarity = zi === 4 && k === 5 ? 'mythic' : l.rarity;
-    return { id, zone: zi + 1, rarity, weight: l.weight, income: l.income * 8 ** zi, model: id };
+    return { id, zone: zi + 1, rarity: l.rarity, weight: l.weight, income: l.income * 8 ** zi, model: id };
   }),
 );
 

@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, GUNS, MUTATIONS, SIZES, ZONES } from '../../src/sim/content.ts';
 
-test('5 zones x 6 animals, 12 guns', () => {
-  assert.equal(ZONES.length, 5); assert.equal(ANIMALS.length, 30); assert.equal(GUNS.length, 12);
-  for (const z of ZONES) assert.equal(ANIMALS.filter((a) => a.zone === z.id).length, 6);
+test('8 zones x 8 animals, 12 guns', () => {
+  assert.equal(ZONES.length, 8); assert.equal(ANIMALS.length, 64); assert.equal(GUNS.length, 12);
+  for (const z of ZONES) assert.equal(ANIMALS.filter((a) => a.zone === z.id).length, 8);
 });
-test('zone rangeNeed matches spec', () => assert.deepEqual(ZONES.map((z) => z.rangeNeed), [0, 750, 3000, 12000, 50000]));
+test('zone rangeNeed matches spec', () => assert.deepEqual(ZONES.map((z) => z.rangeNeed), [0, 750, 3000, 12000, 50000, 200000, 800000, 3200000]));
 test('zone distances are contiguous and start at 20', () => {
   assert.equal(ZONES[0]!.distFrom, 20);
-  for (let i = 0; i < 4; i++) assert.equal(ZONES[i]!.distTo, ZONES[i + 1]!.distFrom);
+  for (let i = 0; i < 7; i++) assert.equal(ZONES[i]!.distTo, ZONES[i + 1]!.distFrom);
   for (const z of ZONES) assert.ok(z.distTo > z.distFrom);
 });
 test('gun price and rangePerShot strictly increase, first is free', () => {
@@ -20,13 +20,13 @@ test('gun price and rangePerShot strictly increase, first is free', () => {
   }
 });
 test('animal ids unique and every model name set', () => {
-  assert.equal(new Set(ANIMALS.map((a) => a.id)).size, 30);
+  assert.equal(new Set(ANIMALS.map((a) => a.id)).size, 64);
   for (const a of ANIMALS) assert.ok(a.model.length > 0);
 });
 test('rarity ladder per zone', () => {
   for (const z of ZONES) {
     const r = ANIMALS.filter((a) => a.zone === z.id).map((a) => a.rarity);
-    assert.deepEqual(r, ['common', 'common', 'uncommon', 'rare', 'epic', z.id === 5 ? 'mythic' : 'legendary']);
+    assert.deepEqual(r, ['common', 'common', 'uncommon', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
   }
 });
 test('size and mutation multipliers match spec', () => {

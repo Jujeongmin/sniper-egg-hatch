@@ -73,8 +73,9 @@ export function buildBrickGeometry(def: BrickModelDef, kit: Record<BrickName, Ki
     g.setAttribute('normal', src.getAttribute('normal').clone());
     if (src.index) g.setIndex(src.index.clone());
     _q.setFromEuler(_e.set(0, ((p.rotY ?? 0) * Math.PI) / 2, 0));
-    const ps = p.scale ?? 1;
-    _m.compose(_p.set(p.x * STUD, p.y * PLATE, p.z * STUD), _q, _s.set(ps, ps, ps));
+    // 같은 면이 정확히 겹치면 Z-파이팅(일렁임): 부품마다 아주 조금 줄이고 높이를 살짝 다르게 (눈에 안 보이는 0.4% / 0.05mm)
+    const ps = (p.scale ?? 1) * (1 - 0.004 * ((i % 3) + 1));
+    _m.compose(_p.set(p.x * STUD, p.y * PLATE + (i % 4) * 0.00005, p.z * STUD), _q, _s.set(ps, ps, ps));
     _s.set(1, 1, 1);
     g.applyMatrix4(_m);
     const n = g.getAttribute('position').count;

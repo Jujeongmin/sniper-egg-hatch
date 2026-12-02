@@ -35,7 +35,7 @@ test('luckMult grows with distance', () => {
   assert.equal(luckMult(20), 1);
   assert.ok(luckMult(1420) >= 30);
   let prev = 0;
-  for (let d = 20; d <= 1300; d += 10) { const l = luckMult(d); assert.ok(l >= prev); prev = l; }
+  for (let d = 20; d <= 2100; d += 10) { const l = luckMult(d); assert.ok(l >= prev); prev = l; }
 });
 function goldRate(luck: number, n: number): number {
   const r = mulberry32(77);

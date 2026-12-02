@@ -33,7 +33,7 @@ test('max shot distance grows with range inside a zone', () => {
   assert.ok(maxShotDistance(0) >= 20);
   assert.ok(maxShotDistance(700) > maxShotDistance(100));
   assert.equal(maxShotDistance(749.9) <= 150, true);
-  assert.equal(maxShotDistance(1e9), 1300);
+  assert.equal(maxShotDistance(1e12), 2100);
 });
 test('buyGun rejects when poor and when owned', () => {
   assert.deepEqual(buyGun(st({ coins: 0 }), 1), { ok: false, reason: 'coins' });

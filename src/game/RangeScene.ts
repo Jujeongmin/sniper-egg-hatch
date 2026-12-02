@@ -21,13 +21,14 @@ export const RANGE_ANIMAL_SCALE = 2;
 /** 저격대 높이: 협곡 입구의 높은 발판에서 아래 동물을 내려다보며 쏨 (참고작 구도) */
 const PERCH_H = 8;
 const EYE_Y = PERCH_H + 1.6;
-const CANYON_LEN = 1360;
+const CANYON_LEN = 2160;
 const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
-const ZONE_GROUND = ['#8fdc6a', '#4fa35a', '#f2cf8a', '#eef6ff', '#5b4a63'];
-const ZONE_WALL = ['#c98b5e', '#7a5c3e', '#e0a86a', '#cfe3f5', '#3b2f3f'];
-const ZONE_DECOR = ['#ff9ec4', '#2f7d46', '#e9b44c', '#ffffff', '#ff6b3d'];
-const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#e6f2ff', '#ffc2a8'];
+// 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산
+const ZONE_GROUND = ['#8fdc6a', '#4fa35a', '#f2cf8a', '#3fbf7f', '#eef6ff', '#6b4f3f', '#f4f8ff', '#5b4a63'];
+const ZONE_WALL = ['#c98b5e', '#7a5c3e', '#e0a86a', '#2f8a5a', '#cfe3f5', '#4a3528', '#bcd7ff', '#3b2f3f'];
+const ZONE_DECOR = ['#ff9ec4', '#2f7d46', '#e9b44c', '#ff4fa3', '#ffffff', '#8bc34a', '#ffe066', '#ff6b3d'];
+const ZONE_SKY = ['#bfe3ff', '#bfe3ff', '#ffe9c2', '#c8f7dc', '#e6f2ff', '#d9e4c8', '#dff1ff', '#ffc2a8'];
 
 const _ray = new THREE.Ray();
 const _dir = new THREE.Vector3();

@@ -10,11 +10,11 @@ const load = (dir: string): BrickModelDef[] =>
 test('every model json validates', () => {
   for (const def of [...load('src/models/animals'), ...load('src/models/guns')]) assert.deepEqual(validateModel(def), [], def.id);
 });
-test('every M1 animal/gun in content has a json', () => {
+test('every animal/gun in content has a json', () => {
   const animals = new Set(load('src/models/animals').map((d) => d.id));
   const guns = new Set(load('src/models/guns').map((d) => d.id));
-  for (const a of ANIMALS.filter((a) => a.zone <= 2)) assert.ok(animals.has(a.model), a.id);
-  for (const g of GUNS.slice(0, 3)) assert.ok(guns.has(g.model), g.id);
+  for (const a of ANIMALS) assert.ok(animals.has(a.model), a.id);
+  for (const g of GUNS) assert.ok(guns.has(g.model), g.id);
 });
 test('animals have legs in both swing groups', () => {
   for (const def of load('src/models/animals')) {
