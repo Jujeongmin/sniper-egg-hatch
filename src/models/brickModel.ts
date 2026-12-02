@@ -157,6 +157,14 @@ const TINT: Record<Mutation, [number, number, number, number]> = {
 
 export interface AnimalHandle { species: string; index: number }
 
+/** 무리 사본 지오메트리 해제: 종 캐시와 공유하는 정점 속성·인덱스는 먼저 떼어 냄 (dispose가 공유 GPU 버퍼를 지우지 않게) */
+const OWN_ATTRS = new Set(['aPhase', 'aMove', 'aTint']);
+function disposeBucketGeometry(g: THREE.BufferGeometry): void {
+  for (const k of Object.keys(g.attributes)) if (!OWN_ATTRS.has(k)) g.deleteAttribute(k);
+  g.setIndex(null);
+  g.dispose();
+}
+
 interface Bucket {
   mesh: THREE.InstancedMesh;
   phase: THREE.InstancedBufferAttribute;
@@ -208,7 +216,7 @@ export class AnimalCrowd {
       }
       mesh.count = b.mesh.count;
       this.root.remove(b.mesh);
-      b.mesh.geometry.dispose(); // 사본 지오메트리 (원본 정점 속성은 공유라 GPU 버퍼는 원본 쪽이 유지)
+      disposeBucketGeometry(b.mesh.geometry);
       b.mesh.dispose();
     }
     this.root.add(mesh);
@@ -223,6 +231,7 @@ export class AnimalCrowd {
     const h: AnimalHandle = { species, index: b.handles.length };
     b.handles.push(h);
     b.mesh.count = b.handles.length;
+    b.mesh.visible = true;
     b.phase.setX(h.index, (this.nextPhase = (this.nextPhase + 2.399) % (Math.PI * 2)));
     b.move.setX(h.index, 0);
     b.phase.needsUpdate = b.move.needsUpdate = true;
@@ -268,6 +277,7 @@ export class AnimalCrowd {
     b.handles.pop();
     h.index = -1;
     b.mesh.count = b.handles.length;
+    b.mesh.visible = b.mesh.count > 0;
     b.mesh.instanceMatrix.needsUpdate = b.phase.needsUpdate = b.move.needsUpdate = b.tint.needsUpdate = true;
   }
 
@@ -278,7 +288,7 @@ export class AnimalCrowd {
 
   dispose(): void {
     for (const b of this.buckets.values()) {
-      b.mesh.geometry.dispose();
+      disposeBucketGeometry(b.mesh.geometry);
       b.mesh.dispose();
     }
     this.buckets.clear();

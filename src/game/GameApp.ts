@@ -120,7 +120,8 @@ export class GameApp {
   }
 
   /** 서버 응답 상태 반영 (모든 창·씬이 구독) */
-  setState(s: GameState): void {
+  setState(s: GameState | undefined): void {
+    if (!s) return;
     this.state = s;
     this.stateAt = performance.now();
     if (s.gun !== this.heldGun) {
@@ -151,6 +152,8 @@ export class GameApp {
     try {
       const r = await this.api.train(n);
       this.setState(r.state);
+      // 서버 상한에 걸려 안 받은 클릭은 다음에 다시 (계속 쌓이지 않게 2초 분량까지만)
+      this.pendingClicks = Math.min(TRAIN_MAX_CPS * 2, this.pendingClicks + Math.max(0, n - r.accepted));
     } catch {
       // 실패하면 다음에 다시 보냄
       this.pendingClicks += n;

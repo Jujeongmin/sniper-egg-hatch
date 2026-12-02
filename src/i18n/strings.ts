@@ -154,4 +154,8 @@ export const STRINGS = {
   'zone.jungle': { ko: '젤리 정글', en: 'Jelly Jungle' },
   'zone.swamp': { ko: '초코 늪', en: 'Choco Swamp' },
   'zone.sky': { ko: '구름 섬', en: 'Cloud Isles' },
+  'reveal.caught': { ko: '잡았어요!', en: 'Caught!' },
+  'range.renew': { ko: '사냥터를 새로 불러오는 중...', en: 'Refreshing the hunting ground...' },
+  'net.offline': { ko: '서버에 연결할 수 없어요', en: "Can't reach the server" },
+  'net.retry': { ko: '다시 연결', en: 'Retry' },
 } satisfies Record<string, { ko: string; en: string }>;

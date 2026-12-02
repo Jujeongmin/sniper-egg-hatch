@@ -23,7 +23,9 @@ export class Api {
 
   async init(): Promise<void> {
     const net = new NetClient();
-    if (net.hasVerse && (await net.connect().catch(() => false))) {
+    if (net.hasVerse) {
+      // 배포판: 연결 실패해도 로컬 모드로 몰래 떨어지지 않음 (저장이 따로 놀고 치트 방지가 없어짐) → 부르는 쪽이 재연결 화면
+      if (!(await net.connect().catch(() => false))) throw new Error('offline');
       this.mode = 'server';
       this.caller = (name, args) => net.call(name, args);
       return;

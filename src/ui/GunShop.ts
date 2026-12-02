@@ -49,7 +49,7 @@ export class GunShop {
       const btn = owned
         ? button(s.gun === i ? t('shop.equipped') : t('shop.equip'), () => void this.act(i, 'equip'), `btn ${s.gun === i ? 'on' : 'eq'}`)
         : button(formatNum(g.price), () => void this.act(i, 'buy'), 'btn buy');
-      if (!owned && s.coins < g.price) btn.style.opacity = '.75';
+      if (!owned && this.app.displayCoins < g.price) btn.style.opacity = '.75';
       card.append(
         el('div', 'nm outline', t(`gun.${g.id}`)),
         el('div', 'rr outline', t(`rarity.${g.rarity}`)),
@@ -63,13 +63,15 @@ export class GunShop {
 
   private async act(i: number, kind: 'buy' | 'equip'): Promise<void> {
     if (this.busy) return;
-    if (kind === 'buy' && this.app.state.coins < GUNS[i]!.price) { this.app.hud.toast(t('shop.noCoins')); return; }
+    if (kind === 'buy' && this.app.displayCoins < GUNS[i]!.price) { this.app.hud.toast(t('shop.noCoins')); return; }
     this.busy = true;
     try {
       const r = kind === 'buy' ? await this.app.api.buyGun(i) : await this.app.api.equipGun(i);
       this.app.setState(r.state);
       if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason ?? '');
       else if (kind === 'buy') this.app.hud.toast(t('shop.bought', { name: t(`gun.${GUNS[i]!.id}`) }));
+    } catch {
+      this.app.hud.toast(t('range.busy'));
     } finally {
       this.busy = false;
     }

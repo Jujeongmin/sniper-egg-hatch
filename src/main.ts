@@ -22,7 +22,12 @@ async function boot(): Promise<void> {
   await Promise.all([applyLang(), loadUiPack()]);
   document.title = t('game.title');
   const app = new GameApp(canvas, ui);
-  await app.start();
+  try {
+    await app.start();
+  } catch (e) {
+    if (e instanceof Error && e.message === 'offline') { showOffline(ui); return; }
+    throw e;
+  }
   const range = new RangeScene(app);
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
@@ -46,9 +51,26 @@ async function boot(): Promise<void> {
     if (app.state.pending) { await range.exit(); pending.openIfPending(); return; }
     range.resume();
   };
-  const w = window as unknown as Record<string, unknown>;
-  w.__app = app;
-  w.__range = range;
+  range.onPending = async () => { await range.exit(); pending.openIfPending(); };
+  if (import.meta.env.DEV) {
+    const w = window as unknown as Record<string, unknown>;
+    w.__app = app;
+    w.__range = range;
+  }
+}
+
+/** 서버 연결 실패 (배포판): 다시 연결 버튼 */
+function showOffline(ui: HTMLElement): void {
+  const back = document.createElement('div');
+  back.className = 'mdl-back ui-on';
+  const box = document.createElement('div');
+  box.className = 'mdl';
+  box.style.padding = '3vh';
+  box.style.alignItems = 'center';
+  box.style.gap = '2vh';
+  box.append(Object.assign(document.createElement('div'), { className: 'mdl-desc', textContent: t('net.offline') }), button(t('net.retry'), () => location.reload(), 'btn big ui-on'));
+  back.append(box);
+  ui.append(back);
 }
 
 boot().catch((e) => console.error('[boot]', e));

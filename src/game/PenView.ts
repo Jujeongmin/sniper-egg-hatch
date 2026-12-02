@@ -91,7 +91,7 @@ export class PenView {
     void call.then((r) => {
       this.app.setState(r.state);
       if (!r.ok) this.app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : r.reason === 'max' ? t('pen.max') : r.reason ?? '');
-    }).finally(() => { this.busy = false; });
+    }).catch(() => this.app.hud.toast(t('range.busy'))).finally(() => { this.busy = false; });
   }
 
   private randomSpot(): [number, number] {

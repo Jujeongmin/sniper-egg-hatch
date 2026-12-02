@@ -85,6 +85,10 @@ export class RangeScene {
   /** 맞힘 → 공개 연출 (Task 9). 끝나면 resume() */
   onCatch: ((r: ShootOk, hit: FieldAnimal, from: THREE.Vector3) => void) | null = null;
   onExit: (() => void) | null = null;
+  /** 울타리가 꽉 차 대기 동물이 있음 → 나가서 정리 창 */
+  onPending: (() => void) | null = null;
+  /** 발사 순간 (총구 불꽃·탄환 연출용). 맞힌 동물 또는 null */
+  onShot: ((target: FieldAnimal | null) => void) | null = null;
 
   constructor(app: GameApp) {
     this.app = app;
@@ -350,22 +354,34 @@ export class RangeScene {
   }
 
   private async fire(): Promise<void> {
-    if (this.app.place !== 'range' || !this.session || this.busy) return;
+    if (this.app.place !== 'range' || !this.session || this.busy || this.exiting) return;
     const now = performance.now();
     if (now - this.lastShot < SHOT_COOLDOWN_MS) return;
     this.lastShot = now;
     this.gunKick = 1;
     const p = this.pick();
+    this.onShot?.(p ? p.a : null);
     if (!p) { this.app.hud.toast(t('range.missed')); return; }
     if (p.dist > maxShotDistance(this.app.state.range)) { this.app.hud.toast(t('range.tooFar')); return; }
     this.busy = true;
     const hit = { ...p.a };
     const tShot = this.serverT();
+    // 같은 shotId로 한 번 더 시도: 서버가 이미 반영했으면 저장된 결과를 그대로 돌려줌 (응답만 잃어버린 경우)
+    const shotId = crypto.randomUUID();
     try {
-      const r = await this.app.api.shoot(crypto.randomUUID(), hit.fid, tShot);
+      let r: Awaited<ReturnType<typeof this.app.api.shoot>>;
+      try { r = await this.app.api.shoot(shotId, hit.fid, tShot); }
+      catch { r = await this.app.api.shoot(shotId, hit.fid, tShot); }
       if (r.state) this.app.setState(r.state);
+      // 기다리는 사이 나갔으면: 결과만 알리고 연출은 생략
+      if (!this.session || this.exiting) {
+        if (r.ok) this.app.hud.toast(`${t('reveal.caught')} ${t(`animal.${r.slot.animal}`)}`, 2400);
+        return;
+      }
       if (!r.ok) {
-        this.app.hud.toast(r.reason === 'range' ? t('range.tooFar') : t('range.missed'));
+        if (r.reason === 'pending') { this.onPending?.(); return; }
+        if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
+        this.app.hud.toast(r.reason === 'range' ? t('range.tooFar') : r.reason === 'cooldown' ? t('range.busy') : t('range.missed'));
         return;
       }
       this.caught.add(hit.fid);
@@ -376,6 +392,15 @@ export class RangeScene {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** 세션이 끝났으면 조용히 새 세션 (새 시드·시각) */
+  private async renew(): Promise<void> {
+    try {
+      const r = await this.app.api.rangeEnter();
+      if (r.ok) { this.session = r.session; this.caught.clear(); }
+      else if (r.reason === 'pending') this.onPending?.();
+    } catch { /* 다음 발사 때 다시 */ }
   }
 
   update(dt: number): void {

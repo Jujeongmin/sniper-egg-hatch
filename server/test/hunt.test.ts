@@ -107,3 +107,37 @@ describe('caught animals', () => {
     expect(r.reason).toBe('gone');
   });
 });
+
+describe('review fixes', () => {
+  test('shot cooldown survives re-entering the range', async (server) => {
+    await seedSave('looper', { range: 1e9 });
+    server.connect({ account: 'looper' });
+    const e1 = await server.rangeEnter();
+    const t1 = Date.now() - e1.session.t0;
+    const a1 = fieldAt(e1.session.seed, e1.session.maxZone, t1)[0];
+    expect((await server.shoot('l-1', a1.fid, t1)).ok).toBe(true);
+    const e2 = await server.rangeEnter();
+    const t2 = Date.now() - e2.session.t0;
+    const a2 = fieldAt(e2.session.seed, e2.session.maxZone, t2)[0];
+    const r = await server.shoot('l-2', a2.fid, t2);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('cooldown');
+  });
+
+  test('training time cannot be banked while away', async (server) => {
+    await $global.updateUserState('afk', { save: { v: 1, lastSeen: Date.now() }, trainAt: Date.now() - 3 * 3600_000 });
+    server.connect({ account: 'afk' });
+    const r = await server.train(100000);
+    expect(r.accepted <= 36).toBe(true);
+  });
+
+  test('rejected calls do not rewrite the save', async (server) => {
+    await seedSave('quiet', { coins: 5 });
+    server.connect({ account: 'quiet' });
+    const before = (await $global.getUserState('quiet')).save.lastSeen;
+    spin(30);
+    expect((await server.buyGun(11)).ok).toBe(false);
+    const after = (await $global.getUserState('quiet')).save.lastSeen;
+    expect(after).toBe(before);
+  });
+});

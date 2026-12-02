@@ -27,9 +27,10 @@ export class HuntAvatar {
   }
 
   setGun(model: THREE.Object3D): void {
-    this.avatar.releaseWeapon(this.gun);
-    this.gun = model;
+    const old = this.gun;
     this.avatar.setWeapon(model, SNIPER_MOUNT);
+    this.avatar.releaseWeapon(old);
+    this.gun = model;
   }
 
   /** aimDir가 null이면 몸 방향 앞으로 */

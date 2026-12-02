@@ -19,7 +19,12 @@ interface Stored {
   trainAt?: number;
   sess?: RangeSession;
   lastShot?: { shotId: string; result: Omit<ShootOk, 'state'> };
+  /** 마지막 발사 시각: 계정 단위 (사격장에 다시 들어가도 쿨다운 유지) */
+  lastShotAt?: number;
 }
+
+/** 훈련 한 번에 인정하는 최대 경과 시간 (클라이언트는 1초마다 보냄) */
+const TRAIN_WINDOW_MS = 3000;
 
 const isStr = (v: unknown, max = 64): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -39,6 +44,8 @@ async function withState<T>(fn: (s: GameState, st: Stored, now: number) => { out
     const { st, state } = await readMine(now);
     const accrued = accrue(state, now).state;
     const { out, save, extra } = fn(accrued, st, now);
+    // 거부된 호출은 저장하지 않음 (연타 때 저장소를 매번 쓰지 않게). 수익 정산은 다음 저장 때 같은 lastSeen 기준으로 다시 계산됨
+    if (save === undefined && extra === undefined) return out;
     const next = save ?? accrued;
     await $global.updateMyState({ save: next, ...(extra ?? {}) });
     return out;
@@ -64,17 +71,18 @@ export class Server {
   async train(clicks: unknown): Promise<{ ok: boolean; state: GameState; accepted: number }> {
     const n = isNum(clicks) ? clicks : 0;
     return withState((s, st, now) => {
-      const elapsed = typeof st.trainAt === 'number' ? now - st.trainAt : 1000;
+      // 쉬는 동안 훈련 시간이 쌓이지 않게: 마지막 훈련 뒤 최대 TRAIN_WINDOW_MS까지만 인정
+      const elapsed = typeof st.trainAt === 'number' ? Math.min(now - st.trainAt, TRAIN_WINDOW_MS) : 1000;
       const r = applyTraining(s, n, elapsed);
       return { out: { ok: true, state: r.state, accepted: r.accepted }, save: r.state, extra: { trainAt: now } };
     });
   }
 
   async rangeEnter(): Promise<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail> {
-    return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail>((s, _st, now) => {
+    return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number } } | Fail>((s, st, now) => {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
       const id = `${$sender.account}:${now}`;
-      const sess: RangeSession = { id, seed: hashSeed($sender.account, now, Math.random()), t0: now, maxZone: maxZone(s), lastShotAt: 0 };
+      const sess: RangeSession = { id, seed: hashSeed($sender.account, now, Math.random()), t0: now, maxZone: maxZone(s), lastShotAt: st.lastShotAt ?? 0 };
       return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone } }, extra: { sess } };
     });
   }
@@ -95,7 +103,7 @@ export class Server {
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
       const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, distance: c.distance };
-      return { out: { ...result, state: next }, save: next, extra: { sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
+      return { out: { ...result, state: next }, save: next, extra: { lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });
   }
 

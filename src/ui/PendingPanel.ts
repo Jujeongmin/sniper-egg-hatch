@@ -44,6 +44,8 @@ export class PendingPanel {
     try {
       const r = await this.app.api.resolvePending(a);
       this.app.setState(r.state);
+    } catch {
+      this.app.hud.toast(t('range.busy'));
     } finally {
       this.busy = false;
     }

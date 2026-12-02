@@ -65,6 +65,8 @@ export class PenPanel {
     try {
       const r = await this.app.api.sell(i);
       this.app.setState(r.state);
+    } catch {
+      this.app.hud.toast(t('range.busy'));
     } finally {
       this.busy = false;
     }
