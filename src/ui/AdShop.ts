@@ -38,7 +38,7 @@ export class AdShop {
       row.append(card);
       this.cards.set(p, { amount, btn, note });
     }
-    this.modal.body.append(row, el('div', 'mdl-desc ad-foot', t('ad.foot')));
+    this.modal.body.append(row);
     this.modal.onClose = () => { clearInterval(this.timer); };
   }
 

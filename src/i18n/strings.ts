@@ -201,7 +201,6 @@ export const STRINGS = {
   'ad.unsupported': { ko: '여기서는 광고를 볼 수 없어요', en: 'Ads unavailable here' },
   'ad.failed': { ko: '광고를 끝까지 봐야 받아요', en: 'Watch the whole ad to get it' },
   'ad.got': { ko: '보상 받음!', en: 'Reward!' },
-  'ad.foot': { ko: '돈 묶음 = 지금 초당 수익 5분치, 사거리 묶음 = 지금 총으로 300발', en: 'Cash = 5 min of income, Range = 300 shots with your gun' },
   'sell.title': { ko: '팔기', en: 'SELL' },
   'sell.head': { ko: '동물 팔기', en: 'Sell Animals' },
   'sell.value': { ko: '울타리 가치', en: 'Pen value' },
