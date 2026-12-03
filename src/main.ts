@@ -35,6 +35,7 @@ import { newHunter, slotIncome } from './sim/econ.ts';
 import { loadCharacter } from './assets/loadAssets';
 import { HuntAvatar } from './player/HuntAvatar';
 import { makeGun } from './models/brickModel';
+import { KEEPER_STEP } from './game/ShopStall';
 import { BASE_LAYOUT } from './game/layout';
 import * as THREE from 'three';
 
@@ -203,8 +204,8 @@ boot().catch((e) => console.error('[boot]', e));
 /** 가판대 주인 둘: 카운터 뒤(가판대 안쪽 0.3m), 길 쪽을 봄. 게임 내내 있음 (해제 없음) */
 async function spawnKeepers(app: GameApp): Promise<void> {
   const spots = [
-    { char: 'red' as const, x: BASE_LAYOUT.shop.x + 3.3 + 0.35, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2 },
-    { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 3.3 - 0.35, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2 },
+    { char: 'red' as const, x: BASE_LAYOUT.shop.x + 3.3 + 0.4, z: BASE_LAYOUT.shop.z, yaw: -Math.PI / 2, y: KEEPER_STEP },
+    { char: 'yellow' as const, x: BASE_LAYOUT.sell.x - 3.3 - 0.4, z: BASE_LAYOUT.sell.z, yaw: Math.PI / 2, y: KEEPER_STEP },
     // 현상금 사냥꾼: 벽 앞에서 광장 쪽을 봄 + 머리 위 이름
     { char: 'black' as const, x: BASE_LAYOUT.quest.x - 1.2, z: BASE_LAYOUT.quest.z, yaw: Math.PI / 2, label: true },
   ];
@@ -214,7 +215,7 @@ async function spawnKeepers(app: GameApp): Promise<void> {
       const av = new HuntAvatar(model, sp.char, makeGun('cork_popper', app.kit));
       av.setGunVisible(false);
       app.base.root.add(av.root);
-      const pos = new THREE.Vector3(sp.x, 0, sp.z);
+      const pos = new THREE.Vector3(sp.x, 'y' in sp ? sp.y : 0, sp.z);
       const still = new THREE.Vector3();
       app.stage.onFrame((dt) => {
         // 사격장·포획 연출 중엔 숨김: 사격장 바로 위가 기지라 주사위 장면 카메라에 NPC가 크게 걸렸음

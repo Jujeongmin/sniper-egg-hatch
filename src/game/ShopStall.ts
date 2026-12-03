@@ -37,6 +37,9 @@ function signTexture(text: string, color = '#4caf50'): THREE.CanvasTexture {
   return t2;
 }
 
+/** 가판대 주인이 서는 발판 높이 (main.ts spawnKeepers가 이 높이에 세움) */
+export const KEEPER_STEP = 0.75;
+
 /** kind = 'gun' 총 상점 (초록 간판, 총 진열) / 'sell' 동물 팔기 (빨강 간판, 가게 주인) */
 export function buildShopStall(kit: Record<BrickName, KitModel>, kind: 'gun' | 'sell' = 'gun'): THREE.Group {
   const g = new THREE.Group();
@@ -65,7 +68,9 @@ export function buildShopStall(kit: Record<BrickName, KitModel>, kind: 'gun' | '
       g.add(gun);
     });
   }
-  // 팔기 가판대 주인은 데이즈팝 캐릭터 (main.ts spawnKeepers)
+  // 가판대 주인은 데이즈팝 캐릭터 (main.ts spawnKeepers). 캐릭터가 카운터(1.16)보다 작아 뒤에 서면 안 보였음 (사용자 2026-12-03)
+  // → 카운터 뒤에 발판(높이 KEEPER_STEP)을 두고 그 위에 세움. 발판은 카운터에 가려 앞에서는 안 보임
+  box(4.2, KEEPER_STEP, 0.75, woodDark, 0, KEEPER_STEP / 2, -0.4, 0.05);
   // 기둥
   for (const x of [-2.15, 2.15]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.6, 12), white);
