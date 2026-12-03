@@ -8,7 +8,7 @@ import { hashSeed, mulberry32 } from './rng.ts';
 import { worldPhase } from './world.ts';
 import type { PenSlot } from './state.ts';
 
-export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 잡은 개체 (다시 못 쏨). 같은 날(시드)이면 다음 입장에도 이어짐 */ killed?: string[] }
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 잡은 자리 (fieldSlot). 같은 날(시드)이면 다음 입장에도 이어지고, 밤이 지나 시드가 바뀌면 다시 채워짐 */ killed?: string[] }
 
 /** 지역마다 동물 수: 가장 먼(지금 넓히는) 지역은 많이, 지나온 지역은 적게.
  * 참고작 스코프처럼 동물이 드문드문 보이게 (예전엔 모든 지역 7마리 → 지역 10개면 70마리가 협곡에 몰림, 2026-12-02) */
@@ -29,6 +29,15 @@ export const FIELD_HALF_WIDTH = 16;
 /** 사격장 동물 배치 시드: 낮마다 하나 (참고작: 밤이 지나면 동물이 새로 나옴), 모든 사람 같음 */
 export function fieldSeed(now: number): number {
   return hashSeed('field', worldPhase(now).period);
+}
+
+/**
+ * 동물 자리 번호 (지역-자리). fid = 지역-자리-epoch. 잡은 자리는 그날(시드) 밤이 지날 때까지 비워 둠 (사용자 2026-12-03 "밤까지 비워").
+ * 이미 자리 번호인 문자열을 넣어도 같은 값.
+ */
+export function fieldSlot(fid: string): string {
+  const i = fid.indexOf('-'), j = fid.indexOf('-', i + 1);
+  return j < 0 ? fid : fid.slice(0, j);
 }
 
 export interface FieldAnimal { fid: string; zone: number; species: string; x: number; z: number; heading: number; moving: boolean }
@@ -170,7 +179,7 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   // tClient = 서버 절대 시각(ms). 예전엔 입장 후 경과 시간이라 다시 들어올 때마다 같은 동물이 같은 자리에 다시 나왔음 (사용자 2026-12-03)
   if (Math.abs(nowServer - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
   const animal = fieldAt(sess.seed, sess.maxZone, tClient, sess.reach ?? Infinity).find((a) => a.fid === fid);
-  if (!animal || sess.killed?.includes(fid)) return { ok: false, reason: 'gone' };
+  if (!animal || sess.killed?.some((f) => fieldSlot(f) === fieldSlot(fid))) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
   if (distance > maxShotDistance(range)) return { ok: false, reason: 'range' };
   return { ok: true, animal, distance };

@@ -122,6 +122,7 @@ describe('caught animals', () => {
     const r = await server.shoot('re-2', a.fid, t2);
     expect(r.ok).toBe(false);
     expect(r.reason).toBe('gone');
+    expect(e2.session.killed.length).toBe(1);
   });
 });
 

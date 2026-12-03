@@ -10,7 +10,7 @@ import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
 import { RARITY_COLOR } from './rarity';
 import { glowTexture } from './ShotFx';
 import { maxShotDistance, newHunter } from '../sim/econ.ts';
-import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
+import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, fieldSlot, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
 import { formatNum } from '../sim/format.ts';
 import { BrickBatch } from '../world/kit';
@@ -218,10 +218,15 @@ export class RangeScene {
   private onlyFrozen = false;
 
   /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
+  /** 서버가 아는 오늘 잡은 자리 (새로고침해도 빈자리 유지) */
+  private takeKilled(sess: SessionInfo): void {
+    if (sess.seed !== this.shownSeed) return; // 시드가 바뀌면 update가 비우고 다시 부름
+    for (const f of sess.killed ?? []) this.caught.add(fieldSlot(f));
+  }
+
   markHit(fid: string): void {
-    this.caught.add(fid);
-    // 오래된 것부터 버림 (20초마다 번호가 바뀌어 옛 번호는 다시 안 나옴)
-    if (this.caught.size > 128) this.caught.delete(this.caught.values().next().value as string);
+    // 자리째 비움: 밤이 지나 시드가 바뀔 때까지 이 자리엔 새 동물이 안 나옴 (자리는 하루 최대 32개)
+    this.caught.add(fieldSlot(fid));
     this.frozen = null;
   }
   onExit: (() => void) | null = null;
@@ -362,6 +367,7 @@ export class RangeScene {
         return false;
       }
       this.session = r.session;
+      this.takeKilled(r.session);
     } finally {
       this.busy = false;
     }
@@ -590,7 +596,7 @@ export class RangeScene {
     // 최대 사거리 밖 동물은 아예 고르지 않음 (참고작: 맞히면 무조건 잡힘, "너무 멀어요" 없음). 서버 판정보다 2% 안쪽
     const reach = maxShotDistance(this.app.state.range) * 0.98;
     for (const a of this.field) {
-      if (this.caught.has(a.fid)) continue;
+      if (this.caught.has(fieldSlot(a.fid))) continue;
       if (Math.hypot(a.x, a.z) > reach) continue;
       const s = fieldScale(a.species);
       _c.set(a.x, RANGE_Y + 0.55 * s, a.z).project(cam);
@@ -727,7 +733,7 @@ export class RangeScene {
     let n = 0;
     for (const a of this.field) {
       if (n >= SPARK_N) break;
-      if (this.caught.has(a.fid)) continue;
+      if (this.caught.has(fieldSlot(a.fid))) continue;
       const def = animalById(a.species);
       const lvl = def ? RARITY_ORDER.indexOf(def.rarity) : 0;
       if (lvl < 3) continue;
@@ -752,7 +758,7 @@ export class RangeScene {
   private async renew(): Promise<void> {
     try {
       const r = await this.app.api.rangeEnter();
-      if (r.ok) this.session = r.session;
+      if (r.ok) { this.session = r.session; this.takeKilled(r.session); }
       else if (r.reason === 'pending') this.onPending?.();
     } catch { /* 다음 발사 때 다시 */ }
   }
@@ -771,14 +777,16 @@ export class RangeScene {
     if (seed !== this.shownSeed) {
       for (const e of this.handles.values()) this.crowd.remove(e.h);
       this.handles.clear();
-      if (this.session) this.caught.clear();
+      // 시드 = 그날 배치. 밤이 지나 바뀌면 빈자리도 다시 채워짐
       this.shownSeed = seed;
+      this.caught.clear();
+      if (this.session) this.takeKilled(this.session);
     }
     if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT(), this.session.reach ?? Infinity);
     else fieldAtInto(this.field, seed, maxZoneFor(app.state.range), Date.now(), maxShotDistance(app.state.range));
     const mark = ++this.mark;
     for (const a of this.field) {
-      if (this.caught.has(a.fid)) continue;
+      if (this.caught.has(fieldSlot(a.fid))) continue;
       let e = this.handles.get(a.fid);
       if (!e) { e = { h: this.crowd.add(a.species), mark }; this.handles.set(a.fid, e); }
       e.mark = mark;
@@ -790,7 +798,7 @@ export class RangeScene {
     }
     // 쏜 동물이 그사이 다음 개체로 바뀌어(20초마다) 목록에서 빠졌어도, 맞을 때까지는 그 자리에 남김
     const fr = this.frozen;
-    if (fr && !this.caught.has(fr.fid)) {
+    if (fr && !this.caught.has(fieldSlot(fr.fid))) {
       let e = this.handles.get(fr.fid);
       if (!e) { e = { h: this.crowd.add(fr.species), mark }; this.handles.set(fr.fid, e); }
       if (e.mark !== mark) {
@@ -880,7 +888,7 @@ export class RangeScene {
     let ti = 0;
     for (const a of this.field) {
       if (ti >= this.rarityTags.length) break;
-      if (this.caught.has(a.fid)) continue;
+      if (this.caught.has(fieldSlot(a.fid))) continue;
       if (this.zoom > 1.5 && Math.abs(a.z - aimDist) > band) continue;
       const def = animalById(a.species);
       if (!def) continue;

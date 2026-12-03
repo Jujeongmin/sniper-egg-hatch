@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { animalById, ZONES } from '../../src/sim/content.ts';
 import { maxShotDistance } from '../../src/sim/econ.ts';
-import { ANIMALS_PER_OLD_ZONE, ANIMALS_PER_ZONE_ON_FIELD, checkShot, FIELD_HALF_WIDTH, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
+import { ANIMALS_PER_OLD_ZONE, ANIMALS_PER_ZONE_ON_FIELD, checkShot, FIELD_HALF_WIDTH, fieldSlot, EPOCH_MS, fieldAt, fieldAtInto, GOLD_DIE, rollCatch, rollDice, WHITE_DIE, SESSION_TTL_MS, type FieldAnimal, type RangeSession } from '../../src/sim/hunt.ts';
 import { mulberry32 } from '../../src/sim/rng.ts';
 
 test('fieldAt is deterministic', () => assert.deepEqual(fieldAt(123, 3, 45_000), fieldAt(123, 3, 45_000)));
@@ -170,4 +170,13 @@ test('re-entering the range later does not bring back the same animals (absolute
   const again = fieldAt(42, 1, T0 + 60_000 + t).map((a) => a.fid);
   assert.ok(!again.includes(first.fid));
   assert.equal(checkShot(later, first.fid, T0 + 60_000 + t, T0 + 60_000 + t, 1e9).ok, false);
+});
+test('a caught slot stays empty for the rest of the day (later epochs too)', () => {
+  const a = target(5_000);
+  const t = 5_000 + EPOCH_MS * 3;
+  const next = fieldAt(42, 1, T0 + t).find((b) => fieldSlot(b.fid) === fieldSlot(a.fid))!;
+  assert.notEqual(next.fid, a.fid);
+  assert.deepEqual(checkShot(sess({ killed: [fieldSlot(a.fid)] }), next.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+  assert.equal(fieldSlot('3-4-123'), '3-4');
+  assert.equal(fieldSlot('3-4'), '3-4');
 });
