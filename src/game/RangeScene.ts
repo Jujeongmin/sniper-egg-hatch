@@ -266,10 +266,16 @@ export class RangeScene {
       this.cursor.has = true;
       // FPS처럼: 마우스를 움직이면 카메라가 돌아감 (조준선은 늘 가운데). 줌할수록 천천히
       // 자동 확대가 끝날 때까지는 마우스로 돌리지 않음 (사용자 2026-12-03)
-      if (this.app.place === 'range' && !this.app.controls.locked && this.tossT >= 0.85 && !this.autoZoom && !this.autoPending) {
+      // 잠금 중에도 같은 움직임 값(movementX/Y)으로 돎
+      if (this.app.place === 'range' && this.tossT >= 0.85 && !this.autoZoom && !this.autoPending) {
         this.yaw = THREE.MathUtils.clamp(this.yaw - e.movementX * 0.0024 / this.zoom, -0.9, 0.9);
         this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0024 / this.zoom, -0.75, 0.2);
       }
+    });
+    // PC: 사격장에서 클릭하면 마우스를 잠금 (사용자 2026-12-03 "조준할 때 커서가 밖으로 나가는 느낌": 숨긴 커서가 화면 끝에 닿으면
+    // 더 돌지 않고 창 밖으로 나갔음). 잠금은 클릭 안에서만 걸림. Esc는 브라우저가 먼저 잠금을 풂 → 한 번 더 누르면 나가기
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0 && this.app.place === 'range' && this.tossT >= 0.85 && !this.app.controls.locked && !(e.target as HTMLElement | null)?.closest?.('.ui-on')) this.app.controls.lockMouse();
     });
     // 커서가 창 밖으로 나가거나 창이 포커스를 잃으면 가장자리 돌기를 멈춤 (커서가 가장자리에 남아 화면이 혼자 돌던 것)
     const lost = (): void => { this.cursor.has = false; };

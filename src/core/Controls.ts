@@ -59,6 +59,11 @@ export class Controls {
     this.onLockChange?.(this.locked);
   };
 
+  /** 마우스 잠금 (클릭·키 입력 안에서만 됨). 사격장 조준 중 커서가 창 밖으로 나가지 않게 */
+  lockMouse(): void {
+    this.requestLock();
+  }
+
   private requestLock(): void {
     if (this.touchMode || this.locked) return;
     try {
