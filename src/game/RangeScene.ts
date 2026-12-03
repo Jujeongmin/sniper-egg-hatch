@@ -336,12 +336,15 @@ export class RangeScene {
     const a = this.autoZoom;
     if (!a) return;
     a.t = Math.min(1, a.t + dt / a.dur);
-    const k = a.t < 0.5 ? 2 * a.t * a.t : 1 - (-2 * a.t + 2) ** 2 / 2;
-    // 배율은 곱으로 보간 (사용자 2026-12-03 "확대될 때 어지럽다": 더하기로 키우면 시작 직후 화면이 확 좁아짐 → 같은 비율로 고르게)
-    this.setZoom(a.z0 * (a.z1 / a.z0) ** k);
-    this.pitch = a.p0 + (a.p1 - a.p0) * k;
-    // 확대가 끝나면 정면(협곡 가운데): 멀리서는 조금만 돌아가 있어도 벽만 보임
-    this.yaw = a.y0 * (1 - k);
+    const ease = (x: number): number => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+    // 1) 먼저 확대 전(넓은 시야)에서 조준점(최대 사거리 선, 협곡 가운데)으로 시선만 돌림 (앞 25%)
+    // 2) 그다음 그 자리로 곧장 확대. 예전엔 확대하면서 시선이 바닥에서 위로 같이 올라가 멀미 (사용자 2026-12-03)
+    const ka = ease(Math.min(1, a.t / 0.25));
+    const kz = ease(Math.max(0, (a.t - 0.25) / 0.75));
+    this.pitch = a.p0 + (a.p1 - a.p0) * ka;
+    this.yaw = a.y0 * (1 - ka);
+    // 배율은 곱으로 보간 (같은 비율로 고르게)
+    this.setZoom(a.z0 * (a.z1 / a.z0) ** kz);
     if (a.t >= 1) this.autoZoom = null;
   }
 
