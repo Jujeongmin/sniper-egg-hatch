@@ -36,7 +36,7 @@ export function glowTexture(): THREE.CanvasTexture {
 
 /** 총 등급별 총알 모양 (좋은 총일수록 굵고 화려하게): 궤적 색·굵기·섬광 색·크기 배율 */
 export const TRACER_STYLE: Record<string, { color: string; width: number; flash: string; flashMul: number; rainbow?: boolean }> = {
-  common: { color: '#fff3c4', width: 1, flash: '#ffffff', flashMul: 1 },
+  common: { color: '#ffd27a', width: 1.3, flash: '#ffffff', flashMul: 1 },
   uncommon: { color: '#8ef07a', width: 1.4, flash: '#c8ffb8', flashMul: 1.15 },
   rare: { color: '#5ab8ff', width: 1.9, flash: '#bfe4ff', flashMul: 1.3 },
   epic: { color: '#c77dff', width: 2.6, flash: '#e6c8ff', flashMul: 1.5 },

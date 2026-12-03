@@ -113,8 +113,8 @@ export class Reveal {
     this.luckText = el('span');
     this.luck.append(icon('star'), this.luckText, icon('star'));
     this.dice = el('div', 'rv-dice');
-    // 참고작: 금 주사위 둘 + 흰 주사위 하나. 멈추면 각 주사위 위에 배율(xN)이 튀어나오고 위 행운 숫자에 곱해짐
-    this.dieEls = [el('div', 'die y'), el('div', 'die y'), el('div', 'die w')];
+    // 참고작: 총마다 주사위 수·색이 다름 (첫 권총 흰 1개 → 좋은 총일수록 금이 늘어남, 최대 5개). 멈추면 각 주사위 위에 배율(xN)
+    this.dieEls = [0, 1, 2, 3, 4].map(() => el('div', 'die y'));
     this.dieMul = [];
     for (const d of this.dieEls) {
       d.append(el('img', 'die-img'));
@@ -189,7 +189,7 @@ export class Reveal {
     e.classList.toggle('on', on);
   }
 
-  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3, onHit?: () => void, setField?: (on: boolean) => void): Promise<void> {
+  async play(r: ShootOk, hit: FieldAnimal, from: THREE.Vector3, onHit?: () => void, setField?: (mode: 'none' | 'target' | 'all') => void): Promise<void> {
     const app = this.app;
     const a = animalById(r.slot.animal)!;
     const rarityColor = RARITY_COLOR[a.rarity];
@@ -221,7 +221,7 @@ export class Reveal {
     await wait(550);
     app.avatar.root.visible = false;
     // 멈춘 총알·주사위 동안은 사냥터 동물을 숨김 (날아갈 때 다시)
-    setField?.(false);
+    setField?.('none');
     // 1) 탄환이 몇 m 나간 자리에서 멈추고, 카메라가 탄환 옆으로 → 바람 소용돌이 속에 주사위 (행운 x1에서 시작)
     const outAt = _mz.clone().addScaledVector(dir, 7);
     this.cam = null;
@@ -245,25 +245,32 @@ export class Reveal {
     this.show(this.dice, true);
     this.show(this.slash, true);
     this.show(this.speed, true);
-    const dice = r.dice ?? [r.luck, 1, 1];
+    const dice = r.dice ?? [r.luck];
+    const kinds = r.kinds ?? 'ggw'.slice(0, dice.length);
     for (const m of this.dieMul) m.classList.remove('on');
-    for (const d of this.dieEls) d.classList.add('roll');
+    this.dieEls.forEach((d, i) => {
+      const on = i < dice.length;
+      d.hidden = !on;
+      d.classList.toggle('w', kinds[i] === 'w');
+      d.classList.toggle('y', kinds[i] !== 'w');
+      d.classList.toggle('roll', on);
+    });
+    this.dice.dataset.n = String(dice.length);
     const spinT = window.setInterval(() => { for (const d of this.dieEls) if (d.classList.contains('roll')) this.setDie(d, 1 + Math.floor(Math.random() * 6)); }, 70);
     await wait(650);
     // 하나씩 멈추며 배율을 곱해 감: 행운 x1 → x3 → x6 → x12
     let acc = 1;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < dice.length; i++) {
       const v = dice[i]!;
       const d = this.dieEls[i]!;
       d.classList.remove('roll');
       this.setDie(d, Math.min(6, Math.max(1, v)));
-      if (v > 1) {
-        acc *= v;
-        setText(this.dieMul[i]!, `x${v}`);
-        this.dieMul[i]!.classList.add('on');
-        setText(this.luckText, t('reveal.luck', { n: acc }));
-        this.luck.classList.remove('tick'); void this.luck.offsetWidth; this.luck.classList.add('tick');
-      }
+      // 1이 나와도 x1을 띄움 (사용자 2026-12-03)
+      acc *= v;
+      setText(this.dieMul[i]!, `x${v}`);
+      this.dieMul[i]!.classList.add('on');
+      setText(this.luckText, t('reveal.luck', { n: acc }));
+      this.luck.classList.remove('tick'); void this.luck.offsetWidth; this.luck.classList.add('tick');
       app.fx.tick(i);
       await wait(330);
     }
@@ -294,7 +301,8 @@ export class Reveal {
     this.bullet.visible = false;
     this.holdAt = null;
     this.shot.start(outAt, tc, tstyle.width);
-    // 날아가는 동안에도 사냥터 동물은 숨김 (맞출 동물이 미리 보이면 김샘, 사용자 2026-12-02). 맞은 뒤 다시 켬
+    // 날아가는 동안: 맞을 동물만 멈춘 채 보이고 나머지는 숨김 (사용자 2026-12-03). 맞은 뒤 다 켬
+    setField?.('target');
     for (const r0 of this.rings) r0.m.material.color.copy(tc);
     this.ringTimer = 0;
     this.radial.classList.add('on');
@@ -315,7 +323,7 @@ export class Reveal {
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
     // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
     onHit?.();
-    setField?.(true);
+    setField?.('all');
     this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));

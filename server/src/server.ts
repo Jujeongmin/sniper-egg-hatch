@@ -19,7 +19,7 @@ import { checkNickname } from '../../src/net/shared/nickFilter.ts';
 import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankGhosts, rankTop, readBook, releaseNick, senderAccount, type GhostRow, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
-type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: [number, number, number]; distance: number; lucky: boolean; luckyLeft: number; state: GameState };
+type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: number[]; kinds: string; distance: number; lucky: boolean; luckyLeft: number; state: GameState };
 interface Stored {
   save?: unknown;
   trainAt?: number;
@@ -227,7 +227,9 @@ export class Server {
       const id = `${$sender.account}:${now}`;
       // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
       const seed = fieldSeed(now);
-      const killed = st.sess?.seed === seed ? st.sess.killed ?? [] : [];
+      // 잡은 목록은 세션마다 새로: 동물 번호(fid)가 입장 시각 기준이라 다시 들어오면 같은 번호가 다시 나옴.
+      // 예전엔 같은 날 목록을 이어 써서, 보이는 동물을 쏴도 서버가 "이미 잡음"으로 거절했음 (사용자 2026-12-03)
+      const killed: string[] = [];
       const reach = maxShotDistance(s.range);
       const sess: RangeSession = { id, seed, t0: now, maxZone: maxZone(s), reach, lastShotAt: st.lastShotAt ?? 0, killed };
       return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone, reach } }, extra: { sess } };
@@ -248,7 +250,8 @@ export class Server {
       const c = checkShot(sess, fid, t, now, s.range);
       if (!c.ok) return { out: { ok: false, reason: c.reason, state: s } };
       const rng = mulberry32(hashSeed(sess.seed, shotId, now));
-      const { dice, luck: diceLuck } = rollDice(rng);
+      const kinds = GUNS[s.gun]?.dice ?? 'w';
+      const { dice, luck: diceLuck } = rollDice(rng, kinds);
       const egg = (st.luckEgg ?? 0) > 0;
       const ls = luckyStep(st.luckyLeft);
       const luck = diceLuck * (egg ? LUCK_EGG_MULT : 1) * (ls.lucky ? LUCKY_MULT : 1);
@@ -259,7 +262,7 @@ export class Server {
       let next = placeCatch(s, roll.slot);
       const bit = 1 << (SIZE_IDS.indexOf(roll.slot.size) * 3 + MUTATION_IDS.indexOf(roll.slot.mutation));
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
-      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, distance: c.distance, lucky: ls.lucky, luckyLeft: ls.next };
+      const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, kinds, distance: c.distance, lucky: ls.lucky, luckyLeft: ls.next };
       fresh = true;
       return { out: { ...result, state: next }, save: next, extra: { quests, luckyLeft: ls.next, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fid].slice(-64) }, lastShot: { shotId, result } } };
     });

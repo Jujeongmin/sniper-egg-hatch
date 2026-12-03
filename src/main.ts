@@ -145,7 +145,7 @@ async function boot(): Promise<void> {
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     if (typeof r.luckyLeft === 'number') app.hud.setLucky(r.luckyLeft);
-    await reveal.play(r, hit, from, () => range.markHit(hit.fid), (on) => range.setFieldVisible(on));
+    await reveal.play(r, hit, from, () => range.markHit(hit.fid), (m) => { if (m === 'target') range.showOnlyTarget(); else range.setFieldVisible(m === 'all'); });
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }
@@ -169,6 +169,7 @@ async function boot(): Promise<void> {
     const w = window as unknown as Record<string, unknown>;
     w.__app = app;
     w.__range = range;
+    w.__reveal = reveal;
   }
 }
 

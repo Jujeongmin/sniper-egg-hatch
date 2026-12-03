@@ -271,6 +271,7 @@ export class GameApp {
     this.fx.update(dt);
     // 사격장·포획 연출 중엔 기지 동물(내 울타리·이웃)을 숨김: 사격장 바로 위가 기지라 총알 옆 카메라에 울타리 동물이 비쳤음
     this.baseCrowd.root.visible = this.place !== 'range' && this.place !== 'reveal';
+    this.hud.setGoalAllowed(this.place === 'base');
     if (this.place === 'transition' || this.place === 'reveal') {
       // 연출 중(입장·포획 공개)에도 캐릭터는 숨 쉬고 서 있음 (카메라는 연출이 잡음)
       this.velocity.set(0, 0, 0);

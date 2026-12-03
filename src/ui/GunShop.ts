@@ -5,6 +5,7 @@ import type { GameState } from '../sim/state.ts';
 import type { GameApp } from '../game/GameApp';
 import { RARITY_COLOR } from '../game/Reveal';
 import { button, el } from './dom';
+import { diceIcons } from './diceIcons';
 import { gunIcons } from './gunIcons';
 import { Modal } from './Modal';
 
@@ -67,7 +68,7 @@ export class GunShop {
   private render(): void {
     const s: GameState = this.app.state;
     const icons = gunIcons(this.app.kit);
-    const maxPer = GUNS[GUNS.length - 1]!.rangePerShot;
+    const dice = diceIcons();
     this.row.replaceChildren(...GUNS.map((g, i) => {
       const card = el('div', 'gun-card');
       const c = RARITY_COLOR[g.rarity];
@@ -75,9 +76,14 @@ export class GunShop {
       const img = el('img');
       img.src = icons[i]!;
       img.alt = '';
-      const pips = el('div', 'pips');
-      const lvl = Math.max(1, Math.round((Math.log(g.rangePerShot) / Math.log(maxPer)) * 8));
-      for (let k = 0; k < 8; k++) pips.append(el('i', k < lvl ? 'on' : ''));
+      // 참고작: 카드에 그 총이 굴리는 주사위 (금·흰)
+      const pips = el('div', 'gun-dice');
+      for (const k of g.dice) {
+        const d = el('img');
+        d.alt = '';
+        d.src = (k === 'w' ? dice.white : dice.gold)[5]!;
+        pips.append(d);
+      }
       const owned = s.gunsOwned.includes(i);
       const btn = owned
         ? button(s.gun === i ? t('shop.equipped') : t('shop.equip'), () => void this.act(i, 'equip'), `btn ${s.gun === i ? 'on' : 'eq'}`)
@@ -88,6 +94,8 @@ export class GunShop {
         el('div', 'rr outline', t(`rarity.${g.rarity}`)),
         img, pips,
         el('div', 'st', `${t('shop.perShot', { n: formatNum(g.rangePerShot) })} · ${t('shop.zoom', { n: g.maxZoom })}`),
+        // 주사위 수의 의미: 최대 행운 (금 5, 흰 3을 곱한 값). 행운이 클수록 큰·금 동물이 잘 나옴
+        el('div', 'st luck', t('shop.luck', { n: formatNum([...g.dice].reduce((m, k) => m * (k === 'w' ? 3 : 5), 1)) })),
         btn,
       );
       return card;

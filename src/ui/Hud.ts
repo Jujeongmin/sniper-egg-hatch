@@ -56,6 +56,8 @@ export class Hud {
   private readonly goalFill: HTMLElement;
   private goalFor: GameState | null = null;
   onGoal: ((g: Goal) => void) | null = null;
+  /** 기지에서만 목표 카드 (사격장·연출 중엔 숨김) */
+  goalAllowed = true;
   private goalNow: Goal | null = null;
   onLeave: (() => void) | null = null;
 
@@ -159,11 +161,17 @@ export class Hud {
     this.renderGoal(s, range, coins);
   }
 
+  setGoalAllowed(on: boolean): void {
+    if (this.goalAllowed === on) return;
+    this.goalAllowed = on;
+    if (!on) this.goal.hidden = true;
+  }
+
   private renderGoal(s: GameState, range: number, coins: number): void {
     // 목표는 저장이 바뀔 때만 다시 고름 (매 프레임 객체 만들지 않음), 진행 숫자는 보이는 값으로
     if (s !== this.goalFor) { this.goalFor = s; this.goalNow = nextGoal(s); }
     const g = this.goalNow;
-    this.goal.hidden = !g || !this.leave.hidden;
+    this.goal.hidden = !g || !this.leave.hidden || !this.goalAllowed;
     if (!g) return;
     const arg = g.kind === 'zone' ? t(`zone.${g.arg}`) : g.kind === 'gun' ? t(`gun.${g.arg}`) : '';
     setText(this.goalText, t(`goal.${g.kind}`, { x: arg }));

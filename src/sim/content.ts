@@ -79,8 +79,11 @@ export function animalById(id: string): AnimalDef | undefined {
 }
 
 /** hands: 1 = 한 손 권총 (훈련 때 책상 없이 서서 쏨), 2 = 두 손 총 (책상이 솟아오름) */
-export interface GunDef { id: string; rarity: Rarity; price: number; rangePerShot: number; maxZoom: number; model: string; hands: 1 | 2 }
-const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number, hands: 1 | 2 = 2): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id, hands });
+/** dice: 쏠 때 굴리는 주사위 (g = 금 [1,2,2,3,3,5], w = 흰 [1,1,1,2,2,3]). 참고작: 첫 권총은 흰 1개, 좋은 총일수록 늘어남. 행운 = 곱 */
+export interface GunDef { id: string; rarity: Rarity; price: number; rangePerShot: number; maxZoom: number; model: string; hands: 1 | 2; dice: string }
+const DICE_BY_GUN = ['w', 'g', 'gw', 'gg', 'ggw', 'ggw', 'ggg', 'ggg', 'gggw', 'gggw', 'gggg', 'gggg', 'ggggw', 'ggggg'];
+let gunNo = 0;
+const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number, hands: 1 | 2 = 2): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id, hands, dice: DICE_BY_GUN[gunNo++] ?? 'ggggg' });
 export const GUNS: readonly GunDef[] = [
   gun('cork_popper', 'common', 0, 1, 3, 1),
   gun('pea_shooter', 'common', 200, 2, 3, 1),

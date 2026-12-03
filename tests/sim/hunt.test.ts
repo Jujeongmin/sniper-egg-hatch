@@ -146,3 +146,19 @@ test('frontier zone: shootable animals sit between zone start and max range (mos
   }
   assert.ok(near / total > 0.6, `near ${near}/${total}`);
 });
+
+test('dice per gun: starter rolls one white die, best gun five gold, luck is the product', async () => {
+  const { GUNS } = await import('../../src/sim/content.ts');
+  assert.equal(GUNS[0]!.dice, 'w');
+  assert.equal(GUNS[GUNS.length - 1]!.dice, 'ggggg');
+  for (let i = 1; i < GUNS.length; i++) assert.ok(GUNS[i]!.dice.length >= GUNS[i - 1]!.dice.length);
+  const rng = mulberry32(7);
+  for (let k = 0; k < 50; k++) {
+    const one = rollDice(rng, 'w');
+    assert.equal(one.dice.length, 1);
+    assert.ok(WHITE_DIE.includes(one.dice[0]!));
+    const five = rollDice(rng, 'ggggg');
+    assert.equal(five.dice.length, 5);
+    assert.equal(five.luck, five.dice.reduce((a, b) => a * b, 1));
+  }
+});

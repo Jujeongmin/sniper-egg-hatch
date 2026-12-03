@@ -183,6 +183,9 @@ export class RangeScene {
   private readonly rarityTags: HTMLDivElement[] = [];
   /** 이번 프레임에 놓은 등급 글자 화면 위치 (겹침 거르기, 매 프레임 재사용) */
   private readonly tagXY = new Float32Array(64);
+  /** 마지막으로 동물을 맞힌 발의 총구·탄착 (서버가 거절하면 그때 총알을 날림) */
+  private readonly shotFrom = new THREE.Vector3();
+  private readonly shotTo = new THREE.Vector3();
   /** 영웅 이상 동물 주위를 맴도는 빛 입자 (Points 하나, 버퍼 재사용) */
   private sparkles: THREE.Points | null = null;
   private readonly sparkPos = new Float32Array(SPARK_N * 3);
@@ -201,7 +204,15 @@ export class RangeScene {
   /** 사냥터 동물 보이기/숨기기 (총알이 멈춰 있는 동안 배경 동물이 안 보이게) */
   setFieldVisible(on: boolean): void {
     if (this.crowd) this.crowd.root.visible = on;
+    this.onlyFrozen = false;
   }
+
+  /** 총알이 날아가는 동안: 맞을 동물만 그 자리에 멈춘 채 보이고 나머지는 숨김 (사용자 2026-12-03 "맞는 대상이 가만히 있어야") */
+  showOnlyTarget(): void {
+    if (this.crowd) this.crowd.root.visible = true;
+    this.onlyFrozen = true;
+  }
+  private onlyFrozen = false;
 
   /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
   markHit(fid: string): void {
@@ -317,6 +328,8 @@ export class RangeScene {
       const r = await this.app.api.rangeEnter();
       if (!r.ok) {
         this.frozen = null;
+        // 거절돼도(이미 잡힘·사거리·시간) 총알은 날아가 보이게: 맞힌 발은 총구 불꽃만 냈었음
+        this.app.fx.fire(this.shotFrom, this.shotTo, { flashSize: 0 });
         if (r.reason === 'pending') this.app.hud.toast(t('range.pending'), 2600);
         if (r.state) this.app.setState(r.state);
         return false;
@@ -623,6 +636,8 @@ export class RangeScene {
     _dir.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
     if (target) {
       _hitP.set(target.x, RANGE_Y + 0.55 * fieldScale(target.species), target.z);
+      this.shotFrom.copy(_muzzle);
+      this.shotTo.copy(_hitP);
       // 맞힌 발은 총구 불꽃만 (총알은 다음 연출에서 날아감: 여기서 궤적을 그리면 이미 날아간 것처럼 보임)
       this.app.fx.fire(_muzzle, _muzzle, { flashSize: this.zoom > 1.5 ? 0 : 0.5 });
     } else {
@@ -741,8 +756,20 @@ export class RangeScene {
       e.mark = mark;
       // 맞은(쏜) 동물은 탄환이 닿을 때까지 그 자리에 멈춰 있음
       const fz = this.frozen && this.frozen.fid === a.fid ? this.frozen : null;
-      this.crowd.setTransform(e.h, fz ? fz.x : a.x, 0, fz ? fz.z : a.z, fz ? fz.heading : a.heading, fieldScale(a.species));
+      const sc = this.onlyFrozen && !fz ? 0.0001 : fieldScale(a.species);
+      this.crowd.setTransform(e.h, fz ? fz.x : a.x, 0, fz ? fz.z : a.z, fz ? fz.heading : a.heading, sc);
       this.crowd.setMoving(e.h, fz ? 0 : a.moving ? 1 : 0);
+    }
+    // 쏜 동물이 그사이 다음 개체로 바뀌어(20초마다) 목록에서 빠졌어도, 맞을 때까지는 그 자리에 남김
+    const fr = this.frozen;
+    if (fr && !this.caught.has(fr.fid)) {
+      let e = this.handles.get(fr.fid);
+      if (!e) { e = { h: this.crowd.add(fr.species), mark }; this.handles.set(fr.fid, e); }
+      if (e.mark !== mark) {
+        e.mark = mark;
+        this.crowd.setTransform(e.h, fr.x, 0, fr.z, fr.heading, fieldScale(fr.species));
+        this.crowd.setMoving(e.h, 0);
+      }
     }
     for (const [fid, e] of this.handles) if (e.mark !== mark) { this.crowd.remove(e.h); this.handles.delete(fid); }
     // 기지에서도 보이게 (미리보기 동물 포함)

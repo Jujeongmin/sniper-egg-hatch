@@ -10,7 +10,7 @@ import { normalizeState } from '../sim/state.ts';
 import { NetClient } from './NetClient';
 import { installLocalRuntime } from './LocalServer';
 
-export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: [number, number, number]; distance: number; lucky?: boolean; luckyLeft?: number; state: GameState };
+export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: number[]; kinds?: string; distance: number; lucky?: boolean; luckyLeft?: number; state: GameState };
 export type Fail = { ok: false; reason: string; state?: GameState };
 export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리 (옛 서버면 없음) */ reach?: number }
 export type StateReply = { ok: boolean; reason?: string; state: GameState };

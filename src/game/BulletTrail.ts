@@ -31,7 +31,9 @@ function ribbonMaterial(): THREE.ShaderMaterial {
       }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    // 일반 합성 (미리 곱한 알파): 더하기 합성은 밝은 하늘 위에서 거의 안 보여 첫 총 꼬리가 없어 보였음 (사용자 2026-12-03)
+    blending: THREE.NormalBlending,
+    premultipliedAlpha: true,
     side: THREE.DoubleSide,
   });
 }

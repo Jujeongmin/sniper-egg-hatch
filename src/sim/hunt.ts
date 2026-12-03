@@ -125,10 +125,16 @@ export function luckyStep(left: number | undefined): { lucky: boolean; next: num
   return l <= 1 ? { lucky: true, next: LUCKY_EVERY } : { lucky: false, next: l - 1 };
 }
 
-export function rollDice(rng: () => number): { dice: [number, number, number]; luck: number } {
-  const face = (d: readonly number[]): number => d[Math.min(d.length - 1, Math.floor(rng() * d.length))]!;
-  const dice: [number, number, number] = [face(GOLD_DIE), face(GOLD_DIE), face(WHITE_DIE)];
-  return { dice, luck: dice[0] * dice[1] * dice[2] };
+export function rollDice(rng: () => number, kinds = 'ggw'): { dice: number[]; luck: number } {
+  const dice: number[] = [];
+  let luck = 1;
+  for (const k of kinds) {
+    const d = k === 'w' ? WHITE_DIE : GOLD_DIE;
+    const v = d[Math.min(d.length - 1, Math.floor(rng() * d.length))]!;
+    dice.push(v);
+    luck *= v;
+  }
+  return { dice, luck };
 }
 
 function pickWeighted<K extends string>(ids: readonly K[], table: Record<K, { weight: number }>, luck: number, r: number): K {
