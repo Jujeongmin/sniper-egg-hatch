@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { animalById, type Mutation } from '../sim/content.ts';
 import type { KitModel } from '../world/kit';
-import type { BrickModelDef, BrickName, BrickPart, PartGroup } from './modelDef.ts';
+import { CELL_H, type BrickModelDef, type BrickName, type BrickPart, type PartGroup } from './modelDef.ts';
 
 /** 키트 원본 단위: 스터드 간격, 플레이트 높이 */
 export const STUD = 0.079;
@@ -34,19 +34,29 @@ const _s = new THREE.Vector3(1, 1, 1);
 const _c = new THREE.Color();
 
 function partHeight(b: BrickName): number {
+  if (b === 'cell') return CELL_H;
+  if (b === 'stud') return CELL_H * 0.22;
   return b.startsWith('plate') ? 1 : 3;
+}
+
+function legKey(p: BrickPart): string {
+  const g = p.group ?? 'body';
+  return p.brick === 'cell' || p.brick === 'stud' ? `${g}|${Math.sign(p.x)}|${Math.sign(p.z)}` : `${g}|${p.x}|${p.z}`;
 }
 
 /** 부위별 회전 중심: 다리 = 그 다리 기둥 꼭대기, 머리 = 머리 아래 뒤, 꼬리 = 꼬리 앞, 몸 = 원점 (스터드·플레이트 단위) */
 function pivots(parts: readonly BrickPart[]): Array<[number, number, number]> {
   const groupBox = new Map<PartGroup, { minY: number; maxY: number; minZ: number; maxZ: number }>();
   const legTop = new Map<string, number>();
+  /** 작은 브릭 다리: 다리 하나 = 여러 칸 기둥이라 다리 전체가 한 축으로 돌게 (앞뒤·좌우 부호로 묶고 z 평균) */
+  const legZ = new Map<string, [number, number]>();
   for (const p of parts) {
     const g = p.group ?? 'body';
     const top = p.y + partHeight(p.brick);
     if (g === 'legA' || g === 'legB') {
-      const k = `${g}|${p.x}|${p.z}`;
+      const k = legKey(p);
       legTop.set(k, Math.max(legTop.get(k) ?? -1e9, top));
+      if (p.brick === 'cell' || p.brick === 'stud') { const z = legZ.get(k) ?? [0, 0]; z[0] += p.z; z[1]++; legZ.set(k, z); }
     }
     const b = groupBox.get(g) ?? { minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9 };
     b.minY = Math.min(b.minY, p.y); b.maxY = Math.max(b.maxY, top);
@@ -55,7 +65,10 @@ function pivots(parts: readonly BrickPart[]): Array<[number, number, number]> {
   }
   return parts.map((p) => {
     const g = p.group ?? 'body';
-    if (g === 'legA' || g === 'legB') return [p.x, legTop.get(`${g}|${p.x}|${p.z}`)!, p.z];
+    if (g === 'legA' || g === 'legB') {
+      const k = legKey(p), z = legZ.get(k);
+      return [p.x, legTop.get(k)!, z ? z[0] / z[1] : p.z];
+    }
     const b = groupBox.get(g)!;
     if (g === 'head') return [0, b.minY, b.minZ - 0.5];
     if (g === 'tail') return [0, (b.minY + b.maxY) / 2, b.maxZ + 0.5];
