@@ -580,8 +580,13 @@ export class RangeScene {
     if (this.maxLine) this.maxLine.position.z = maxShotDistance(this.app.state.range);
   }
 
+  /**
+   * 동물 시각. 새 서버 = 서버 절대 시각. 옛 서버(입장 응답에 killed가 없음)는 입장 후 경과 시간으로 판정하므로 그에 맞춤:
+   * 배포 서버가 새 코드로 안 바뀐 채 새 클라만 나가면 모든 발이 거절됐음 (사용자 2026-12-03 "맞춰도 안 잡힌다")
+   */
   private serverT(): number {
-    return Date.now() + this.app.api.clockOffset;
+    const now = Date.now() + this.app.api.clockOffset;
+    return this.session && this.session.killed === undefined ? now - this.session.t0 : now;
   }
 
   /** 조준선 방향으로 가장 가까이 맞는 동물 (구 판정) */
