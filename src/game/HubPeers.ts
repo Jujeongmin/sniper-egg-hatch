@@ -18,6 +18,7 @@ import { slotIncome } from '../sim/econ.ts';
 import type { PenSlot } from '../sim/state.ts';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { el, setText } from '../ui/dom';
+import { setBestFace } from '../ui/PenPanel';
 import { packUrl } from '../ui/uiPack';
 import type { GameApp } from './GameApp';
 import { layoutFor, PLOT_LOCAL, plotToWorld } from './layout';
@@ -96,7 +97,6 @@ export class HubPeers {
     v.peer = p;
     const name = safeDisplayNick(p.nick) || t('peer.player');
     (v.badge.children[1] as HTMLElement).textContent = name;
-    v.badgeImg.src = packUrl(`chars/${p.info.c}`) ?? `${import.meta.env.BASE_URL}ui/chars/${p.info.c}.webp`;
     setText(v.plate, name);
     if (p.info.c !== v.char) this.rebuildAvatar(v);
     else if (p.info.gun !== v.gun && v.avatar) { v.gun = p.info.gun; v.avatar.setGun(makeGun(GUNS[p.info.gun]!.model, this.app.kit)); }
@@ -269,6 +269,7 @@ export class HubPeers {
       if (on) v.plate.style.transform = `translate(${(_v.x * 0.5 + 0.5) * W}px, ${(-_v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
       // 자리 배지 (울타리 위): 얼굴 + 닉네임 + 초당 수익
       setText(v.badgeInc, t('hud.perSec', { n: formatNum(v.peer.info.pw) }));
+      setBestFace(v.badgeImg, v.pen, v.peer.info.f, packUrl(`chars/${v.peer.info.c}`) ?? `${import.meta.env.BASE_URL}ui/chars/${v.peer.info.c}.webp`);
       const pc = plotToWorld(v.peer.seat, PLOT_LOCAL.pen.x, PLOT_LOCAL.pen.z);
       _v.set(pc.x, 7.5, pc.z).project(cam);
       on = _v.z < 1;

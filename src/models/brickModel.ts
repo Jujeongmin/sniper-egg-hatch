@@ -246,7 +246,8 @@ export function bodyScale(species: string, size: keyof typeof SIZE_SCALE): numbe
 export const ANIMAL_WORLD_SCALE = 4;
 const TINT: Record<Mutation, [number, number, number, number]> = {
   none: [1, 1, 1, 0],
-  silver: [0.78, 0.84, 0.95, 0.55],
+  // 은빛: 살짝만 섞음 (0.55는 무늬가 다 지워져 색 없는 동물처럼 보였음, 사용자 2026-12-03)
+  silver: [0.82, 0.88, 1, 0.3],
   gold: [1, 0.78, 0.18, 0.6],
 };
 

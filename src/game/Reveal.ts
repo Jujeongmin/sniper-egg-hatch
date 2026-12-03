@@ -228,8 +228,8 @@ export class Reveal {
     // 옆에서 정면으로 (캐릭터 가슴~총구 사이를 봄: 좁은 화면에서도 캐릭터가 안 잘리게)
     this.cam = { from: body.clone().addScaledVector(side, 3.0).addScaledVector(dir, 0.2).setY(1.0), to: body.clone().addScaledVector(side, 2.7).addScaledVector(dir, 0.45).setY(0.95), look: body.clone().addScaledVector(dir, 0.45), t: 0, dur: 0.9 };
     this.bullet.visible = false;
-    // 조준하는 모습을 잠깐 보여 주고 → 쏨 (총구 불꽃 + 반동). 화면 전체를 하얗게 덮지 않음 (캐릭터가 가려졌음)
-    await wait(350);
+    // 장면이 바뀌자마자 쏨 (사용자 2026-12-03: 쏘고 0.2초 뒤에 나가는 것처럼 보였음) (총구 불꽃 + 반동). 화면 전체를 하얗게 덮지 않음 (캐릭터가 가려졌음)
+    await wait(60);
     app.avatar.getMuzzle(_mz);
     // 총 등급: 좋을수록 총구 불꽃·흔들림이 큼 (사용자 2026-12-03 "좋은 총일수록 우와")
     this.tier = Math.max(0, RARITY_ORDER.indexOf(app.fx.tier as Rarity));
@@ -308,7 +308,7 @@ export class Reveal {
     this.show(this.slash, false);
     this.show(this.speed, false);
     // 2) 탄환 비행: 멈췄던 자리에서 다시 출발, 카메라가 뒤에 붙어 날아감. 지역 경계마다 지역 이름이 바뀜
-    const flightMs = Math.min(1700, 600 + r.distance * 0.9);
+    const flightMs = Math.min(2100, 800 + r.distance * 0.9);
     this.flight = { from: outAt, to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
     this.cam = null;
     this.bullet.visible = true;
@@ -346,7 +346,8 @@ export class Reveal {
     this.hitFx.play(look, this.tier, this.tierColor, 1);
     this.show(this.zoneTag, false);
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
-    // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
+    // 맞음: 폭발이 동물 위에서 잠깐 보인 뒤 동물이 브릭 조각으로 터지며 사라짐 (사용자 2026-12-03: 맞는 게 안 보임)
+    await wait(260);
     onHit?.();
     setField?.('all');
     this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 2 });
@@ -494,14 +495,15 @@ export class Reveal {
     f.t = Math.min(f.dur, f.t + dt);
     const k = f.t / f.dur;
     // 처음엔 빠르게 나가고 끝에서 살짝 느려짐 (슬로모)
-    const e = 1 - (1 - k) ** 2;
+    // 끝에서 크게 느려짐 (슬로모): 맞기 직전 동물과 총알이 함께 보이게
+    const e = 1 - (1 - k) ** 3;
     this.bullet.position.lerpVectors(f.from, f.to, e);
     this.bullet.lookAt(f.to);
     this.bullet.rotateX(Math.PI / 2);
     // 옆에서 나란히 따라감 (사용자 2026-12-03: 뒤에서 보면 꼬리가 카메라에 잘림 → 총알 옆모습 + 꼬리가 화면을 가로지르게)
     const sx = f.dir.z, sz = -f.dir.x, sl = Math.hypot(sx, sz) || 1;
     // 끝에서는 뒤·옆으로 물러나 맞는 동물 전체가 보이게 (카메라가 동물 몸속에 들어가지 않게)
-    const pull = THREE.MathUtils.smoothstep(k, 0.7, 1);
+    const pull = THREE.MathUtils.smoothstep(k, 0.5, 0.85);
     cam.position.copy(this.bullet.position).addScaledVector(f.dir, -0.5 - pull * 4);
     cam.position.x += (sx / sl) * (2.4 + pull * 5);
     cam.position.z += (sz / sl) * (2.4 + pull * 5);

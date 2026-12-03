@@ -84,21 +84,22 @@ export interface GunDef { id: string; rarity: Rarity; price: number; rangePerSho
 const DICE_BY_GUN = ['w', 'g', 'gw', 'gg', 'ggw', 'ggw', 'ggg', 'ggg', 'gggw', 'gggw', 'gggg', 'gggg', 'ggggw', 'ggggg'];
 let gunNo = 0;
 const gun = (id: string, rarity: Rarity, price: number, rangePerShot: number, maxZoom: number, hands: 1 | 2 = 2): GunDef => ({ id, rarity, price, rangePerShot, maxZoom, model: id, hands, dice: DICE_BY_GUN[gunNo++] ?? 'ggggg' });
+// 최대 확대: 예전 값의 약 1.7배 (사용자 2026-12-03 "더 확대")
 export const GUNS: readonly GunDef[] = [
-  gun('cork_popper', 'common', 0, 1, 3, 1),
-  gun('pea_shooter', 'common', 200, 2, 3, 1),
-  gun('bubble_rifle', 'common', 2000, 3, 4),
-  gun('twig_sniper', 'uncommon', 15000, 5, 4),
-  gun('candy_carbine', 'uncommon', 120000, 8, 5),
-  gun('frost_longshot', 'rare', 1e+06, 13, 6),
-  gun('star_marksman', 'rare', 8e+06, 21, 6),
-  gun('thunder_bolt', 'epic', 6.5e+07, 34, 7),
-  gun('comet_lancer', 'epic', 5e+08, 55, 8),
-  gun('dragon_scope', 'legendary', 4e+09, 89, 9),
-  gun('galaxy_piercer', 'legendary', 3.2e+10, 144, 10),
-  gun('rainbow_ray', 'mythic', 3e+11, 233, 12),
-  gun('candy_cannon', 'mythic', 3e+12, 377, 15),
-  gun('nova_blaster', 'mythic', 3e+13, 610, 17),
+  gun('cork_popper', 'common', 0, 1, 5, 1),
+  gun('pea_shooter', 'common', 200, 2, 5, 1),
+  gun('bubble_rifle', 'common', 2000, 3, 6),
+  gun('twig_sniper', 'uncommon', 15000, 5, 7),
+  gun('candy_carbine', 'uncommon', 120000, 8, 8),
+  gun('frost_longshot', 'rare', 1e+06, 13, 10),
+  gun('star_marksman', 'rare', 8e+06, 21, 11),
+  gun('thunder_bolt', 'epic', 6.5e+07, 34, 12),
+  gun('comet_lancer', 'epic', 5e+08, 55, 14),
+  gun('dragon_scope', 'legendary', 4e+09, 89, 16),
+  gun('galaxy_piercer', 'legendary', 3.2e+10, 144, 18),
+  gun('rainbow_ray', 'mythic', 3e+11, 233, 21),
+  gun('candy_cannon', 'mythic', 3e+12, 377, 26),
+  gun('nova_blaster', 'mythic', 3e+13, 610, 30),
 ];
 
 /** 고를 수 있는 캐릭터 (config/characters.ts의 id와 같아야 함) */

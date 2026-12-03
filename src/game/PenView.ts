@@ -119,7 +119,8 @@ export class PenView {
     this.walkers = next;
     for (const w of this.walkers) {
       const size = w.slot.size !== 'normal' ? `<div class="sz">${t(`size.${w.slot.size}`)}</div>` : '';
-      w.tag.innerHTML = `<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
+      const mut = w.slot.mutation !== 'none' ? `<div class="mu">${t(`mut.${w.slot.mutation}`)}</div>` : '';
+      w.tag.innerHTML = `${mut}<div>${t(`animal.${w.slot.animal}`)}</div>${size}<div class="inc">${t('hud.perSec', { n: formatNum(slotIncome(w.slot, s.fenceTier)) })}</div>`;
     }
     const capMax = s.penCap >= PEN_CAP_MAX, tgtMax = (s.targetTier ?? 0) >= TARGET_TIER_MAX;
     const tt = s.targetTier ?? 0;

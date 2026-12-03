@@ -25,7 +25,10 @@ import { placeCarried } from './carryPose';
 import { HubClient } from '../net/HubClient';
 import { encodePen, type HubInfo } from '../net/shared/hub.ts';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
-import { ShotFx } from './ShotFx';
+import { ShotFx, TRACER_STYLE } from './ShotFx';
+import { ImpactBurst } from './ImpactBurst';
+import { PROJECTILE_COLORS } from './projectiles';
+import { RARITY_ORDER } from '../sim/content.ts';
 import { BASE_LAYOUT as L, BASE_LAYOUT as BASE_LAYOUT_REF, HUB, setMyPlot } from './layout';
 
 const WALK_SPEED = 7;
@@ -57,6 +60,10 @@ export class GameApp {
   peers: HubPeers | null = null;
   ghosts: GhostBases | null = null;
   fx!: ShotFx;
+  /** 훈련 과녁에 맞는 자리 작은 폭발 (총 등급마다 다름, 하나를 재사용) */
+  private trainBurst!: ImpactBurst;
+  private trainBurstAt = 0;
+  private readonly trainColor = new THREE.Color();
   /** 훈련 자리로 걸어가는 중 (도착하면 앉음) */
   private walkTo: THREE.Vector3 | null = null;
   kit!: Record<BrickName, KitModel>;
@@ -146,6 +153,7 @@ export class GameApp {
     this.hud = new Hud(this.ui, this.api.mode);
     this.director = new CameraDirector(this.stage.camera, this.ui);
     this.fx = new ShotFx(this.stage.scene, kit);
+    this.trainBurst = new ImpactBurst(this.stage.scene);
     this.hud.onLeave = () => this.leaveTraining();
     this.floats = new FloatText(this.ui, this.stage.camera);
     this.lastZoneShown = maxZoneFor(this.state.range);
@@ -259,12 +267,20 @@ export class GameApp {
     _hit.y -= 1.2 + Math.random() * 0.4;
     _hit.x += (Math.random() - 0.5) * 0.4;
     this.fx.fire(_muzzle, _hit, { shardColor: '#eef2f7', flashSize: 0.45 });
+    // 총 등급마다 다른 작은 폭발 (사용자 2026-12-03 "과녁 훈련도 총에 따라 이펙트"). 매 발 다시 시작하면 깜빡이기만 해서 0.18초마다
+    if (now - this.trainBurstAt > 180) {
+      this.trainBurstAt = now;
+      const tier = Math.max(0, RARITY_ORDER.indexOf(this.fx.tier as (typeof RARITY_ORDER)[number]));
+      this.trainColor.set(PROJECTILE_COLORS[this.fx.gunId]?.trail ?? TRACER_STYLE[this.fx.tier]?.color ?? '#ffd27a');
+      this.trainBurst.play(_hit, tier, this.trainColor, 0.45);
+    }
     this.yaw = Math.atan2(L.dummy.x - this.pos.x, L.dummy.z - this.pos.z);
     this.floats.show(`+${formatNum(shotGain(this.state))}`, this.base.dummyTop(_v), this.boosted ? 'train boost' : 'train', 'target');
   }
 
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
+    this.trainBurst.update(dt);
     this.peers?.update(dt);
     this.ghosts?.update();
     if (this.hub) {
@@ -481,15 +497,15 @@ export class GameApp {
     const bars = this.cineBars;
     void bars.offsetWidth;
     bars.classList.add('on');
-    // 사격 시점은 늘 협곡 가운데: 가운데에 서서 기지 쪽(카메라)을 봄
+    // 사격 시점은 늘 협곡 가운데: 처음부터 사격장 쪽을 보고 섬 (사용자 2026-12-03). 카메라는 사격장 쪽에서 캐릭터 정면을 봄
     this.pos.set(0, 0, -8.6);
-    this.yaw = Math.PI;
+    this.yaw = 0;
     this.tossYaw = null;
     this.avatar.setGunVisible(true);
     const p = this.pos;
     const chest = new THREE.Vector3(p.x, 0.8, p.z);
     // 1) 정면 조금 아래에서 (하늘이 넉넉히 보이게)
-    await this.director.move({ pos: new THREE.Vector3(p.x + 0.9, 0.9, p.z - 3.0), look: chest, fov: 50 }, 0.45, { hold: true });
+    await this.director.move({ pos: new THREE.Vector3(p.x - 0.9, 0.9, p.z + 3.0), look: chest, fov: 50 }, 0.45, { hold: true });
     // 2) 던짐: 손의 총을 숨기고 같은 자리에서 하늘로
     const gun = makeGun(GUNS[this.state.gun]!.model, this.kit);
     gun.scale.setScalar(0.75);
@@ -512,12 +528,12 @@ export class GameApp {
     // 던지며 폴짝
     this.tossHop = 0;
     this.kick = 1;
-    const hand = new THREE.Vector3(p.x - 0.25, 0.75, p.z - 0.2);
-    const top = new THREE.Vector3(p.x - 0.1, 7.5, p.z + 0.4);
+    const hand = new THREE.Vector3(p.x - 0.25, 0.75, p.z + 0.2);
+    const top = new THREE.Vector3(p.x - 0.1, 7.5, p.z + 0.1);
     // 올라가는 동안 카메라가 총을 따라 위를 봄
-    void this.director.move({ pos: new THREE.Vector3(p.x + 0.9, 0.7, p.z - 3.2), look: top, fov: 56 }, 0.75, { hold: true });
+    void this.director.move({ pos: new THREE.Vector3(p.x - 0.9, 0.7, p.z + 3.2), look: top, fov: 56 }, 0.75, { hold: true });
     await this.throwGun(gun, hand, new THREE.Vector3(p.x - 0.15, 6.0, p.z + 0.2), top, 0.75, 1.5);
-    // 3) 꼭대기에서 잠깐 빙글 → 옆 구도로 바뀌고 캐릭터가 사격장 쪽으로 (부드럽게) 돌아서 받음
+    // 3) 꼭대기에서 잠깐 빙글 → 옆 구도로 바뀌고 사격장 쪽을 본 채 받음
     this.tossYaw = 0;
     const catchAt = new THREE.Vector3(p.x - 0.3, 0.85, p.z + 0.35);
     void this.director.move({ pos: new THREE.Vector3(p.x - 2.6, 1.0, p.z + 0.8), look: new THREE.Vector3(p.x, 0.75, p.z + 0.4), fov: 48 }, 0.35, { hold: true });
@@ -669,12 +685,13 @@ export class GameApp {
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
     const seat = this.walkTo;
-    // 어깨 너머 (참고작 사격훈련 화면): 뒤 3m, 왼쪽 0.8m, 높이 2.3m → 캐릭터·책상·표적이 한 화면에 (사용자 2026-12-02 "조금 뒤·위로", 예전 1.9 / 0.9 / 1.6)
-    const sideX = -d.dz, sideZ = d.dx;
+    // 오른쪽 어깨 너머 (총 든 오른손 쪽): 뒤 2.4m, 오른쪽 1.0m, 높이 1.5m (머리가 커서 위에서 보면 총을 가림) → 내 총·책상·표적이 한 화면에
+    // (사용자 2026-12-03 "몸에 가려 총이 안 보임": 예전엔 왼쪽 0.8m라 몸이 총을 가렸음)
+    const sideX = d.dz, sideZ = -d.dx;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 3 + sideX * 0.8, 2.3, seat.z + d.dz * 3 + sideZ * 0.8),
-      look: new THREE.Vector3(seat.x - d.dx * 6, 0.6, seat.z - d.dz * 6),
-      fov: 55,
+      pos: new THREE.Vector3(seat.x + d.dx * 2.4 + sideX * 1.0, 1.5, seat.z + d.dz * 2.4 + sideZ * 1.0),
+      look: new THREE.Vector3(seat.x - d.dx * 4 - sideX * 0.3, 0.95, seat.z - d.dz * 4 - sideZ * 0.3),
+      fov: 62,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);
     this.hud.leave.hidden = false;

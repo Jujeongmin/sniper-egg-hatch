@@ -19,6 +19,17 @@ export function portraitImg(id: string, known = true): HTMLImageElement {
   return img;
 }
 
+/**
+ * 기지 배지 얼굴 (사용자 2026-12-03): 가진 동물 중 가장 좋은 것(초당 수익이 가장 큰 것)의 그림. 동물이 없으면 null (캐릭터 얼굴을 씀).
+ * img.src는 바뀔 때만 바꿈 (매 프레임 부름).
+ */
+export function setBestFace(img: HTMLImageElement, pen: ReadonlyArray<PenSlot | { slot: PenSlot }>, fenceTier: number, charUrl: string): void {
+  let best: PenSlot | null = null, bi = -1;
+  for (const e of pen) { const s = 'slot' in e ? e.slot : e; const v = slotIncome(s, fenceTier); if (v > bi) { bi = v; best = s; } }
+  const src = best && kitRef ? animalPortraits(kitRef).get(best.animal) ?? charUrl : charUrl;
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; img.classList.toggle('animal', !!best && src !== charUrl); }
+}
+
 /** 동물 카드 한 장 (울타리 목록·대기 칸 공용) */
 export function slotCard(slot: PenSlot, fenceTier: number, action?: HTMLElement): HTMLDivElement {
   const a = animalById(slot.animal)!;

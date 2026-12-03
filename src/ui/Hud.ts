@@ -22,7 +22,6 @@ export class Hud {
   private readonly next: HTMLElement;
   private readonly fill: HTMLElement;
   private readonly barText: HTMLElement;
-  private readonly statRange: HTMLElement;
   private readonly coins: HTMLElement;
   private readonly income: HTMLElement;
   private readonly banner: HTMLElement;
@@ -77,15 +76,14 @@ export class Hud {
     paw.append(pi, el('span', 'lbl outline', t('hud.pen')));
     right.append(paw);
 
+    // 돈: 사거리 막대 바로 아래 가운데 (사용자 2026-12-03: 왼쪽 아래 사거리는 위와 겹치니 빼고 돈을 잘 보이게)
     const stats = el('div', 'h-stats outline');
-    const r = el('div');
-    this.statRange = el('span');
-    r.append(icon('target'), this.statRange);
     const c = el('div', 'coins');
     this.coins = el('span');
     this.income = el('small');
     c.append(icon('coin'), this.coins, this.income);
-    stats.append(r, c);
+    stats.append(c);
+    top.append(stats);
 
     this.leave = button(t('train.leave'), () => this.onLeave?.(), 'btn red h-leave ui-on');
     this.leave.hidden = true;
@@ -111,8 +109,8 @@ export class Hud {
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     // 연출 중 숨길 것: LUCKY 배지도 (총 던지기 장면에 떠 있었음)
-    this.panels = [top, side, right, stats, this.hint, this.lucky];
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.hint);
+    this.panels = [top, side, right, this.hint, this.lucky];
+    this.root.append(top, side, right, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
@@ -122,7 +120,6 @@ export class Hud {
     // 나가기 버튼(훈련)이 있을 땐 핫바를 숨김 (같은 자리)
     this.hotbar.hidden = !this.leave.hidden;
     setText(this.rangeNum, boosted ? `${formatNum(range)} x2` : formatNum(range));
-    setText(this.statRange, formatNum(range));
     const z = maxZoneFor(range);
     this.rebBtn.hidden = !(z >= ZONES.length || (s.rebirths ?? 0) > 0);
     this.rebBtn.classList.toggle('ready', z >= ZONES.length);

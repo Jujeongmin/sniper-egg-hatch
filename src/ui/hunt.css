@@ -48,7 +48,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 /* ===== 기지 HUD: 참고작 배치 (상단 가운데 사거리, 왼쪽 버튼 세로, 왼쪽 아래 스탯, 오른쪽 가운데 동물 버튼) ===== */
 .outline { color: #fff; -webkit-text-stroke: .16em #2b3a67; paint-order: stroke fill; text-shadow: 0 .08em 0 #2b3a67; }
 .h-top { position: absolute; top: 1.6vh; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.h-range { display: flex; align-items: center; gap: .9vh; font-size: 5.4vh; line-height: 1; }
+.h-range { display: flex; align-items: center; gap: .9vh; font-size: 5.4vh; line-height: 1; white-space: nowrap; }
 .h-range .ico { width: 5vh; height: 5vh; }
 .h-range b { color: #ff5a5f; }
 .h-next { font-size: 2.9vh; margin: .9vh 0 .6vh; }
@@ -80,10 +80,10 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .btn.rb-go.off { filter: grayscale(1); opacity: .6; }
 .h-ibtn:active { transform: translateY(.4vh); box-shadow: 0 .2vh 0 rgba(43,58,103,.45); }
 .h-right { position: absolute; right: 1.2vw; top: 42vh; }
-.h-stats { position: absolute; left: 1.2vw; bottom: 2vh; display: flex; flex-direction: column; gap: .4vh; font-size: 3.4vh; }
-.h-stats > div { display: flex; align-items: center; gap: .8vh; }
-.h-stats .ico { width: 3.6vh; height: 3.6vh; }
-.h-stats .coins { color: #8af07a; }
+.h-stats { margin-top: .8vh; display: flex; font-size: 4.2vh; line-height: 1; }
+.h-stats > div { display: flex; align-items: center; gap: .8vh; background: rgba(27, 32, 54, .55); border-radius: 99px; padding: .5vh 1.6vh .5vh .6vh; }
+.h-stats .ico { width: 4.4vh; height: 4.4vh; }
+.h-stats .coins { color: #ffd84d; }
 .h-stats small { font-size: 2.2vh; color: #fff; }
 .h-leave { position: absolute; left: 50%; bottom: 3vh; translate: -50% 0; font-size: 4vh; padding: 1vh 5vh; border-radius: 2vh; }
 /* ===== 공개 연출 ===== */
@@ -220,6 +220,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .plot-badge .pb-face { position: relative; width: 9vh; height: 9vh; border-radius: 50%; background: #fffaf0; border: .6vh solid #fff; box-shadow: 0 .6vh 0 rgba(43,58,103,.35); overflow: hidden; }
 /* 그림이 전신(얼굴은 위쪽 가운데)이라 1.75배로 키워 얼굴·모자만 보이게 */
 .plot-badge .pb-face img { position: absolute; width: 175%; height: 175%; left: -37.5%; top: -18%; max-width: none; }
+.plot-badge .pb-face img.animal { width: 100%; height: 100%; left: 0; top: 0; object-fit: contain; }
 .plot-badge .inc { font-size: 3.4vh; color: #8af07a; margin-top: -.6vh; }
 /* ===== 에임 ===== */
 .r-cross { display: none; }
@@ -477,3 +478,8 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .pen-tag .mu { color: #ffd34d; font-size: .85em; }
 .bump { animation: coin-bump .18s ease-out; }
 @keyframes coin-bump { 50% { transform: scale(1.18); } }
+/* 세로 화면: 돈이 사거리 막대 아래 가운데로 오면서 LUCKY 배지·위 알림과 겹침 → 배지는 오른쪽 버튼 아래로, 알림은 조금 아래로 */
+@media (max-aspect-ratio: 3/4) {
+  .h-lucky { top: 53vh; }
+  .h-notes.top { top: 30vh; }
+}
