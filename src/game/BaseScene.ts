@@ -57,6 +57,37 @@ function dashTexture(): THREE.CanvasTexture {
 const _ray = new THREE.Ray();
 const _rayHit = new THREE.Vector3();
 
+/** 훈련 책상 부품 (게임 내내 공유: 내 자리 + 남의 자리 책상이 같이 씀, dispose 안 함) */
+type DeskPart = { geo: THREE.BufferGeometry; mat: THREE.Material; x: number; y: number; z: number };
+let deskParts: DeskPart[] | null = null;
+/**
+ * 훈련 책상 (브릭이 아닌 매끈한 둥근 상자: 나무 상판 + 연파랑 다리). 로컬 -z(상판)가 표적 쪽.
+ * 참고작: 의자 없이 서서 쏘는 허리 높이 책상 (캐릭터 키 ≈ 1m에 맞춤), 캐릭터 바로 앞. 지오메트리·재질은 공유 (메시만 새로)
+ */
+export function makeTrainDesk(): THREE.Group {
+  if (!deskParts) {
+    const wood = new THREE.MeshStandardMaterial({ color: '#d9b27c', roughness: 0.6 });
+    const blue = new THREE.MeshStandardMaterial({ color: '#8fbce8', roughness: 0.5 });
+    const P: DeskPart[] = [];
+    const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
+      P.push({ geo: new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.25), mat, x, y: y + h / 2, z });
+    };
+    part(1.5, 0.09, 0.62, wood, 0, 0.46, -0.62); // 상판
+    for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.1, 0.46, 0.1, blue, dx, 0, dz); // 다리
+    part(1.36, 0.06, 0.08, blue, 0, 0.16, -0.62); // 다리 가로대
+    deskParts = P;
+  }
+  const g = new THREE.Group();
+  for (const p of deskParts!) {
+    const m = new THREE.Mesh(p.geo, p.mat);
+    m.position.set(p.x, p.y, p.z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
 export class BaseScene {
   readonly root = new THREE.Group();
   /** 머리 위 HTML 이름표를 가리는 고정 물체 (표지판·가판대·랭킹판). 상자로만 검사 */
@@ -148,23 +179,7 @@ export class BaseScene {
     // 표적은 앉는 자리(길 쪽)를 봄
     this.dummyGroup.rotation.y = Math.atan2(dmy.dx, dmy.dz);
     this.root.add(this.dummyGroup);
-    // 책상은 브릭이 아닌 매끈한 둥근 상자 (나무 상판 + 연파랑 다리)
-    const wood = new THREE.MeshStandardMaterial({ color: '#d9b27c', roughness: 0.6 });
-    const blue = new THREE.MeshStandardMaterial({ color: '#8fbce8', roughness: 0.5 });
-    const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
-      const geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.25);
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y + h / 2, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.deskGroup.add(m);
-      this.owned.push(geo);
-    };
-    // 참고작: 의자 없이 서서 쏘는 허리 높이 책상 (캐릭터 키 ≈ 1m에 맞춤), 캐릭터 바로 앞
-    part(1.5, 0.09, 0.62, wood, 0, 0.46, -0.62); // 상판
-    for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.1, 0.46, 0.1, blue, dx, 0, dz); // 다리
-    part(1.36, 0.06, 0.08, blue, 0, 0.16, -0.62); // 다리 가로대
-    this.owned.push(wood, blue);
+    this.deskGroup.add(makeTrainDesk());
     this.deskGroup.position.set(dmy.x + dmy.dx * dmy.seat, 0, dmy.z + dmy.dz * dmy.seat);
     // 책상 로컬 -z(상판)가 표적 쪽
     this.deskGroup.rotation.y = Math.atan2(dmy.dx, dmy.dz);

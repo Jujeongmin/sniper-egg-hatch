@@ -22,12 +22,18 @@ import { setBestFace } from '../ui/PenPanel';
 import { packUrl } from '../ui/uiPack';
 import type { GameApp } from './GameApp';
 import { layoutFor, PLOT_LOCAL, plotToWorld } from './layout';
-import { buildTargetRobot, BUILD_SCALE, PALETTE } from './BaseScene';
+import { buildTargetRobot, BUILD_SCALE, makeTrainDesk, PALETTE } from './BaseScene';
 import { placeCarried } from './carryPose';
 import { BrickBatch } from '../world/kit';
 
 /** tag = 머리 위 이름·크기·초당 수익 (참고작: 남의 동물에도 붙음) */
 interface PenAnimal { h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number; tag: HTMLDivElement }
+/** 사격 중인 남의 자리: 출발선(x 0 = 내 자리)을 피해 양옆으로 2.2m 간격 (자리 0..7 → ±2.2 … ±8.8) */
+function rangeSpotX(seat: number): number {
+  const k = Math.floor(seat / 2) + 1;
+  return (seat % 2 ? 1 : -1) * k * 2.2;
+}
+
 interface View {
   peer: HubPeer;
   avatar: HuntAvatar | null;
@@ -49,6 +55,8 @@ interface View {
   tt: number;
   /** 0 = 제자리, 1 = 훈련 중 (뒤로 물러남) */
   trainK: number;
+  /** 훈련 책상 (두 손 총으로 훈련할 때 솟음, 나와 같은 모양). 지오메트리 공유라 메시만 뗌 */
+  desk: THREE.Group | null;
   shotT: number;
   shake: number;
   /** 안고 있는 동물 (info.h) */
@@ -85,7 +93,7 @@ export class HubPeers {
     const v: View = {
       peer: p, avatar: null, char: '', gun: -1, plate, badge, badgeImg, badgeInc, penKey: '', pen: [],
       pos: new THREE.Vector3(0, 0, -20), yaw: 0, vel: new THREE.Vector3(), loading: false,
-      target: null, robot: null, tt: -1, trainK: 0, shotT: 0, shake: 0, carryKey: '', carry: null, shoulder: 0,
+      target: null, robot: null, tt: -1, trainK: 0, desk: null, shotT: 0, shake: 0, carryKey: '', carry: null, shoulder: 0,
     };
     this.views.set(p.account, v);
     this.change(p);
@@ -146,6 +154,7 @@ export class HubPeers {
     if (v.carry) this.app.baseCrowd.remove(v.carry.h);
     v.target?.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
     v.target?.removeFromParent();
+    v.desk?.removeFromParent();
     v.plate.remove();
     v.badge.remove();
     this.views.delete(account);
@@ -201,6 +210,8 @@ export class HubPeers {
     for (const v of this.views.values()) {
       // 위치 보간
       if (v.peer.buffer.sample(renderTime, _s)) {
+        // 사격 중인 사람은 모두 같은 자리(협곡 가운데 출발선)에 서서 겹침 → 자리 번호대로 출발선을 따라 나란히 (사용자 2026-12-03)
+        if (v.peer.info.s === 'range') { _s.x = rangeSpotX(v.peer.seat); _s.z = -8.6; _s.yaw = 0; _s.vx = 0; _s.vz = 0; }
         v.pos.set(_s.x, 0, _s.z);
         v.yaw = _s.yaw;
         v.vel.set(_s.vx, 0, _s.vz);
@@ -212,6 +223,18 @@ export class HubPeers {
         const d = layoutFor(v.peer.seat).dummy;
         v.trainK += ((training ? 1 : 0) - v.trainK) * Math.min(1, dt * 4);
         v.target.position.set(d.x - d.dx * 3 * v.trainK, 0, d.z - d.dz * 3 * v.trainK);
+        // 책상: 두 손 총이면 솟아오름 (사용자 2026-12-03 "훈련 책상이 남한테 안 보임")
+        const deskOn = v.trainK > 0.01 && GUNS[v.peer.info.gun]?.hands !== 1;
+        if (deskOn && !v.desk) {
+          v.desk = makeTrainDesk();
+          v.desk.position.set(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
+          v.desk.rotation.y = Math.atan2(d.dx, d.dz);
+          app.base.root.add(v.desk);
+        }
+        if (v.desk) {
+          v.desk.visible = deskOn;
+          v.desk.scale.set(1, Math.max(0.001, Math.min(1, v.trainK * 1.05)), 1);
+        }
         if (training) {
           v.shotT -= dt;
           if (v.shotT <= 0) {
