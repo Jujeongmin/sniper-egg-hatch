@@ -1,6 +1,6 @@
 # 동물 저격왕 (Animal Sniper King)
 
-- 이 폴더가 Verse8 원본. 원격 `gitlab` = `gitlab.verse8.io/anjshdkdl99/web-yayi`, 브랜치 `develop`. **작업이 끝날 때마다 `develop`에 푸시** (사용자 2026-12-02). 배포(게시)는 사용자가 직접 한다.
+- 이 폴더가 Verse8 원본. 원격 `gitlab` = `gitlab.verse8.io/anjshdkdl99/web-yayi`, 브랜치 `develop`. **작업이 끝날 때마다 `develop`에 푸시** (사용자 2026-12-02). 그다음 **게시할지 매번 사용자에게 묻는다** (사용자 2026-12-03 "물어봐 너가 끝날때마다"). 좋다고 하면 `verse8_deploy` (dryRun → 게시, `installCommand: npm ci`, `buildFrom: head`). 묻지 않고 게시하지 않는다.
 - 토큰은 `.git/config`의 원격 주소에만. 문서·커밋·채팅에 쓰지 않는다.
 - 푸시 전: `npm test`, `npm run typecheck`, `npm run build` 후 `dist/index.html`에 `GAME_SIZE_RESPONSE` 확인, 서버를 바꿨으면 `cd server && npx tsc -p . --noEmit`와 `npx -y @agent8/gameserver-node test`, `git ls-files -o -i --exclude-standard`로 무시된 런타임 에셋 없는지.
 - 지우면 안 됨: `.agent8.lock`, `.env`, `index.html`의 `GAME_SIZE_RESPONSE` 스크립트, `src/main.ts` 맨 위 `import './storageFallback'`, `vite.config.ts`의 `base: './'`.
