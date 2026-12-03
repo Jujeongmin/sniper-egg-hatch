@@ -210,8 +210,12 @@ export class GameApp {
     return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier, tt: s.targetTier ?? 0, h: this.carry && this.carry.drop < 0 ? encodePen([this.carry.slot]) : '' };
   }
 
+  private myBragLater: [string, string] | null = null;
+
   /** 희귀 포획 자랑 배너 (방 전체) */
   private showBrag(nick: string, b: string, mine: boolean): void {
+    // 내 포획은 서버가 쏘는 순간 알려 줌 → 맞는 연출이 끝나기 전에 "포획!"이 뜸 (사용자 2026-12-03). 기지로 돌아오면 띄움
+    if (mine && this.place !== 'base') { this.myBragLater = [nick, b]; return; }
     const [animal, , , oneIn] = b.split('|');
     if (!animal) return;
     const who = mine ? t('brag.you') : safeDisplayNick(nick) || t('peer.player');
@@ -294,6 +298,7 @@ export class GameApp {
 
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
+    if (this.myBragLater && this.place === 'base') { const [n, b] = this.myBragLater; this.myBragLater = null; this.showBrag(n, b, true); }
     this.trainBurst.update(dt);
     this.peers?.update(dt);
     this.ghosts?.update();

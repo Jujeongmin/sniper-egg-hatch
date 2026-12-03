@@ -112,7 +112,8 @@ export class BaseScene {
     };
     wallAlongZ(HUB.x0 - 1.2, HUB.z0, EDGE_Z);
     wallAlongZ(HUB.x1 + 1.2, HUB.z0, EDGE_Z);
-    wallAlongX(HUB.z0 - 1.2, HUB.x0, HUB.x1);
+    // 뒤 벽은 양옆 벽 두께(2.4)까지 늘림: 안 그러면 브릭 길이가 딱 안 맞아 뒤 오른쪽 모서리에 하늘이 보이는 틈 (사용자 2026-12-03 "벽 제대로 막아")
+    wallAlongX(HUB.z0 - 1.2, HUB.x0 - 2.4, HUB.x1 + 2.4);
     // 입구 양옆: 기지 폭(±32)에서 사냥터 폭(±15)으로 막는 벽
     wallAlongX(EDGE_Z - 1.2, HUB.x0, -ENTRANCE.pillarX - 2.5);
     wallAlongX(EDGE_Z - 1.2, ENTRANCE.pillarX + 2.5, HUB.x1);
