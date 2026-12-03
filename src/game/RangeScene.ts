@@ -260,7 +260,8 @@ export class RangeScene {
       this.cursor.y = e.clientY;
       this.cursor.has = true;
       // FPS처럼: 마우스를 움직이면 카메라가 돌아감 (조준선은 늘 가운데). 줌할수록 천천히
-      if (this.app.place === 'range' && !this.app.controls.locked && this.tossT >= 0.85) {
+      // 자동 확대가 끝날 때까지는 마우스로 돌리지 않음 (사용자 2026-12-03)
+      if (this.app.place === 'range' && !this.app.controls.locked && this.tossT >= 0.85 && !this.autoZoom && !this.autoPending) {
         this.yaw = THREE.MathUtils.clamp(this.yaw - e.movementX * 0.0024 / this.zoom, -0.9, 0.9);
         this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0024 / this.zoom, -0.75, 0.2);
       }
@@ -812,7 +813,7 @@ export class RangeScene {
     this.scope.classList.toggle('on', this.tossT >= 0.85);
     // PC: 커서가 화면 가장자리에 가면 그쪽으로 천천히 돌아봄 (끌지 않아도)
     const c = this.cursor;
-    if (c.has && !locked) {
+    if (c.has && !locked && !this.autoZoom && !this.autoPending) {
       const ex = c.x / innerWidth, ey = c.y / innerHeight;
       const edge = (v: number): number => (v < 0.06 ? -(0.06 - v) / 0.06 : v > 0.94 ? (v - 0.94) / 0.06 : 0);
       this.yaw = THREE.MathUtils.clamp(this.yaw - edge(ex) * dt * 0.9 / this.zoom, -0.9, 0.9);

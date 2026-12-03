@@ -38,6 +38,7 @@ const AUTO_TRAIN_MS = 330;
 const _move = new THREE.Vector3();
 const _look = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
+const _tossAim = new THREE.Vector3();
 const _muzzle = new THREE.Vector3();
 const _hit = new THREE.Vector3();
 
@@ -275,7 +276,25 @@ export class GameApp {
       // 연출 중(입장·포획 공개)에도 캐릭터는 숨 쉬고 서 있음 (카메라는 연출이 잡음)
       this.velocity.set(0, 0, 0);
       this.kick = Math.max(0, this.kick - dt * 6);
-      this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.08);
+      // 총 던지기 연출: 몸을 부드럽게 돌리고, 폴짝 뛰고, 날아가는 총을 올려다봄 (예전엔 그대로 서 있어 어색했음)
+      if (this.tossYaw !== null) {
+        let d = this.tossYaw - this.yaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.yaw += d * (1 - Math.exp(-dt * 7));
+      }
+      if (this.tossHop >= 0) {
+        this.tossHop = Math.min(1, this.tossHop + dt / 0.42);
+        this.pos.y = Math.sin(this.tossHop * Math.PI) * 0.45;
+        if (this.tossHop >= 1) { this.tossHop = -1; this.pos.y = 0; }
+      }
+      let aim: THREE.Vector3 | null = null;
+      if (this.tossGun) {
+        aim = _tossAim.copy(this.tossGun.obj.position).sub(_v.set(this.pos.x, 1.1, this.pos.z)).normalize();
+        // 위를 너무 젖히진 않음
+        aim.y = Math.min(aim.y, 0.75);
+        aim.normalize();
+      }
+      this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.08, aim);
       if (this.tossGun) this.updateToss(dt);
       return;
     }
@@ -415,6 +434,9 @@ export class GameApp {
   private tossGun: { obj: THREE.Object3D; from: THREE.Vector3; peak: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; spin: number; done: () => void } | null = null;
   private cineBars: HTMLElement | null = null;
   private tossGlow: THREE.Sprite | null = null;
+  /** 총 던지기 연출 중 캐릭터 몸짓: 폴짝(hop, 0..1 진행), 몸 돌리기 목표 */
+  private tossHop = -1;
+  private tossYaw: number | null = null;
 
   /** 던진 총: from → peak(위) → to 포물선, 빙글빙글 + 빛 */
   private updateToss(dt: number): void {
@@ -458,6 +480,7 @@ export class GameApp {
     // 사격 시점은 늘 협곡 가운데: 가운데에 서서 기지 쪽(카메라)을 봄
     this.pos.set(0, 0, -8.6);
     this.yaw = Math.PI;
+    this.tossYaw = null;
     this.avatar.setGunVisible(true);
     const p = this.pos;
     const chest = new THREE.Vector3(p.x, 0.8, p.z);
@@ -475,18 +498,23 @@ export class GameApp {
       grd.addColorStop(0, 'rgba(255,255,220,1)'); grd.addColorStop(0.4, 'rgba(160,255,200,.6)'); grd.addColorStop(1, 'rgba(160,255,200,0)');
       g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
       const tex = new THREE.CanvasTexture(c);
-      this.tossGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      // 깊이 검사 끔: 하늘로 오른 총 빛이 문틀·기둥에 걸려 잘려 보였음
+      this.tossGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+      this.tossGlow.renderOrder = 8;
       this.tossGlow.scale.setScalar(1.6);
     }
     this.stage.scene.add(this.tossGlow);
     this.avatar.setGunVisible(false);
+    // 던지며 폴짝
+    this.tossHop = 0;
+    this.kick = 1;
     const hand = new THREE.Vector3(p.x - 0.25, 0.75, p.z - 0.2);
     const top = new THREE.Vector3(p.x - 0.1, 7.5, p.z + 0.4);
     // 올라가는 동안 카메라가 총을 따라 위를 봄
     void this.director.move({ pos: new THREE.Vector3(p.x + 0.9, 0.7, p.z - 3.2), look: top, fov: 56 }, 0.75, { hold: true });
     await this.throwGun(gun, hand, new THREE.Vector3(p.x - 0.15, 6.0, p.z + 0.2), top, 0.75, 1.5);
-    // 3) 꼭대기에서 잠깐 빙글 → 옆 구도로 바뀌고 캐릭터가 사격장 쪽으로 돌아서 받음
-    this.yaw = 0;
+    // 3) 꼭대기에서 잠깐 빙글 → 옆 구도로 바뀌고 캐릭터가 사격장 쪽으로 (부드럽게) 돌아서 받음
+    this.tossYaw = 0;
     const catchAt = new THREE.Vector3(p.x - 0.3, 0.85, p.z + 0.35);
     void this.director.move({ pos: new THREE.Vector3(p.x - 2.6, 1.0, p.z + 0.8), look: new THREE.Vector3(p.x, 0.75, p.z + 0.4), fov: 48 }, 0.35, { hold: true });
     await this.throwGun(gun, top, new THREE.Vector3(p.x - 0.2, 4.0, p.z + 0.4), catchAt, 0.55, 1.2);
@@ -495,9 +523,15 @@ export class GameApp {
     this.tossGlow.removeFromParent();
     this.avatar.setGunVisible(true);
     this.director.kick(1.2);
-    this.fx.fire(catchAt, catchAt, { shardColor: '#c8ffd8', flashSize: 0.6 });
+    // 받으며 폴짝 + 총구 반짝 (회색 조각 없이)
+    this.tossHop = 0;
+    this.kick = 1;
+    this.fx.fire(catchAt, catchAt, { flashSize: 0.8 });
     await new Promise((r) => setTimeout(r, 500));
-    // 4) 눈높이로 들어가며 사냥터 쪽 (1인칭)
+    this.yaw = 0;
+    this.tossYaw = null;
+    // 4) 눈높이로 들어가며 사냥터 쪽 (1인칭). 가는 길에 절벽 벽 속을 지나가서, 반쯤부터 하얗게 덮음
+    window.setTimeout(() => void this.director.fade(true, '#ffffff', 220), 280);
     await this.director.move({ pos: eye, look: lookAhead, fov: 70 }, 0.55);
     bars.classList.remove('on');
   }

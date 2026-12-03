@@ -110,7 +110,8 @@ export class Hud {
     this.hotbar.append(s1, this.hotAnimal);
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
-    this.panels = [top, side, right, stats, this.hint];
+    // 연출 중 숨길 것: LUCKY 배지도 (총 던지기 장면에 떠 있었음)
+    this.panels = [top, side, right, stats, this.hint, this.lucky];
     this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
