@@ -26,6 +26,9 @@ export class Api {
   clockOffset = 0;
   private caller: Caller | null = null;
 
+  /** 내 계정 (로컬 모드는 LocalServer와 같은 'local') */
+  get account(): string { return this.mode === 'server' ? this.net.account : 'local'; }
+
   async init(): Promise<void> {
     const net = this.net;
     // 개발 서버에서 ?local 이면 서버 대신 브라우저 안 로컬 서버 (새 서버 코드를 푸시 전에 확인할 때)

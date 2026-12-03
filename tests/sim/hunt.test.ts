@@ -75,9 +75,15 @@ test('checkShot rejects cooldown', () => {
   const t = 5_000, a = target(t);
   assert.deepEqual(checkShot(sess({ lastShotAt: T0 + t - 300 }), a.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'cooldown' });
 });
-test('checkShot rejects time skew > 1500ms', () => {
+test('checkShot still accepts a visible animal when the device clock is off', () => {
   const t = 5_000, a = target(t);
-  assert.deepEqual(checkShot(sess(), a.fid, T0 + t, T0 + t + 1600, 1e9), { ok: false, reason: 'time' });
+  // 기기 시계가 몇 초 어긋나도 같은 20초 구간이면 잡힘
+  assert.ok(checkShot(sess(), a.fid, T0 + t - 4000, T0 + t, 1e9).ok);
+  assert.ok(checkShot(sess(), a.fid, T0 + t + 9000, T0 + t, 1e9).ok);
+});
+test('checkShot accepts an old client that sends time since entering', () => {
+  const t = 5_000, a = target(t);
+  assert.ok(checkShot(sess(), a.fid, t, T0 + t, 1e9).ok);
 });
 test('checkShot rejects out of range', () => {
   const t = 5_000;
@@ -86,9 +92,9 @@ test('checkShot rejects out of range', () => {
   const r = checkShot(sess(), far.fid, T0 + t, T0 + t, -1);
   assert.deepEqual(r, { ok: false, reason: 'range' });
 });
-test('checkShot rejects animal from another epoch', () => {
+test('checkShot rejects an animal from long ago (3+ epochs)', () => {
   const old = fieldAt(42, 1, T0 + 1000)[0]!;
-  const t = EPOCH_MS + 1000;
+  const t = EPOCH_MS * 3 + 1000;
   assert.deepEqual(checkShot(sess(), old.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
 });
 test('checkShot rejects expired session', () => {

@@ -10,7 +10,7 @@ import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
 import { RARITY_COLOR } from './rarity';
 import { glowTexture } from './ShotFx';
 import { maxShotDistance, newHunter } from '../sim/econ.ts';
-import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, fieldSlot, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
+import { FIELD_HALF_WIDTH, fieldAtInto, fieldSlot, playerFieldSeed, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
 import { formatNum } from '../sim/format.ts';
 import { BrickBatch } from '../world/kit';
@@ -153,7 +153,7 @@ export class RangeScene {
   private mark = 0;
   /** 기지에서 보이는 미리보기 동물 시드 (하루마다 바뀜, 서버 판정과 무관한 보기용) */
   /** 기지 미리보기 = 서버 사격장과 같은 오늘의 공용 시드 */
-  private get previewSeed(): number { return fieldSeed(Date.now() + this.app.api.clockOffset); }
+  private get previewSeed(): number { return playerFieldSeed(Date.now() + this.app.api.clockOffset, this.app.api.account); }
   private shownSeed = -1;
   /** 이번 세션에 잡은 개체 (화면에서 뺌, 서버도 거부) */
   private readonly caught = new Set<string>();

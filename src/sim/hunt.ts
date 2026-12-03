@@ -30,6 +30,10 @@ export const FIELD_HALF_WIDTH = 16;
 export function fieldSeed(now: number): number {
   return hashSeed('field', worldPhase(now).period);
 }
+/** 내 사격장 배치: 유저마다 다름 (사용자 2026-12-03 "몬스터는 각자 보는 게 다 다르게"). 목장(울타리) 동물은 서버 공유 그대로 */
+export function playerFieldSeed(now: number, account: string): number {
+  return hashSeed(fieldSeed(now), account);
+}
 
 /**
  * 동물 자리 번호 (지역-자리). fid = 지역-자리-epoch. 잡은 자리는 그날(시드) 밤이 지날 때까지 비워 둠 (사용자 2026-12-03 "밤까지 비워").
@@ -176,11 +180,18 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   const elapsed = nowServer - sess.t0;
   if (elapsed < 0 || elapsed > SESSION_TTL_MS || !Number.isFinite(tClient)) return { ok: false, reason: 'session' };
   if (nowServer - sess.lastShotAt < SHOT_COOLDOWN_MS) return { ok: false, reason: 'cooldown' };
-  // tClient = 서버 절대 시각(ms). 예전엔 입장 후 경과 시간이라 다시 들어올 때마다 같은 동물이 같은 자리에 다시 나왔음 (사용자 2026-12-03)
-  if (Math.abs(nowServer - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
-  const animal = fieldAt(sess.seed, sess.maxZone, tClient, sess.reach ?? Infinity).find((a) => a.fid === fid);
+  // 화면에 보인 동물이면 잡히게, 시계 차이로 거절하지 않음 (사용자 2026-12-03 "총알은 나가는데 안 죽는다"):
+  // tClient = 서버 절대 시각(ms). 옛 클라(입장 후 경과 시간)도 받아 줌. 기기 시계가 많이 어긋났으면 서버 시각으로 판정.
+  let t = tClient < 1e12 ? sess.t0 + tClient : tClient;
+  if (Math.abs(nowServer - t) > SHOT_T_SLACK_MS) t = nowServer;
+  // 쏜 개체의 20초 구간 안으로 맞춤 (구간이 바뀌는 순간에 쏜 발도 그 개체로 판정). 너무 옛 개체만 거절
+  const ep = Number(fid.slice(fid.lastIndexOf('-') + 1));
+  if (!Number.isInteger(ep) || Math.abs(ep * EPOCH_MS - t) > EPOCH_MS * 2) return { ok: false, reason: 'gone' };
+  t = Math.min(Math.max(t, ep * EPOCH_MS), ep * EPOCH_MS + EPOCH_MS - 1);
+  const animal = fieldAt(sess.seed, sess.maxZone, t, sess.reach ?? Infinity).find((a) => a.fid === fid);
   if (!animal || sess.killed?.some((f) => fieldSlot(f) === fieldSlot(fid))) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
-  if (distance > maxShotDistance(range)) return { ok: false, reason: 'range' };
+  // 판정 시각이 조금 달라 동물이 움직였을 수 있어 3% 여유 (클라는 사거리 98% 안만 고름)
+  if (distance > maxShotDistance(range) * 1.03) return { ok: false, reason: 'range' };
   return { ok: true, animal, distance };
 }
