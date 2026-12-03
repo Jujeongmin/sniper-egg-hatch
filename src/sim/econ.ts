@@ -30,6 +30,14 @@ export function incomePerSec(s: GameState): number {
   return sum * (1 + zoneBonus(s)) * rebirthMult(s);
 }
 
+/**
+ * 첫 포획 전 유저: 밤에도 사격장이 열림 (사용자 2026-12-02). 처음 들어왔는데 마침 밤이면 40초 동안 할 게 없던 것.
+ * 잡은 적이 한 번도 없으면(도감·울타리·가방 모두 비어 있음) 첫 포획까지만.
+ */
+export function newHunter(s: GameState): boolean {
+  return Object.keys(s.dex).length === 0 && s.pen.length === 0 && (s.backpack?.length ?? 0) === 0 && !s.pending;
+}
+
 /** 환생 배율: 1회마다 수익·훈련 사거리 영구 +50% */
 export const REBIRTH_BONUS = 0.5;
 export function rebirthMult(s: GameState): number {

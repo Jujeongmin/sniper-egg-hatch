@@ -9,7 +9,7 @@ import type { SessionInfo, ShootOk } from '../net/Api';
 import { animalById, GUNS, RARITY_ORDER, ZONES } from '../sim/content.ts';
 import { RARITY_COLOR } from './rarity';
 import { glowTexture } from './ShotFx';
-import { maxShotDistance } from '../sim/econ.ts';
+import { maxShotDistance, newHunter } from '../sim/econ.ts';
 import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
 import { BrickBatch } from '../world/kit';
@@ -718,7 +718,7 @@ export class RangeScene {
   update(dt: number): void {
     // 사격장 안에서 밤이 되면 바로 나감: 들어오는 연출(총 던지기) 중에 밤이 되면 clock.onNight이 나가기를 못 불러
     // 밤에 사격장에 남은 채로 쏴도 서버가 거절해 아무것도 안 되던 버그 (사용자 2026-12-02)
-    if (this.app.place === 'range' && this.session && !this.exiting && !this.busy && worldPhase(Date.now() + this.app.api.clockOffset).night) {
+    if (this.app.place === 'range' && this.session && !this.exiting && !this.busy && worldPhase(Date.now() + this.app.api.clockOffset).night && !newHunter(this.app.state)) {
       this.app.hud.showBanner(t('world.closed'), 2600);
       void this.exit();
     }

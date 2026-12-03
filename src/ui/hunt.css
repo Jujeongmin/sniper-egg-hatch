@@ -438,6 +438,13 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 
 /* LUCKY SNIPE 배지 (참고작: 오른쪽 위 보라 띠 + 클로버 + 숫자 + DETAILS) */
 .h-lucky { position: absolute; right: 1.2vw; top: 18.5vh; display: flex; align-items: center; gap: .8vh; background: linear-gradient(180deg, #a06bff, #6b2fd4); border: .35vh solid #2b1a55; border-radius: 1.6vh; padding: .5vh 1vh .5vh .4vh; box-shadow: 0 .5vh 0 rgba(0,0,0,.3); }
+.h-goal { position: absolute; right: 1.2vw; top: 27vh; width: 22vh; max-width: 42vw; background: rgba(27,32,54,.82); border: .3vh solid #2b3a67; border-radius: 1.4vh; padding: .7vh 1.1vh .8vh; pointer-events: none; }
+.h-goal-h { font-size: 1.6vh; color: #ffd34d; }
+.h-goal-t { font-size: 2.1vh; line-height: 1.15; margin: .2vh 0 .6vh; }
+.h-goal-bar { height: .9vh; border-radius: .5vh; background: rgba(255,255,255,.18); overflow: hidden; }
+.h-goal-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7ef06a, #3cc84a); border-radius: .5vh; }
+.h-goal-n { font-size: 1.5vh; margin-top: .3vh; text-align: right; color: #c9d2ea; }
+.h-goal.done { border-color: #ffd34d; animation: reb-pulse 1.2s ease-in-out infinite; }
 .h-lucky-ico { font-size: 4vh; line-height: 1; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }
 .h-lucky-t { display: flex; flex-direction: column; align-items: center; }
 .h-lucky-t span { font-size: 1.9vh; color: #ffe27a; }

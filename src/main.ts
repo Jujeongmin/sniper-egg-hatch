@@ -29,7 +29,7 @@ import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
 import { gunIcons } from './ui/gunIcons';
 import { formatNum } from './sim/format.ts';
-import { slotIncome } from './sim/econ.ts';
+import { newHunter, slotIncome } from './sim/econ.ts';
 import { loadCharacter } from './assets/loadAssets';
 import { HuntAvatar } from './player/HuntAvatar';
 import { makeGun } from './models/brickModel';
@@ -107,11 +107,20 @@ async function boot(): Promise<void> {
   const clock = new WorldClock(app);
   new FreeChest(app);
   new Tutorial(app);
-  clock.onNight = () => { app.base.setGateClosed(true); if (app.place === 'range') void range.exit(); app.hud.showBanner(t('world.closed'), 2600); };
+  // 첫 포획 전 유저는 밤에도 열림 (newHunter): 처음 들어왔는데 밤이라 아무것도 못 하던 것
+  const gateShut = (): boolean => clock.phase.night && !newHunter(app.state);
+  clock.onNight = () => {
+    if (newHunter(app.state)) return;
+    app.base.setGateClosed(true);
+    if (app.place === 'range') void range.exit();
+    app.hud.showBanner(t('world.closed'), 2600);
+  };
   clock.onDay = () => { app.base.setGateClosed(false); app.hud.showBanner(t('world.open'), 2600); };
-  app.base.setGateClosed(clock.phase.night, true);
+  app.base.setGateClosed(gateShut(), true);
+  // 밤에 첫 동물을 잡으면 그때 문이 닫힘
+  app.onState(() => { if (app.place === 'base' && gateShut() !== app.base.gateClosed) app.base.setGateClosed(gateShut()); });
   app.onGate = () => {
-    if (clock.phase.night) { app.hud.toast(t('world.nightGate')); return; }
+    if (gateShut()) { app.hud.toast(t('world.nightGate')); return; }
     if (!pending.openIfPending()) void range.enter();
   };
   pending.openIfPending();

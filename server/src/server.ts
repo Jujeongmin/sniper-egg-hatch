@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -218,7 +218,7 @@ export class Server {
     return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number; reach: number } } | Fail>((s, st, now) => {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
       // 밤에는 사격장이 닫힘 (참고작)
-      if (isNight(now)) return { out: { ok: false, reason: 'night', state: s } };
+      if (isNight(now) && !newHunter(s)) return { out: { ok: false, reason: 'night', state: s } };
       const id = `${$sender.account}:${now}`;
       // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
       const seed = fieldSeed(now);
@@ -248,7 +248,7 @@ export class Server {
       const ls = luckyStep(st.luckyLeft);
       const luck = diceLuck * (egg ? LUCK_EGG_MULT : 1) * (ls.lucky ? LUCKY_MULT : 1);
       const wp = worldPhase(now);
-      if (isNight(now)) return { out: { ok: false, reason: 'night', state: s } };
+      if (isNight(now) && !newHunter(s)) return { out: { ok: false, reason: 'night', state: s } };
       const roll = rollCatch(rng, c.animal.species, luck, wp.event === 'golden_sun');
       const quests = progressQuests(questBookFor(st.quests, $sender.account, now, maxZone(s)), roll.slot);
       let next = placeCatch(s, roll.slot);
