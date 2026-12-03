@@ -353,8 +353,8 @@ export class GameApp {
     }
     this.kick = Math.max(0, this.kick - dt * 8);
     if (this.carry) this.updateCarry(dt);
-    // 훈련 + 두 손 총: 책상 앞에서 견착 (참고작). 한 손 권총은 그대로
-    const wantShoulder = this.training && GUNS[this.state.gun]?.hands !== 1 ? 1 : 0;
+    // 훈련: 두 손 총은 책상 앞 견착 (참고작), 권총은 팔을 앞으로 뻗어 겨눔
+    const wantShoulder = this.training ? 1 : 0;
     this.shoulder += (wantShoulder - this.shoulder) * Math.min(1, dt * 6);
     this.avatar.update(dt, this.pos, this.yaw, this.velocity, this.kick * 0.05, null, this.shoulder);
     if (!directed) this.cam.update(dt, this.pos);

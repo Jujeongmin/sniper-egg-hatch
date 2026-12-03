@@ -229,7 +229,7 @@ export class HubPeers {
         const show = app.place !== 'range' && app.place !== 'reveal';
         v.avatar.root.visible = show;
         // 훈련 + 두 손 총이면 견착 (나와 같은 자세)
-        const want = training && GUNS[v.peer.info.gun]?.hands !== 1 ? 1 : 0;
+        const want = training ? 1 : 0;
         v.shoulder += (want - v.shoulder) * Math.min(1, dt * 6);
         v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05, null, v.shoulder);
         if (v.carry) {

@@ -26,12 +26,11 @@ const PIPS: Record<number, Array<[number, number]>> = {
   5: [[-P, P], [P, P], [0, 0], [-P, -P], [P, -P]],
   6: [[-P, P], [P, P], [-P, 0], [P, 0], [-P, -P], [P, -P]],
 };
-// 그 면이 카메라(+z)를 보게 하는 회전
+// 그 면이 위(+y)를 보게 하는 회전 (사용자 2026-12-03: 실제 주사위처럼 윗면 눈이 결과)
 const SHOW: Record<number, THREE.Euler> = {
-  1: new THREE.Euler(0, 0, 0), 6: new THREE.Euler(0, Math.PI, 0), 3: new THREE.Euler(0, -Math.PI / 2, 0),
-  4: new THREE.Euler(0, Math.PI / 2, 0), 2: new THREE.Euler(Math.PI / 2, 0, 0), 5: new THREE.Euler(-Math.PI / 2, 0, 0),
+  2: new THREE.Euler(0, 0, 0), 5: new THREE.Euler(Math.PI, 0, 0), 1: new THREE.Euler(-Math.PI / 2, 0, 0),
+  6: new THREE.Euler(Math.PI / 2, 0, 0), 3: new THREE.Euler(0, 0, Math.PI / 2), 4: new THREE.Euler(0, 0, -Math.PI / 2),
 };
-
 function buildDie(body: THREE.Material, pip: THREE.Material, pipGeo: THREE.BufferGeometry, boxGeo: THREE.BufferGeometry): THREE.Group {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(boxGeo, body));
@@ -71,8 +70,8 @@ export function diceIcons(): DiceIcons {
     const die = buildDie(mat, pipMat, pipGeo, boxGeo);
     const tilt = new THREE.Group();
     tilt.add(die);
-    // 윗면·오른쪽 면이 조금 보이게 기울임 (참고작 주사위처럼 입체)
-    tilt.rotation.set(0.42, -0.5, 0.05);
+    // 위에서 내려다봄: 결과가 있는 윗면이 크게, 옆면은 조금 (입체감)
+    tilt.rotation.set(0.85, -0.55, 0);
     scene.add(tilt);
     for (let v = 1; v <= 6; v++) {
       die.rotation.copy(SHOW[v]!);

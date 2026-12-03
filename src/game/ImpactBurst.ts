@@ -56,7 +56,7 @@ export class ImpactBurst {
     this.at.copy(at);
     this.t = 0;
     // 맞는 순간 카메라가 동물 2~3m 앞이라 작게 (예전 1.2+0.35t는 신화에서 화면을 다 덮음)
-    this.size = (0.42 + tier * 0.12) * scale;
+    this.size = (0.6 + tier * 0.12) * scale;
     this.dur = 0.55 + tier * 0.08;
     const mythic = tier >= 5;
     this.flash.material.color.copy(color).lerp(_c.set('#ffffff'), 0.55);

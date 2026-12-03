@@ -88,7 +88,7 @@ export const STRINGS = {
   'mut.silver': { ko: '은빛', en: 'Silver' },
   'mut.gold': { ko: '황금', en: 'Gold' },
   'reveal.luck': { ko: '행운 x{n}', en: 'Luck x{n}' },
-  'reveal.oneIn': { ko: '[1/{n}]', en: '[1 in {n}]' },
+  'reveal.oneIn': { ko: '{n}마리 중 1마리', en: '1 in {n} catches' },
   'reveal.continue': { ko: '클릭해서 계속', en: 'CLICK TO CONTINUE' },
   'reveal.income': { ko: '+{n}/초', en: '+{n}/s' },
   'shop.title': { ko: '총 상점', en: 'Gun Shop' },

@@ -1,5 +1,5 @@
 /* Dazepop Hunt HUD (Rush ui.css의 .btn·.pill·.sheet 위에) */
-.h-banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%) scale(.6); opacity: 0; background: #fffaf0; color: var(--ink); font-size: 26px; padding: 12px 26px; border-radius: 20px; box-shadow: 0 5px 0 rgba(43,58,103,.2); transition: transform .25s, opacity .25s; white-space: nowrap; }
+.h-banner { position: absolute; left: 50%; top: 31%; transform: translateX(-50%) scale(.6); opacity: 0; background: #fffaf0; color: var(--ink); font-size: 24px; padding: 12px 26px; border-radius: 20px; box-shadow: 0 5px 0 rgba(43,58,103,.2); transition: transform .25s, opacity .25s; max-width: 88vw; width: max-content; text-align: center; z-index: 6; pointer-events: none; }
 .h-banner.on { transform: translateX(-50%) scale(1); opacity: 1; }
 .h-toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(43,58,103,.85); color: #fff; padding: 8px 16px; border-radius: 14px; font-size: 16px; opacity: 0; transition: opacity .2s; white-space: nowrap; }
 .h-toast.on { opacity: 1; }

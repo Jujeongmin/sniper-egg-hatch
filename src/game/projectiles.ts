@@ -116,7 +116,7 @@ function build(id: string): THREE.Group {
   }
   // 탄두 둘레 빛
   if (sp.halo) {
-    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: sp.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: sp.halo, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
     h.scale.setScalar(0.42 + (sp.glow ?? 0) * 0.12);
     h.position.y = 0.12;
     g.add(h);

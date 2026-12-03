@@ -12,6 +12,7 @@ import { diceIcons } from '../ui/diceIcons';
 import * as THREE from 'three';
 
 const _white = new THREE.Color('#ffffff');
+const _toCam = new THREE.Vector3();
 import { t } from '../i18n/i18n';
 import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, paintEgg, paletteOf, bodyScale, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
@@ -102,6 +103,7 @@ export class Reveal {
   private holdAt: { at: THREE.Vector3; dir: THREE.Vector3 } | null = null;
   private shardT = -1;
   private eggShake = 0;
+  private eggTarget = 1;
   private handle: AnimalHandle | null = null;
   private spin = 0;
   private readonly at = new THREE.Vector3();
@@ -306,7 +308,7 @@ export class Reveal {
     this.show(this.slash, false);
     this.show(this.speed, false);
     // 2) 탄환 비행: 멈췄던 자리에서 다시 출발, 카메라가 뒤에 붙어 날아감. 지역 경계마다 지역 이름이 바뀜
-    const flightMs = Math.min(2600, 700 + r.distance * 1.4);
+    const flightMs = Math.min(1700, 600 + r.distance * 0.9);
     this.flight = { from: outAt, to: look.clone(), dir, t: 0, dur: flightMs / 1000, dist: r.distance, zone: -1, luck: 1, maxLuck: r.luck };
     this.cam = null;
     this.bullet.visible = true;
@@ -339,7 +341,7 @@ export class Reveal {
     this.flash.classList.remove('on');
     app.fx.boom();
     this.shakeT = 0.35 * (1 + this.tier * 0.25);
-    this.spawnRing(look, dir, 6 * (1 + this.tier * 0.15));
+    this.spawnRing(look, _toCam.subVectors(this.app.stage.camera.position, look).normalize(), 6 * (1 + this.tier * 0.15));
     // 맞는 순간 3D 폭발: 총 등급이 높을수록 크고 많게 (신화 무지개)
     this.hitFx.play(look, this.tier, this.tierColor, 1);
     this.show(this.zoneTag, false);
@@ -369,7 +371,12 @@ export class Reveal {
     this.rays.scale.setScalar(eggScale * 2.6);
     this.rays.position.copy(this.at).setY(this.at.y + eggScale * 0.45);
     this.rays.visible = true;
-    this.egg.scale.setScalar(eggScale);
+    // 큰 크기는 보통 크기 알로 시작해 흔들리다 단계마다 커짐 (참고작, 사용자 2026-12-03)
+    const steps = (['big', 'huge', 'colossal'] as const).slice(0, ['normal', 'big', 'huge', 'colossal'].indexOf(r.slot.size));
+    const eggAt = (sz: 'normal' | 'big' | 'huge' | 'colossal'): number => (eggScale * bodyScale(r.slot.animal, sz)) / sizeScale;
+    this.eggTarget = eggAt('normal');
+    this.egg.scale.setScalar(this.eggTarget);
+    this.rays.scale.setScalar(this.eggTarget * 2.6);
     this.egg.position.copy(this.at);
     this.egg.rotation.set(0, 0, 0);
     this.egg.visible = true;
@@ -387,9 +394,28 @@ export class Reveal {
       await wait(30);
     }
     setText(this.odds, t('reveal.oneIn', { n: r.oneIn.toLocaleString() }));
-    if (r.slot.size !== 'normal') { setText(this.size, t(`size.${r.slot.size}`)); this.show(this.size, true); }
     if (big) app.cam.shake(0.3);
-    await wait(500);
+    await wait(steps.length ? 250 : 500);
+    // 크기 단계: 점점 세게 흔들림 → 쾅 하고 커짐 (큰 → 거대 → 초거대)
+    for (let si = 0; si < steps.length; si++) {
+      const sz = steps[si]!;
+      const s0 = performance.now(), ms = 700 + si * 150;
+      while (performance.now() - s0 < ms) {
+        this.eggShake = 1 + ((performance.now() - s0) / ms) * (1.5 + si * 0.5);
+        await wait(30);
+      }
+      this.eggShake = 0.3;
+      this.eggTarget = eggAt(sz);
+      this.egg.scale.setScalar(this.eggTarget * 1.18);
+      this.rays.scale.setScalar(this.eggTarget * 2.6);
+      this.flash.classList.add('on');
+      requestAnimationFrame(() => this.flash.classList.remove('on'));
+      app.fx.boom();
+      app.cam.shake(0.15 + si * 0.1);
+      setText(this.size, t(`size.${sz}`));
+      this.size.classList.remove('on'); void this.size.offsetWidth; this.show(this.size, true);
+      await wait(si === steps.length - 1 ? 650 : 350);
+    }
     // 4) 터짐 + 등장
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
@@ -472,12 +498,15 @@ export class Reveal {
     this.bullet.position.lerpVectors(f.from, f.to, e);
     this.bullet.lookAt(f.to);
     this.bullet.rotateX(Math.PI / 2);
-    // 뒤에서 조금 옆·위 (총알과 비행운이 비스듬히 보이게)
-    cam.position.copy(this.bullet.position).addScaledVector(f.dir, -2.8);
-    cam.position.x += f.dir.z * 1.1;
-    cam.position.z -= f.dir.x * 1.1;
-    cam.position.y += 0.55;
-    cam.lookAt(this.bullet.position.x + f.dir.x * 6, this.bullet.position.y + f.dir.y * 6, this.bullet.position.z + f.dir.z * 6);
+    // 옆에서 나란히 따라감 (사용자 2026-12-03: 뒤에서 보면 꼬리가 카메라에 잘림 → 총알 옆모습 + 꼬리가 화면을 가로지르게)
+    const sx = f.dir.z, sz = -f.dir.x, sl = Math.hypot(sx, sz) || 1;
+    // 끝에서는 뒤·옆으로 물러나 맞는 동물 전체가 보이게 (카메라가 동물 몸속에 들어가지 않게)
+    const pull = THREE.MathUtils.smoothstep(k, 0.7, 1);
+    cam.position.copy(this.bullet.position).addScaledVector(f.dir, -0.5 - pull * 4);
+    cam.position.x += (sx / sl) * (2.4 + pull * 5);
+    cam.position.z += (sz / sl) * (2.4 + pull * 5);
+    cam.position.y += 0.3 + pull * 1.2;
+    cam.lookAt(this.bullet.position.x - f.dir.x * 0.4, this.bullet.position.y - f.dir.y * 0.4, this.bullet.position.z - f.dir.z * 0.4);
     // 속도감: 출발 때 넓게(FOV 84) 잡았다가 좁아지고, 화면이 살짝 기울며 흔들림
     cam.rotateZ(Math.sin(f.t * 5) * 0.05);
     const fov = 62 + 22 * (1 - k) ** 2;
@@ -490,10 +519,12 @@ export class Reveal {
       // 좋은 총일수록 고리가 자주·크게, 신화는 고리마다 무지개 색
       this.ringTimer = 0.16 - this.tier * 0.02;
       if (this.tier >= 5) { this.ringHue = (this.ringHue + 0.13) % 1; for (const r0 of this.rings) if (r0.t >= 1) r0.m.material.color.setHSL(this.ringHue, 1, 0.6); }
-      this.spawnRing(this.bullet.position, f.dir, 0.45 * (1 + this.tier * 0.22));
+      // 카메라가 옆이라 고리는 카메라를 보게 (진행 방향을 보면 옆에서 세로 줄로 잘려 보임)
+      _toCam.subVectors(cam.position, this.bullet.position).normalize();
+      this.spawnRing(this.bullet.position, _toCam, 0.45 * (1 + this.tier * 0.22));
     }
-    // 불꽃 알갱이: 흔한 총은 없음, 등급마다 늘어남
-    const rate = [0, 25, 50, 90, 140, 220][this.tier] ?? 0;
+    // 불꽃 알갱이: 흔한 총도 조금, 등급마다 늘어남
+    const rate = [14, 30, 50, 90, 140, 220][this.tier] ?? 0;
     this.sparkAcc += rate * dt;
     const n = Math.floor(this.sparkAcc);
     if (n > 0) {
@@ -559,6 +590,10 @@ export class Reveal {
       if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
     }
     if (this.rays.visible) this.rays.material.rotation += dt * 0.6;
+    if (this.egg.visible) {
+      const sc = this.egg.scale.x;
+      if (Math.abs(sc - this.eggTarget) > 1e-4) this.egg.scale.setScalar(sc + (this.eggTarget - sc) * Math.min(1, dt * 10));
+    }
     if (this.egg.visible && this.eggShake > 0) {
       // 점점 세게 흔들림 (좌우로 기울고 살짝 뜀)
       const k = this.eggShake, tt = performance.now() * 0.001;

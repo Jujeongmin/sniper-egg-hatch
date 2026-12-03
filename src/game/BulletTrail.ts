@@ -89,6 +89,7 @@ export class BulletTrail {
   private readonly sw: THREE.Vector3[] = [];
   private spin = 0;
   private width = 1;
+  private readonly from = new THREE.Vector3();
 
   constructor() {
     const brass = new THREE.MeshStandardMaterial({ color: '#e0b04a', metalness: 0.85, roughness: 0.28 });
@@ -115,6 +116,7 @@ export class BulletTrail {
 
   start(at: THREE.Vector3, color: THREE.Color, width: number): void {
     for (const h of this.hist) h.copy(at);
+    this.from.copy(at);
     this.body.mesh.material.uniforms.uColor.value.copy(color);
     this.swirl.mesh.material.uniforms.uColor.value.copy(color).lerp(new THREE.Color('#ffffff'), 0.4);
     this.width = width;
@@ -123,27 +125,28 @@ export class BulletTrail {
 
   /** 총알을 at·dir로 두고 꼬리를 따라 그림 */
   update(dt: number, at: THREE.Vector3, dir: THREE.Vector3, cam: THREE.Vector3): void {
-    for (let i = N - 1; i > 0; i--) this.hist[i]!.lerp(this.hist[i - 1]!, 0.55);
-    // 꼬리 시작 = 총알 뒤 0.22m (총알 모델과 겹쳐 깜빡이지 않게)
-    this.hist[0]!.copy(at).addScaledVector(dir, -0.22);
+    // 꼬리 = 총알 뒤 직선 위 고른 간격 (곧게 날아가므로). 예전 프레임 lerp는 총알이 빨라 첫 칸이 10m+ 벌어져 머리가 뚝 잘려 보였음 (사용자 2026-12-03)
+    const len = Math.min(5 + this.width * 1.5, at.distanceTo(this.from));
+    for (let i = 0; i < N; i++) this.hist[i]!.copy(at).addScaledVector(dir, -(0.2 + (len * i) / (N - 1)));
     this.bullet.position.copy(at);
     this.bullet.lookAt(at.x + dir.x, at.y + dir.y, at.z + dir.z);
     this.bullet.rotateX(Math.PI / 2);
     this.spin += dt * 30;
     this.bullet.rotateY(this.spin);
     const w = this.width;
-    this.body.set(this.hist, cam, (i) => (0.05 + 0.13 * w) * (1 - i / N) ** 0.6);
+    // 머리는 0에서 부드럽게 굵어짐 (뚝 끊긴 모서리 없게), 뒤로 가늘어짐
+    this.body.set(this.hist, cam, (i) => (0.05 + 0.04 * w) * Math.min(1, i / 4) ** 0.5 * (1 - i / N) ** 0.6);
     // 나선: 진행 방향에 수직인 두 축으로 원을 그리며 감음 (뒤로 갈수록 넓게)
     // 매 프레임 새 벡터를 만들지 않음 (메모리 체크리스트)
     const up = Math.abs(dir.y) > 0.9 ? _X : _Y;
     const u = _U.crossVectors(dir, up).normalize();
     const v = _V.crossVectors(dir, u).normalize();
     for (let i = 0; i < N; i++) {
-      const r = (0.12 + i * 0.012) * (0.8 + 0.4 * w);
+      const r = (0.1 + i * 0.006) * (0.8 + 0.25 * w);
       const ang = this.spin * 0.35 - i * 0.55;
       this.sw[i]!.copy(this.hist[i]!).addScaledVector(u, Math.cos(ang) * r).addScaledVector(v, Math.sin(ang) * r);
     }
-    this.swirl.set(this.sw, cam, (i) => 0.035 * (1 - i / N));
+    this.swirl.set(this.sw, cam, (i) => 0.035 * Math.min(1, i / 4) * (1 - i / N));
   }
 
   hide(): void {
