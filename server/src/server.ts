@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, slotIncome, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -14,9 +14,9 @@ import { worldPhase } from '../../src/sim/world.ts';
 import { claimQuestTier, LUCK_EGG_MULT, newQuestBook, progressQuests, questBookFor, rerollQuest, type QuestBook } from '../../src/sim/quests.ts';
 import { MUTATION_IDS, SIZE_IDS } from '../../src/sim/content.ts';
 import { newState, normalizeState, SHOT_IDS_MAX, type GameState, type PenSlot } from '../../src/sim/state.ts';
-import { HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
+import { encodePen, HUB_DEFAULTS, HUB_FIELDS, HUB_MAX_PLAYERS, HUB_TIMING, hubMoveOk, hubRoomId, hubWorldOf, isHubRoom, isHubWorld, pickSeat, sanitizeHubPacket, type HubPacket } from '../../src/net/shared/hub.ts';
 import { checkNickname } from '../../src/net/shared/nickFilter.ts';
-import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankTop, readBook, releaseNick, senderAccount, type HubMine, type RankBoard } from './hub.ts';
+import { bookKey, bookLock, BRAG_ONE_IN, capBySave, claimNick, editBook, ensureNick, hubActive, hubJoined, hubOf, hubPatch, hubSeats, NICK_CHANGE_MS, nickKey, pruneBook, rankCatch, rankGhosts, rankTop, readBook, releaseNick, senderAccount, type GhostRow, type HubMine, type RankBoard } from './hub.ts';
 
 type Fail = { ok: false; reason: string; state?: GameState };
 type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice: [number, number, number]; distance: number; lucky: boolean; luckyLeft: number; state: GameState };
@@ -48,6 +48,11 @@ const AD_STATUS_URL = 'https://ads-verifier.verse8.io/ads/status?requestId=';
 type FetchLike = (url: string) => Promise<{ status: number; json(): Promise<unknown> }>;
 const rt = globalThis as unknown as { fetch?: FetchLike; setTimeout?: (fn: () => void, ms: number) => unknown; __V8_LOCAL_ADS?: boolean; __V8_ALWAYS_DAY?: boolean };
 /** 밤 판정 (서버 테스트는 __V8_ALWAYS_DAY로 늘 낮: 실제 시계가 밤일 때 테스트가 흔들리지 않게) */
+/** 유령 기지에 보일 동물: 수익 높은 순 */
+function bestFirst(pen: readonly PenSlot[], fence: number): PenSlot[] {
+  return [...pen].sort((a, b) => slotIncome(b, fence) - slotIncome(a, fence));
+}
+
 function isNight(now: number): boolean {
   return rt.__V8_ALWAYS_DAY !== true && worldPhase(now).night;
 }
@@ -260,7 +265,9 @@ export class Server {
     });
     if (fresh && res.ok) {
       // 랭킹·희귀 자랑은 포획 뒤 따로 (실패해도 포획은 그대로)
-      try { await rankCatch($sender.account, nick, res.oneIn, incomePerSec(res.state)); } catch { /* 다음 포획 때 */ }
+      const cs = res.state;
+      const snap = { c: cs.char, d: encodePen(bestFirst(cs.pen, cs.fenceTier)), gun: cs.gun, f: cs.fenceTier, tt: cs.targetTier ?? 0 };
+      try { await rankCatch($sender.account, nick, res.oneIn, incomePerSec(res.state), snap); } catch { /* 다음 포획 때 */ }
       if (res.oneIn >= BRAG_ONE_IN && hubOf()) {
         const b = `${res.slot.animal}|${res.slot.size}|${res.slot.mutation}|${res.oneIn}|${Date.now()}`;
         try { await $room.updateMyState({ b }, { returnState: false }); } catch { /* 자랑 실패해도 포획은 그대로 */ }
@@ -495,6 +502,11 @@ export class Server {
     if (!res.ok) return res;
     if (hubOf()) await $room.updateMyState({ n: r.value }, { returnState: false });
     return { ok: true, nick: r.value };
+  }
+
+  /** 유령 기지: 최근 잡은 유저들의 목장 모습 (빈 자리 채우기) */
+  async hubGhosts(): Promise<{ ok: true; ghosts: GhostRow[] }> {
+    return { ok: true, ghosts: await rankGhosts(senderAccount()) };
   }
 
   async rankTop(): Promise<RankBoard> {

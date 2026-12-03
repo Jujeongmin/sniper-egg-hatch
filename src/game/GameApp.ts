@@ -19,6 +19,7 @@ import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
 import { HubPeers } from './HubPeers';
+import { GhostBases } from './GhostBases';
 import { RarityFx } from './RarityFx';
 import { HubClient } from '../net/HubClient';
 import { encodePen, type HubInfo } from '../net/shared/hub.ts';
@@ -52,6 +53,7 @@ export class GameApp {
   director!: CameraDirector;
   hub: HubClient | null = null;
   peers: HubPeers | null = null;
+  ghosts: GhostBases | null = null;
   fx!: ShotFx;
   /** 훈련 자리로 걸어가는 중 (도착하면 앉음) */
   private walkTo: THREE.Vector3 | null = null;
@@ -119,9 +121,9 @@ export class GameApp {
     // 멀티 허브: 서버 모드면 먼저 자리를 받아 내 자리 배치를 정함 (씬을 만들기 전, 최대 4초. 못 받으면 0번 자리로 시작하고 뒤에서 다시)
     if (this.api.mode === 'server') {
       this.hub = new HubClient(this.api.net, this.hubInfo(), {
-        onJoin: (p) => this.peers?.join(p),
-        onChange: (p) => this.peers?.change(p),
-        onLeave: (a) => this.peers?.leave(a),
+        onJoin: (p) => { this.ghosts?.release(p.seat); this.peers?.join(p); },
+        onChange: (p) => { this.ghosts?.release(p.seat); this.peers?.change(p); },
+        onLeave: (a) => { this.peers?.leave(a); this.ghosts?.fill(); },
         onBrag: (nick, b, mine) => this.showBrag(nick, b, mine),
         onSeat: (seat) => { if (this.base && seat !== BASE_LAYOUT_REF.myPlot) location.reload(); },
       });
@@ -159,6 +161,9 @@ export class GameApp {
     if (loaded.offlineGained >= 1) this.hud.notify({ icon: 'coin', title: t('idle.title'), body: t('hud.offline', { n: formatNum(loaded.offlineGained) }), ms: 6000 });
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
+    // 빈 자리는 유령 기지로 (최근 유저들의 목장)
+    this.ghosts = new GhostBases(this);
+    void this.ghosts.start();
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
     // 총알 모양 = 든 총 등급
@@ -257,6 +262,7 @@ export class GameApp {
   private frame(dt: number): void {
     AnimalCrowd.tick(dt);
     this.peers?.update(dt);
+    this.ghosts?.update();
     if (this.hub) {
       this.hub.setInfo({ s: this.hubInfo().s });
       this.hub.update(performance.now(), this.pos.x, this.pos.z, this.yaw, this.velocity.x, this.velocity.z);
@@ -672,6 +678,11 @@ export class GameApp {
     // 카메라는 길 쪽(캐릭터 뒤)에서 울타리를 봄 (snapTo yaw = 캐릭터→카메라 방향)
     this.cam.snapTo(Math.atan2(toward, 0));
     return { x: this.pos.x - toward * 1.1, z: this.pos.z + 1.2 };
+  }
+
+  /** 내 기지 자리 번호 */
+  mySeat(): number {
+    return BASE_LAYOUT_REF.myPlot;
   }
 
   returnToBase(): void {

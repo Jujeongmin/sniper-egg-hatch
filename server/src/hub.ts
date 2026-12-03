@@ -159,17 +159,41 @@ export const RANK_COLLECTION = 'ask_rank';
 export type RankRow = { nick: string; v: number };
 export type RankBoard = { caught: RankRow[]; best: RankRow[]; income: RankRow[] };
 
-/** 포획 하나 반영: 잡은 수 +1, 가장 희귀한 확률(1/N의 N) 최대값, 초당 수익 */
-export async function rankCatch(account: string, nick: string, oneIn: number, income: number): Promise<void> {
+/** 유령 기지용 목장 모습 (허브 정보와 같은 짧은 키) */
+export type GhostSnap = { c: string; d: string; gun: number; f: number; tt: number };
+
+/** 포획 하나 반영: 잡은 수 +1, 가장 희귀한 확률(1/N의 N) 최대값, 초당 수익 + 유령 기지용 목장 모습과 시각 */
+export async function rankCatch(account: string, nick: string, oneIn: number, income: number, snap?: GhostSnap): Promise<void> {
   const found = await $global.getCollectionItems(RANK_COLLECTION, { filters: [{ field: 'acc', operator: '==', value: account }], limit: 1 });
   const row = found[0];
+  const look = snap ? { ...snap, t: Date.now() } : {};
   if (row) {
     await $global.updateCollectionItem(RANK_COLLECTION, {
-      __id: row.__id, nick, caught: (Number(row.caught) || 0) + 1, best: Math.max(Number(row.best) || 0, oneIn), income,
+      __id: row.__id, nick, caught: (Number(row.caught) || 0) + 1, best: Math.max(Number(row.best) || 0, oneIn), income, ...look,
     });
   } else {
-    await $global.addCollectionItem(RANK_COLLECTION, { acc: account, nick, caught: 1, best: oneIn, income });
+    await $global.addCollectionItem(RANK_COLLECTION, { acc: account, nick, caught: 1, best: oneIn, income, ...look });
   }
+}
+
+export type GhostRow = { nick: string; c: string; d: string; gun: number; f: number; tt: number; pw: number };
+
+/**
+ * 유령 기지 (사용자 2026-12-03): 빈 자리를 최근에 잡은 유저들의 목장으로 채움. 계정 ID는 보내지 않음.
+ * 칸마다 다시 검사 (잘못된 칸이 있는 줄은 버림).
+ */
+export async function rankGhosts(except: string, max = 7): Promise<GhostRow[]> {
+  const rows = await $global.getCollectionItems(RANK_COLLECTION, { orderBy: [{ field: 't', direction: 'desc' }], limit: 30 });
+  const out: GhostRow[] = [];
+  for (const r of rows as Array<Record<string, unknown>>) {
+    if (out.length >= max) break;
+    if (r.acc === except || typeof r.nick !== 'string' || !r.nick) continue;
+    const c = sanitizeHubField('c', r.c), d = sanitizeHubField('d', r.d), gun = sanitizeHubField('gun', r.gun);
+    const f = sanitizeHubField('f', r.f), tt = sanitizeHubField('tt', r.tt), pw = sanitizeHubField('pw', Number(r.income) || 0);
+    if (c === undefined || d === undefined || d === '' || gun === undefined || f === undefined || tt === undefined || pw === undefined) continue;
+    out.push({ nick: r.nick, c: c as string, d: d as string, gun: gun as number, f: f as number, tt: tt as number, pw: pw as number });
+  }
+  return out;
 }
 
 export async function rankTop(): Promise<RankBoard> {

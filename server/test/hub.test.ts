@@ -143,3 +143,24 @@ describe('brag and ranking', () => {
     expect(top.best.length >= 1).toBe(true);
   });
 });
+
+describe('ghost bases', () => {
+  test('a catch leaves a ghost for others, not for yourself', async (server) => {
+    await $global.updateUserState('ghosty', { save: { v: 1, lastSeen: Date.now(), range: 1e9, char: 'pink' } });
+    server.connect({ account: 'ghosty', roomId: '__no_room__' });
+    await server.nickSet('유령님');
+    const e = await server.rangeEnter();
+    const t = Date.now() - e.session.t0;
+    const a = fieldAt(e.session.seed, e.session.maxZone, t, e.session.reach)[0];
+    expect((await server.shoot('gh-1', a.fid, t)).ok).toBe(true);
+    const mine = await server.hubGhosts();
+    expect(mine.ghosts.some((g: any) => g.nick === '유령님')).toBe(false);
+    server.connect({ account: 'viewer', roomId: '__no_room__' });
+    const r = await server.hubGhosts();
+    const g = r.ghosts.find((x: any) => x.nick === '유령님');
+    expect(!!g).toBe(true);
+    expect(g.c).toBe('pink');
+    expect(g.d.length > 0).toBe(true);
+    expect(g.acc).toBe(undefined);
+  });
+});

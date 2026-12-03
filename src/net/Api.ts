@@ -92,6 +92,7 @@ export class Api {
   sellBag(index: number) { return this.call<StateReply>('sellBag', index); }
   sellAllBag() { return this.call<StateReply>('sellAllBag'); }
   resolvePending(action: PendingAction) { return this.call<StateReply>('resolvePending', action); }
+  hubGhosts() { return this.call<{ ok: boolean; ghosts?: Array<{ nick: string; c: string; d: string; gun: number; f: number; tt: number; pw: number }> }>('hubGhosts'); }
   rankTop() { return this.call<{ caught: Array<{ nick: string; v: number }>; best: Array<{ nick: string; v: number }>; income: Array<{ nick: string; v: number }> }>('rankTop'); }
   nickGet() { return this.call<{ ok: boolean; nick: string | null }>('nickGet', lang); }
   nickSet(nick: string) { return this.call<{ ok: boolean; nick?: string; reason?: string; retryMs?: number }>('nickSet', nick); }
