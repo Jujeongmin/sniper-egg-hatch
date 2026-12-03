@@ -688,9 +688,12 @@ export class GameApp {
     // 오른쪽 어깨 너머 (총 든 오른손 쪽): 뒤 2.4m, 오른쪽 1.0m, 높이 1.5m (머리가 커서 위에서 보면 총을 가림) → 내 총·책상·표적이 한 화면에
     // (사용자 2026-12-03 "몸에 가려 총이 안 보임": 예전엔 왼쪽 0.8m라 몸이 총을 가렸음)
     const sideX = d.dz, sideZ = -d.dx;
+    // 두 손 총은 뺨 옆(머리 바로 뒤)에 있어 권총 자리에선 머리에 가림 → 더 옆·조금 낮게 (사용자 2026-12-03 "내 총이 보여야")
+    const two = GUNS[this.state.gun]?.hands === 2;
+    const side = two ? 1.8 : 1.0, camY = two ? 1.3 : 1.5, lookSide = two ? -0.75 : -0.3;
     void this.director.move({
-      pos: new THREE.Vector3(seat.x + d.dx * 2.4 + sideX * 1.0, 1.5, seat.z + d.dz * 2.4 + sideZ * 1.0),
-      look: new THREE.Vector3(seat.x - d.dx * 4 - sideX * 0.3, 0.95, seat.z - d.dz * 4 - sideZ * 0.3),
+      pos: new THREE.Vector3(seat.x + d.dx * 2.4 + sideX * side, camY, seat.z + d.dz * 2.4 + sideZ * side),
+      look: new THREE.Vector3(seat.x - d.dx * 4 + sideX * lookSide, 0.95, seat.z - d.dz * 4 + sideZ * lookSide),
       fov: 62,
     }, 0.9, { hold: true });
     this.controls.setJoystickEnabled(false);
