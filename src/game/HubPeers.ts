@@ -207,7 +207,10 @@ export class HubPeers {
         }
         if (v.robot && v.shake > 0) { v.shake = Math.max(0, v.shake - dt * 3); v.robot.rotation.x = -Math.sin(v.shake * Math.PI) * 0.25 * v.shake; }
       }
-      if (v.avatar) v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05);
+      if (v.avatar) {
+        v.avatar.root.visible = app.place !== 'range' && app.place !== 'reveal';
+        v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05);
+      }
       // 울타리 동물 (내 PenView와 같은 어슬렁)
       for (const a of v.pen) {
         if (a.pause > 0) {

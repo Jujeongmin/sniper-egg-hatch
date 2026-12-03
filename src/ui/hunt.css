@@ -426,7 +426,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 
 /* 총알 비행 속도선: 가장자리에서 가운데로 모이는 흰 줄 (가운데는 비움) */
 .rv-radial { position: absolute; inset: -20%; pointer-events: none; opacity: 0; transition: opacity .15s;
-  background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.55) 0 .6deg, transparent .6deg 7deg);
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rv-tint, #fff) 70%, transparent) 0 .6deg, transparent .6deg 7deg);
   -webkit-mask: radial-gradient(circle, transparent 0 32%, #000 62%); mask: radial-gradient(circle, transparent 0 32%, #000 62%);
   animation: rv-radial-spin 1.2s linear infinite; }
 .rv-radial.on { opacity: .8; }

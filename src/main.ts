@@ -205,7 +205,11 @@ async function spawnKeepers(app: GameApp): Promise<void> {
       app.base.root.add(av.root);
       const pos = new THREE.Vector3(sp.x, 0, sp.z);
       const still = new THREE.Vector3();
-      app.stage.onFrame((dt) => { if (app.place === 'base') av.update(dt, pos, sp.yaw, still); });
+      app.stage.onFrame((dt) => {
+        // 사격장·포획 연출 중엔 숨김: 사격장 바로 위가 기지라 주사위 장면 카메라에 NPC가 크게 걸렸음
+        av.root.visible = app.place !== 'range' && app.place !== 'reveal';
+        if (app.place === 'base') av.update(dt, pos, sp.yaw, still);
+      });
       if ('label' in sp) addNpcLabel(app, pos);
     } catch { /* 주인 없이 */ }
   }

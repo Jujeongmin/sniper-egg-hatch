@@ -1,5 +1,6 @@
 import { PROJECTILE_COLORS, TRAIL_COLORS } from './projectiles';
 import { BulletTrail } from './BulletTrail';
+import { FlightSparks } from './FlightSparks';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
 /**
@@ -8,10 +9,12 @@ import { diceIcons } from '../ui/diceIcons';
  * 결과는 이미 서버에 저장된 뒤 (연출 중 새로고침해도 울타리에 있음). 메시·재질은 처음 한 번 만들고 재사용.
  */
 import * as THREE from 'three';
+
+const _white = new THREE.Color('#ffffff');
 import { t } from '../i18n/i18n';
 import { AnimalCrowd, ANIMAL_WORLD_SCALE, makeEgg, paintEgg, paletteOf, bodyScale, type AnimalHandle } from '../models/brickModel';
 import type { ShootOk } from '../net/Api';
-import { animalById, ZONES } from '../sim/content.ts';
+import { animalById, RARITY_ORDER, ZONES, type Rarity } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
 import type { FieldAnimal } from '../sim/hunt.ts';
 import { formatNum } from '../sim/format.ts';
@@ -82,6 +85,12 @@ export class Reveal {
   /** 충격파 고리 6개 */
   private readonly rings: Array<{ m: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; t: number }> = [];
   private ringTimer = 0;
+  /** 총 등급 이펙트 (0 흔함 … 5 신화): 비행 불꽃·고리·맞는 순간 크기 */
+  private readonly sparks: FlightSparks;
+  private tier = 0;
+  private sparkAcc = 0;
+  private readonly tierColor = new THREE.Color();
+  private ringHue = 0;
   private shakeT = 0;
   private readonly radial: HTMLElement;
   /** 진짜 총알 모델 + 비행운·소용돌이 */
@@ -171,6 +180,7 @@ export class Reveal {
       this.rings.push({ m, t: 1 });
     }
     app.stage.scene.add(this.shot.group);
+    this.sparks = new FlightSparks(app.stage.scene);
     // 비행 중 화면 가장자리에서 가운데로 모이는 속도선 (CSS)
     this.radial = el('div', 'rv-radial');
     this.ui.append(this.radial);
@@ -215,7 +225,9 @@ export class Reveal {
     // 조준하는 모습을 잠깐 보여 주고 → 쏨 (총구 불꽃 + 반동). 화면 전체를 하얗게 덮지 않음 (캐릭터가 가려졌음)
     await wait(350);
     app.avatar.getMuzzle(_mz);
-    app.fx.fire(_mz, _mz.clone().addScaledVector(dir, 5), { flashSize: 1.4 });
+    // 총 등급: 좋을수록 총구 불꽃·흔들림이 큼 (사용자 2026-12-03 "좋은 총일수록 우와")
+    this.tier = Math.max(0, RARITY_ORDER.indexOf(app.fx.tier as Rarity));
+    app.fx.fire(_mz, _mz.clone().addScaledVector(dir, 5), { flashSize: 1.4 * (1 + this.tier * 0.3) });
     app.kick = 1;
     app.director.kick(0.6);
     await wait(550);
@@ -304,7 +316,12 @@ export class Reveal {
     // 날아가는 동안: 맞을 동물만 멈춘 채 보이고 나머지는 숨김 (사용자 2026-12-03). 맞은 뒤 다 켬
     setField?.('target');
     for (const r0 of this.rings) r0.m.material.color.copy(tc);
+    this.tierColor.copy(tc);
+    this.sparkAcc = 0;
+    this.sparks.setSize(0.16 + this.tier * 0.05);
     this.ringTimer = 0;
+    // 희귀 이상: 속도선이 총 색으로 물듦
+    this.radial.style.setProperty('--rv-tint', this.tier >= 2 ? `#${tc.getHexString()}` : '#ffffff');
     this.radial.classList.add('on');
     app.fx.whoosh(flightMs / 1000 + 0.2);
     await wait(flightMs + 60);
@@ -317,14 +334,20 @@ export class Reveal {
     await wait(110);
     this.flash.classList.remove('on');
     app.fx.boom();
-    this.shakeT = 0.35;
-    this.spawnRing(look, dir, 6);
+    this.shakeT = 0.35 * (1 + this.tier * 0.25);
+    this.spawnRing(look, dir, 6 * (1 + this.tier * 0.15));
+    // 좋은 총: 맞는 순간 고리가 겹겹이 + 불꽃이 사방으로
+    for (let i = 1; i <= Math.floor(this.tier / 1.5); i++) window.setTimeout(() => this.spawnRing(look, dir, 6 * (1 + i * 0.5)), i * 70);
+    if (this.tier >= 1) {
+      const tc = this.tierColor, mythic = this.tier >= 5;
+      this.sparks.emit(look, dir, 20 + this.tier * 25, 4 + this.tier * 2, (c) => { if (mythic) c.setHSL(Math.random(), 1, 0.65); else c.copy(tc).lerp(_white, Math.random() * 0.6); });
+    }
     this.show(this.zoneTag, false);
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
     // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
     onHit?.();
     setField?.('all');
-    this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 });
+    this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 * (1 + this.tier * 0.3) });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
     // 참고작: 알이 화면 가운데에 크게 (화면 높이의 절반쯤). 알 높이 H에 맞춰 거리·높이를 정함 (fov 62 기준 거리 ≈ 2.7H, 위에 1/N 글자 자리)
@@ -463,7 +486,24 @@ export class Reveal {
     this.shot.update(dt, this.bullet.position, f.dir, cam.position);
     // 충격파 고리: 0.12초마다 하나
     this.ringTimer -= dt;
-    if (this.ringTimer <= 0) { this.ringTimer = 0.12; this.spawnRing(this.bullet.position, f.dir, 0.45); }
+    if (this.ringTimer <= 0) {
+      // 좋은 총일수록 고리가 자주·크게, 신화는 고리마다 무지개 색
+      this.ringTimer = 0.16 - this.tier * 0.02;
+      if (this.tier >= 5) { this.ringHue = (this.ringHue + 0.13) % 1; for (const r0 of this.rings) if (r0.t >= 1) r0.m.material.color.setHSL(this.ringHue, 1, 0.6); }
+      this.spawnRing(this.bullet.position, f.dir, 0.45 * (1 + this.tier * 0.22));
+    }
+    // 불꽃 알갱이: 흔한 총은 없음, 등급마다 늘어남
+    const rate = [0, 25, 50, 90, 140, 220][this.tier] ?? 0;
+    this.sparkAcc += rate * dt;
+    const n = Math.floor(this.sparkAcc);
+    if (n > 0) {
+      this.sparkAcc -= n;
+      const tc = this.tierColor, mythic = this.tier >= 5;
+      this.sparks.emit(this.bullet.position, f.dir, n, 1 + this.tier * 0.5, (c) => {
+        if (mythic) c.setHSL(Math.random(), 1, 0.65);
+        else c.copy(tc).lerp(_white, Math.random() * 0.5);
+      });
+    }
     // 행운은 주사위에서 정해져 비행 중엔 그대로 (참고작). 거리는 지역 이름만 바꿈
     const traveled = f.dist * e;
     const zi = ZONES.findIndex((z) => traveled >= z.distFrom && traveled < z.distTo);
@@ -484,6 +524,7 @@ export class Reveal {
   }
 
   private frame(dt: number): void {
+    this.sparks.update(dt);
     if (this.app.place !== 'reveal') return;
     const cam = this.app.stage.camera;
     if (this.flight) this.updateFlight(dt);

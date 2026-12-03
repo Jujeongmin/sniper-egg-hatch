@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { projectileFor } from './projectiles';
 
 const N = 40;
+const _X = new THREE.Vector3(1, 0, 0), _Y = new THREE.Vector3(0, 1, 0), _U = new THREE.Vector3(), _V = new THREE.Vector3();
 
 function ribbonMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -133,9 +134,10 @@ export class BulletTrail {
     const w = this.width;
     this.body.set(this.hist, cam, (i) => (0.05 + 0.13 * w) * (1 - i / N) ** 0.6);
     // 나선: 진행 방향에 수직인 두 축으로 원을 그리며 감음 (뒤로 갈수록 넓게)
-    const up = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
-    const u = new THREE.Vector3().crossVectors(dir, up).normalize();
-    const v = new THREE.Vector3().crossVectors(dir, u).normalize();
+    // 매 프레임 새 벡터를 만들지 않음 (메모리 체크리스트)
+    const up = Math.abs(dir.y) > 0.9 ? _X : _Y;
+    const u = _U.crossVectors(dir, up).normalize();
+    const v = _V.crossVectors(dir, u).normalize();
     for (let i = 0; i < N; i++) {
       const r = (0.12 + i * 0.012) * (0.8 + 0.4 * w);
       const ang = this.spin * 0.35 - i * 0.55;
