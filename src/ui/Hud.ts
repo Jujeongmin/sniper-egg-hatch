@@ -55,6 +55,7 @@ export class Hud {
   private readonly goalNum: HTMLElement;
   private readonly goalFill: HTMLElement;
   private goalFor: GameState | null = null;
+  onGoal: ((g: Goal) => void) | null = null;
   private goalNow: Goal | null = null;
   onLeave: (() => void) | null = null;
 
@@ -119,7 +120,9 @@ export class Hud {
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.goal = el('div', 'h-goal');
+    this.goal = el('div', 'h-goal ui-on');
+    // 누르면 그 목표를 바로 처리 (main.ts onGoal: 구매·훈련·사격장·환생 창)
+    this.goal.addEventListener('pointerup', (e) => { if (e.button > 0) return; e.preventDefault(); if (this.goalNow) this.onGoal?.(this.goalNow); });
     this.goalText = el('div', 'h-goal-t outline');
     this.goalNum = el('div', 'h-goal-n outline');
     const gb = el('div', 'h-goal-bar');

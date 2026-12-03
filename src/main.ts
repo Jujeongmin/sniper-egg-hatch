@@ -29,6 +29,7 @@ import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
 import { gunIcons } from './ui/gunIcons';
 import { formatNum } from './sim/format.ts';
+import { GUNS } from './sim/content.ts';
 import { newHunter, slotIncome } from './sim/econ.ts';
 import { loadCharacter } from './assets/loadAssets';
 import { HuntAvatar } from './player/HuntAvatar';
@@ -91,6 +92,22 @@ async function boot(): Promise<void> {
   app.hud.onPen = () => penPanel.open();
   const dex = new DexPanel(app);
   app.hud.onDex = () => dex.open();
+  // 목표 카드 누르기: 살 수 있으면 바로 구매, 지역 = 훈련 시작, 첫 포획 = 사격장, 환생 = 창 (사용자 2026-12-03)
+  let goalBusy = false;
+  app.hud.onGoal = (g) => {
+    if (goalBusy || app.place !== 'base' || app.carrying() || app.training) return;
+    if (g.kind === 'firstCatch') { app.onGate?.(); return; }
+    if (g.kind === 'rebirth') { app.hud.onRebirth?.(); return; }
+    if (g.kind === 'zone') { app.enterTraining(); return; }
+    if (g.have < g.need && app.state.coins < g.need) { app.hud.toast(t('goal.need', { n: formatNum(g.need - app.state.coins) })); return; }
+    const i = GUNS.findIndex((x) => x.id === g.arg);
+    const call = g.kind === 'gun' ? app.api.buyGun(i) : g.kind === 'target' ? app.api.upgradeTarget() : app.api.upgradePen();
+    goalBusy = true;
+    void call.then((r) => {
+      app.setState(r.state);
+      if (!r.ok) app.hud.toast(r.reason === 'coins' ? t('shop.noCoins') : t('range.busy'));
+    }).catch(() => app.hud.toast(t('range.busy'))).finally(() => { goalBusy = false; });
+  };
   const rebirthPanel = new RebirthPanel(app);
   app.hud.onRebirth = () => rebirthPanel.open();
   // 설정(톱니): 닉네임 바꾸기 + 언어

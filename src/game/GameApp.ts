@@ -680,6 +680,11 @@ export class GameApp {
     return { x: this.pos.x - toward * 1.1, z: this.pos.z + 1.2 };
   }
 
+  /** 동물을 들고 있음 */
+  carrying(): boolean {
+    return !!this.carry;
+  }
+
   /** 내 기지 자리 번호 */
   mySeat(): number {
     return BASE_LAYOUT_REF.myPlot;

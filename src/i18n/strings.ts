@@ -283,6 +283,7 @@ export const STRINGS = {
   'goal.target': { ko: '과녁 업그레이드', en: 'Upgrade your target' },
   'goal.pen': { ko: '울타리 칸 늘리기', en: 'Expand your pen' },
   'goal.rebirth': { ko: '환생하기', en: 'Rebirth' },
+  'goal.need': { ko: '{n} 더 모으면 돼요', en: '{n} more to go' },
   'reb.count': { ko: '수익·사거리 영구 배율 · 환생 {n}회', en: 'Permanent income & range · {n} rebirths' },
   'reb.mult': { ko: 'x{a} → x{b}', en: 'x{a} → x{b}' },
   'reb.now': { ko: '수익·사거리 x{a}', en: 'Income & range x{a}' },
