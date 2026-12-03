@@ -134,12 +134,15 @@ ${c.body}`);
 export function buildBrickGeometry(def: BrickModelDef, kit: Record<BrickName, KitModel>): THREE.BufferGeometry {
   const piv = pivots(def.parts);
   const levels = zLevels(def, kit);
+  // 작은 칸(cell)은 인덱스 없는 지오메트리 → 같이 합치는 다른 부품(눈 등)도 인덱스를 풀어 맞춤
+  const flat = def.parts.some((p) => p.brick === 'cell');
   const geos = def.parts.map((p, i) => {
     const src = kit[p.brick].geometry;
-    const g = new THREE.BufferGeometry();
+    let g = new THREE.BufferGeometry();
     g.setAttribute('position', src.getAttribute('position').clone());
     g.setAttribute('normal', src.getAttribute('normal').clone());
     if (src.index) g.setIndex(src.index.clone());
+    if (flat && g.index) { const f = g.toNonIndexed(); g.dispose(); g = f; }
     _q.setFromEuler(_e.set(0, ((p.rotY ?? 0) * Math.PI) / 2, 0));
     // 같은 면이 겹치면 Z-파이팅(일렁임, 예: 뿔·눈이 머리 옆면과 같은 평면). 모양은 그대로 두고
     // 부품마다 깊이 단계(aLevel)를 줘서 셰이더가 깊이를 조금씩 앞당김 (addDepthBias): 닿는 부품끼리 다른 단계 → 늘 한쪽이 이김

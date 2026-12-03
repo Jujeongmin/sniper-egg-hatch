@@ -57,10 +57,10 @@ export async function loadBricks(): Promise<Record<BrickName, KitModel>> {
   return out;
 }
 
-/** 작은 브릭 한 칸: 한 변 1/3 스터드 정육면체, 모서리를 깎아 칸끼리 경계가 보이게 (44삼각형). 바닥 y = 0 (modelDef CELL) */
+/** 작은 브릭 한 칸: 한 변 1/3 스터드 정육면체, 모서리를 살짝 깎음 (많이 깎으면 격자 무늬가 오돌토돌해 보여 징그러움, 사용자 2026-12-03) (44삼각형). 바닥 y = 0 (modelDef CELL) */
 const CELL_SIZE = 0.079 / 3;
 function cellGeometry(): THREE.BufferGeometry {
-  const h = CELL_SIZE / 2, b = CELL_SIZE * 0.12;
+  const h = CELL_SIZE / 2, b = CELL_SIZE * 0.06;
   const pts: THREE.Vector3[] = [];
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
     pts.push(new THREE.Vector3(sx * (h - b), sy * h, sz * (h - b)));
