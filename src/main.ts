@@ -151,7 +151,12 @@ async function boot(): Promise<void> {
   range.onCatch = async (r, hit, from) => {
     range.hideUi();
     if (typeof r.luckyLeft === 'number') app.hud.setLucky(r.luckyLeft);
-    await reveal.play(r, hit, from, () => range.markHit(hit.fid), (m) => { if (m === 'target') range.showOnlyTarget(); else range.setFieldVisible(m === 'all'); });
+    try {
+      await reveal.play(r, hit, from, () => range.markHit(hit.fid), (m) => { if (m === 'target') range.showOnlyTarget(); else range.setFieldVisible(m === 'all'); });
+    } finally {
+      // 연출이 중간에 끊겨도 잡은 자리는 비움 (보이는데 안 잡히는 동물이 남지 않게)
+      range.markHit(hit.fid);
+    }
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }

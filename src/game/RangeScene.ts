@@ -217,13 +217,13 @@ export class RangeScene {
   }
   private onlyFrozen = false;
 
-  /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
   /** 서버가 아는 오늘 잡은 자리 (새로고침해도 빈자리 유지) */
   private takeKilled(sess: SessionInfo): void {
     if (sess.seed !== this.shownSeed) return; // 시드가 바뀌면 update가 비우고 다시 부름
     for (const f of sess.killed ?? []) this.caught.add(fieldSlot(f));
   }
 
+  /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
   markHit(fid: string): void {
     // 자리째 비움: 밤이 지나 시드가 바뀔 때까지 이 자리엔 새 동물이 안 나옴 (자리는 하루 최대 32개)
     this.caught.add(fieldSlot(fid));
@@ -636,6 +636,8 @@ export class RangeScene {
       // 기다리는 사이 나갔으면: 결과만 알리고 연출은 생략
       if (!this.session || this.exiting) {
         this.frozen = null;
+        // 잡힌 자리는 다음 입장에도 비어 있어야 함 (서버는 이미 잡음으로 기록)
+        if (r.ok) this.markHit(hit.fid);
         if (r.ok) this.app.hud.toast(`${t('reveal.caught')} ${t(`animal.${r.slot.animal}`)}`, 2400);
         return;
       }
@@ -643,6 +645,8 @@ export class RangeScene {
         this.frozen = null;
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
+        // 보이는데 서버가 "이미 잡음"이면 화면에서도 바로 빼서, 보이는데 안 잡히는 동물이 없게 (사용자 2026-12-03)
+        if (r.reason === 'gone') this.markHit(hit.fid);
         // range·cooldown·gone(이미 잡힘/사라짐)·time: 글자 없이 넘어감 (다음 발 쏘면 됨)
         if (import.meta.env.DEV) console.debug('shot rejected', r.reason);
         return;
