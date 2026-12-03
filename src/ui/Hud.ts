@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n';
 import { ZONES } from '../sim/content.ts';
 import { incomePerSec, maxZoneFor } from '../sim/econ.ts';
-import { nextGoal, type Goal } from '../sim/goals.ts';
 import { formatNum } from '../sim/format.ts';
 import type { GameState } from '../sim/state.ts';
 import { button, el, setText } from './dom';
@@ -49,16 +48,6 @@ export class Hud {
   onRebirth: (() => void) | null = null;
   private rebBtn!: HTMLButtonElement;
   onPen: (() => void) | null = null;
-  /** 상시 목표 한 줄 (오른쪽, LUCKY 아래) */
-  private readonly goal: HTMLElement;
-  private readonly goalText: HTMLElement;
-  private readonly goalNum: HTMLElement;
-  private readonly goalFill: HTMLElement;
-  private goalFor: GameState | null = null;
-  onGoal: ((g: Goal) => void) | null = null;
-  /** 기지에서만 목표 카드 (사격장·연출 중엔 숨김) */
-  goalAllowed = true;
-  private goalNow: Goal | null = null;
   onLeave: (() => void) | null = null;
 
   constructor(parent: HTMLElement, mode: 'server' | 'local') {
@@ -122,16 +111,7 @@ export class Hud {
     this.hint = el('div', 'h-hint');
     this.hint.hidden = true;
     this.panels = [top, side, right, stats, this.hint];
-    this.goal = el('div', 'h-goal ui-on');
-    // 누르면 그 목표를 바로 처리 (main.ts onGoal: 구매·훈련·사격장·환생 창)
-    this.goal.addEventListener('pointerup', (e) => { if (e.button > 0) return; e.preventDefault(); if (this.goalNow) this.onGoal?.(this.goalNow); });
-    this.goalText = el('div', 'h-goal-t outline');
-    this.goalNum = el('div', 'h-goal-n outline');
-    const gb = el('div', 'h-goal-bar');
-    this.goalFill = el('i');
-    gb.append(this.goalFill);
-    this.goal.append(el('div', 'h-goal-h outline', t('goal.title')), this.goalText, gb, this.goalNum);
-    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.goal, this.hint);
+    this.root.append(top, side, right, stats, this.leave, this.banner, this.toastEl, this.notes, this.notesTop, this.hotbar, this.lucky, this.hint);
     if (mode === 'local' && import.meta.env.DEV) this.root.append(el('div', 'h-mode', t('hud.localMode')));
     parent.append(this.root);
   }
@@ -158,28 +138,6 @@ export class Hud {
     }
     setText(this.coins, formatNum(coins));
     setText(this.income, t('hud.perSec', { n: formatNum(incomePerSec(s)) }));
-    this.renderGoal(s, range, coins);
-  }
-
-  setGoalAllowed(on: boolean): void {
-    if (this.goalAllowed === on) return;
-    this.goalAllowed = on;
-    if (!on) this.goal.hidden = true;
-  }
-
-  private renderGoal(s: GameState, range: number, coins: number): void {
-    // 목표는 저장이 바뀔 때만 다시 고름 (매 프레임 객체 만들지 않음), 진행 숫자는 보이는 값으로
-    if (s !== this.goalFor) { this.goalFor = s; this.goalNow = nextGoal(s); }
-    const g = this.goalNow;
-    this.goal.hidden = !g || !this.leave.hidden || !this.goalAllowed;
-    if (!g) return;
-    const arg = g.kind === 'zone' ? t(`zone.${g.arg}`) : g.kind === 'gun' ? t(`gun.${g.arg}`) : '';
-    setText(this.goalText, t(`goal.${g.kind}`, { x: arg }));
-    const have = g.unit === 'range' ? range : g.unit === 'coins' ? coins : g.have;
-    const k = Math.max(0, Math.min(1, have / g.need));
-    this.goalFill.style.width = `${k * 100}%`;
-    this.goal.classList.toggle('done', k >= 1 && g.unit === 'coins');
-    setText(this.goalNum, g.unit === 'none' ? '' : `${formatNum(Math.min(have, g.need))} / ${formatNum(g.need)}`);
   }
 
   showBanner(text: string, ms = 2600): void {

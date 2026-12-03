@@ -1,6 +1,7 @@
 import { PROJECTILE_COLORS, TRAIL_COLORS } from './projectiles';
 import { BulletTrail } from './BulletTrail';
 import { FlightSparks } from './FlightSparks';
+import { ImpactBurst } from './ImpactBurst';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
 /**
@@ -87,6 +88,8 @@ export class Reveal {
   private ringTimer = 0;
   /** 총 등급 이펙트 (0 흔함 … 5 신화): 비행 불꽃·고리·맞는 순간 크기 */
   private readonly sparks: FlightSparks;
+  /** 맞는 순간 3D 폭발 (빛 구·가시·브릭 조각, 등급별 크기) */
+  private readonly hitFx: ImpactBurst;
   private tier = 0;
   private sparkAcc = 0;
   private readonly tierColor = new THREE.Color();
@@ -181,6 +184,7 @@ export class Reveal {
     }
     app.stage.scene.add(this.shot.group);
     this.sparks = new FlightSparks(app.stage.scene);
+    this.hitFx = new ImpactBurst(app.stage.scene);
     // 비행 중 화면 가장자리에서 가운데로 모이는 속도선 (CSS)
     this.radial = el('div', 'rv-radial');
     this.ui.append(this.radial);
@@ -336,18 +340,14 @@ export class Reveal {
     app.fx.boom();
     this.shakeT = 0.35 * (1 + this.tier * 0.25);
     this.spawnRing(look, dir, 6 * (1 + this.tier * 0.15));
-    // 좋은 총: 맞는 순간 고리가 겹겹이 + 불꽃이 사방으로
-    for (let i = 1; i <= Math.floor(this.tier / 1.5); i++) window.setTimeout(() => this.spawnRing(look, dir, 6 * (1 + i * 0.5)), i * 70);
-    if (this.tier >= 1) {
-      const tc = this.tierColor, mythic = this.tier >= 5;
-      this.sparks.emit(look, dir, 20 + this.tier * 25, 4 + this.tier * 2, (c) => { if (mythic) c.setHSL(Math.random(), 1, 0.65); else c.copy(tc).lerp(_white, Math.random() * 0.6); });
-    }
+    // 맞는 순간 3D 폭발: 총 등급이 높을수록 크고 많게 (신화 무지개)
+    this.hitFx.play(look, this.tier, this.tierColor, 1);
     this.show(this.zoneTag, false);
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
     // 맞음: 그 동물이 하얀 섬광과 함께 브릭 조각으로 터지며 사라짐, 카메라는 대상 앞에서 멈춤
     onHit?.();
     setField?.('all');
-    this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 3 * (1 + this.tier * 0.3) });
+    this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 2 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
     // 참고작: 알이 화면 가운데에 크게 (화면 높이의 절반쯤). 알 높이 H에 맞춰 거리·높이를 정함 (fov 62 기준 거리 ≈ 2.7H, 위에 1/N 글자 자리)
@@ -525,6 +525,7 @@ export class Reveal {
 
   private frame(dt: number): void {
     this.sparks.update(dt);
+    this.hitFx.update(dt);
     if (this.app.place !== 'reveal') return;
     const cam = this.app.stage.camera;
     if (this.flight) this.updateFlight(dt);

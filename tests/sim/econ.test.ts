@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ANIMALS, GUNS, ZONES } from '../../src/sim/content.ts';
 import {
   accrue, applyTraining, BOOST_COOLDOWN_MS, buyGun, canClaimBoost, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
-  placeCatch, rebirth, rebirthMult, resolvePending, sellSlot, shotGain, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
+  newHunter, placeCatch, rebirth, rebirthMult, resolvePending, sellSlot, shotGain, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
 } from '../../src/sim/econ.ts';
 import { newState, type GameState, type PenSlot } from '../../src/sim/state.ts';
 
@@ -166,4 +166,10 @@ test('rebirth: locked before last zone, resets progress, keeps dex and rewards, 
   assert.equal(rebirthMult(s), 1.5);
   assert.equal(shotGain(s), GUNS[0]!.rangePerShot * 1.5);
   assert.equal(incomePerSec({ ...s, pen: [slot()] }), incomePerSec({ ...s, pen: [slot()], rebirths: 0 }) * 1.5);
+});
+
+test('new hunter until the first catch (range open at night until then)', () => {
+  assert.equal(newHunter(st()), true);
+  assert.equal(newHunter(st({ pen: [slot()], dex: { [A.id]: 1 } })), false);
+  assert.equal(newHunter(st({ pending: slot() })), false);
 });

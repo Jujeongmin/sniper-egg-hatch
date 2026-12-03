@@ -29,6 +29,10 @@ export class FollowCamera {
   private readonly cam: THREE.PerspectiveCamera;
   private readonly pos = new THREE.Vector3();
   private initialized = false;
+  /** 보는 점 (부드럽게 따라감). 연출에서 넘겨받은 뒤 잠깐(handoff) 더 천천히 */
+  private readonly lookNow = new THREE.Vector3();
+  private lookInit = false;
+  private handoff = 0;
 
   constructor(cam: THREE.PerspectiveCamera) {
     this.cam = cam;
@@ -41,9 +45,11 @@ export class FollowCamera {
   }
 
   /** 연출이 끝난 뒤: 지금 카메라 자리에서 부드럽게 이어서 따라가게 (순간이동 없이) */
-  syncFrom(pos: THREE.Vector3): void {
+  syncFrom(pos: THREE.Vector3, look?: THREE.Vector3): void {
     this.pos.copy(pos);
     this.initialized = true;
+    // 보는 방향도 이어받음: 예전엔 위치만 이어받고 보는 점은 한 프레임에 캐릭터 머리로 바뀌어 화면이 휙 돌았음 (사용자 2026-12-03 나가기)
+    if (look) { this.lookNow.copy(look); this.lookInit = true; this.handoff = 0.9; }
   }
 
   /** 짧은 흔들림 (m) */
@@ -74,7 +80,9 @@ export class FollowCamera {
     const h = RADIUS * Math.sin(elev) * (1 - 0.12 * this.focusNow);
     _goal.set(target.x + Math.sin(this.yaw) * dist, target.y + h, target.z + Math.cos(this.yaw) * dist);
     if (!this.initialized) { this.pos.copy(_goal); this.initialized = true; }
-    this.pos.lerp(_goal, 1 - Math.exp(-dt * 8));
+    this.handoff = Math.max(0, this.handoff - dt);
+    const rate = this.handoff > 0 ? 3 : 8;
+    this.pos.lerp(_goal, 1 - Math.exp(-dt * rate));
     this.cam.position.copy(this.pos);
     if (this.shakeAmp > 0.001) {
       this.shakeT += dt;
@@ -84,6 +92,7 @@ export class FollowCamera {
     }
     this.lookUpNow += (this.lookUp - this.lookUpNow) * (1 - Math.exp(-dt * 5));
     _look.set(target.x, target.y + 1 + this.lookUpNow, target.z);
-    this.cam.lookAt(_look);
+    if (this.handoff > 0 && this.lookInit) { this.lookNow.lerp(_look, 1 - Math.exp(-dt * 4)); this.cam.lookAt(this.lookNow); }
+    else { this.lookNow.copy(_look); this.cam.lookAt(_look); }
   }
 }

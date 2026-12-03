@@ -57,11 +57,11 @@ export class GunShop {
     this.modal.close();
   }
 
-  open(): void {
+  /** focus = 처음 보여 줄 총 (토스트 "새 총 해금"에서 열 때), 없으면 장착한 총 */
+  open(focus?: number): void {
     this.render();
     this.modal.open();
-    // 지금 장착한 총이 보이게
-    const cur = this.row.children[this.app.state.gun] as HTMLElement | undefined;
+    const cur = this.row.children[focus ?? this.app.state.gun] as HTMLElement | undefined;
     cur?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 

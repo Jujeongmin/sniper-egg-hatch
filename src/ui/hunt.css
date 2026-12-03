@@ -38,7 +38,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .r-cross::after { top: 22px; left: 0; height: 2px; width: 46px; }
 .r-dist { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); font-size: 18px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); white-space: nowrap; }
 .r-dist.far { color: #ff6b6b; }
-.r-leave { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); }
+.r-leave { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; }
 .r-zoom { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .r-zoom input { writing-mode: vertical-lr; direction: rtl; height: 160px; width: 28px; }
 .r-zoom .key { font-size: 13px; color: #fff; background: rgba(43,58,103,.6); border-radius: 8px; padding: 2px 8px; }
@@ -85,7 +85,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .h-stats .ico { width: 3.6vh; height: 3.6vh; }
 .h-stats .coins { color: #8af07a; }
 .h-stats small { font-size: 2.2vh; color: #fff; }
-.h-leave { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); font-size: 4vh; padding: 1vh 5vh; border-radius: 2vh; }
+.h-leave { position: absolute; left: 50%; bottom: 3vh; translate: -50% 0; font-size: 4vh; padding: 1vh 5vh; border-radius: 2vh; }
 /* ===== 공개 연출 ===== */
 .rv { position: absolute; inset: 0; pointer-events: none; }
 .rv-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .3s; }
@@ -127,8 +127,9 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .rv-cont { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); font-size: 2.6vh; color: #fff; opacity: 0; z-index: 2; white-space: nowrap; }
 .rv-cont.on { opacity: 1; animation: rv-blink 1.2s ease-in-out infinite; }
 @keyframes rv-blink { 50% { opacity: .4; } }
-.rv-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s; }
-.rv-flash.on { opacity: .85; transition: none; }
+.rv-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .2s; }
+/* 맞는 순간 흰 번쩍임은 짧고 옅게: 진하면 3D 폭발이 하얗게 묻힘 (2026-12-03) */
+.rv-flash.on { opacity: .45; transition: none; }
 /* ===== 창 (참고작: 가운데 창, 초록 머리띠 + X) ===== */
 .mdl-back { position: absolute; inset: 0; background: rgba(20,26,50,.35); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .mdl { width: min(92vw, 860px); max-height: 82vh; display: flex; flex-direction: column; background: #3a4566; border-radius: 2.4vh; box-shadow: 0 1vh 0 rgba(0,0,0,.35); overflow: hidden; border: .5vh solid #232b47; }
@@ -256,6 +257,8 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .gun-card .rr { font-size: 2vh; color: #fff; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; }
 .gun-card img { background: rgba(0,0,0,.12); aspect-ratio: 1.15; }
 .gun-card .st { display: none; }
+/* 주사위 수의 의미는 보이게 (최대 행운) */
+.gun-card .st.luck { display: block; font-size: 2vh; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; }
 .gun-card .pips i { width: 1.9vh; height: 1.9vh; border-radius: .45vh; background: rgba(0,0,0,.28); box-shadow: inset 0 -.25vh 0 rgba(0,0,0,.2); }
 .gun-card .pips i.on { background: #ffd34d; box-shadow: inset 0 -.25vh 0 #d99b00; }
 .gun-card .btn { font-size: 2.8vh; -webkit-text-stroke: .12em #1b2036; paint-order: stroke fill; color: #fff; border: .35vh solid #1b2036; }
@@ -424,6 +427,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .wc-card-body { font-size: 1.9vh; }
 .free-main { color: #ffd34d; font-size: 3.4vh; }
 
+/* 가운데 정렬은 translate 속성으로: .btn:active의 transform(눌림)이 덮어써 버튼이 옆으로 튀던 것 (사용자 2026-12-03) */
 /* 총알 비행 속도선: 가장자리에서 가운데로 모이는 흰 줄 (가운데는 비움) */
 .rv-radial { position: absolute; inset: -20%; pointer-events: none; opacity: 0; transition: opacity .15s;
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rv-tint, #fff) 70%, transparent) 0 .6deg, transparent .6deg 7deg);
@@ -443,14 +447,6 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 
 /* LUCKY SNIPE 배지 (참고작: 오른쪽 위 보라 띠 + 클로버 + 숫자 + DETAILS) */
 .h-lucky { position: absolute; right: 1.2vw; top: 18.5vh; display: flex; align-items: center; gap: .8vh; background: linear-gradient(180deg, #a06bff, #6b2fd4); border: .35vh solid #2b1a55; border-radius: 1.6vh; padding: .5vh 1vh .5vh .4vh; box-shadow: 0 .5vh 0 rgba(0,0,0,.3); }
-.h-goal { position: absolute; right: 1.2vw; top: 27vh; width: 22vh; max-width: 42vw; background: rgba(27,32,54,.82); border: .3vh solid #2b3a67; border-radius: 1.4vh; padding: .7vh 1.1vh .8vh; pointer-events: auto; cursor: pointer; }
-.h-goal:active { transform: scale(.96); }
-.h-goal-h { font-size: 1.6vh; color: #ffd34d; }
-.h-goal-t { font-size: 2.1vh; line-height: 1.15; margin: .2vh 0 .6vh; }
-.h-goal-bar { height: .9vh; border-radius: .5vh; background: rgba(255,255,255,.18); overflow: hidden; }
-.h-goal-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7ef06a, #3cc84a); border-radius: .5vh; }
-.h-goal-n { font-size: 1.5vh; margin-top: .3vh; text-align: right; color: #c9d2ea; }
-.h-goal.done { border-color: #ffd34d; animation: reb-pulse 1.2s ease-in-out infinite; }
 .h-lucky-ico { font-size: 4vh; line-height: 1; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }
 .h-lucky-t { display: flex; flex-direction: column; align-items: center; }
 .h-lucky-t span { font-size: 1.9vh; color: #ffe27a; }
