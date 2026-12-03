@@ -133,7 +133,7 @@ describe('brag and ranking', () => {
     await $global.updateUserState('ranker', { save: { v: 1, lastSeen: Date.now(), range: 1e9 } });
     server.connect({ account: 'ranker', roomId: '__no_room__' });
     const e = await server.rangeEnter();
-    const t = Date.now() - e.session.t0;
+    const t = Date.now();
     const a = fieldAt(e.session.seed, e.session.maxZone, t)[0];
     const r = await server.shoot('rk-1', a.fid, t);
     expect(r.ok).toBe(true);
@@ -150,7 +150,7 @@ describe('ghost bases', () => {
     server.connect({ account: 'ghosty', roomId: '__no_room__' });
     await server.nickSet('유령님');
     const e = await server.rangeEnter();
-    const t = Date.now() - e.session.t0;
+    const t = Date.now();
     const a = fieldAt(e.session.seed, e.session.maxZone, t, e.session.reach)[0];
     expect((await server.shoot('gh-1', a.fid, t)).ok).toBe(true);
     const mine = await server.hubGhosts();

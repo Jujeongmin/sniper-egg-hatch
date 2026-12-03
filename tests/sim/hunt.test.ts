@@ -64,40 +64,40 @@ test('rollCatch keeps species and gives oneIn >= 1', () => {
 
 const T0 = 1_000_000;
 const sess = (over: Partial<RangeSession> = {}): RangeSession => ({ id: 's', seed: 42, t0: T0, maxZone: 1, lastShotAt: 0, ...over });
-function target(t: number): FieldAnimal { return fieldAt(42, 1, t)[0]!; }
+function target(t: number): FieldAnimal { return fieldAt(42, 1, T0 + t)[0]!; }
 
 test('checkShot accepts valid shot', () => {
   const t = 5_000, a = target(t);
-  const r = checkShot(sess(), a.fid, t, T0 + t + 200, 1e9);
+  const r = checkShot(sess(), a.fid, T0 + t, T0 + t + 200, 1e9);
   assert.ok(r.ok, JSON.stringify(r));
 });
 test('checkShot rejects cooldown', () => {
   const t = 5_000, a = target(t);
-  assert.deepEqual(checkShot(sess({ lastShotAt: T0 + t - 300 }), a.fid, t, T0 + t, 1e9), { ok: false, reason: 'cooldown' });
+  assert.deepEqual(checkShot(sess({ lastShotAt: T0 + t - 300 }), a.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'cooldown' });
 });
 test('checkShot rejects time skew > 1500ms', () => {
   const t = 5_000, a = target(t);
-  assert.deepEqual(checkShot(sess(), a.fid, t, T0 + t + 1600, 1e9), { ok: false, reason: 'time' });
+  assert.deepEqual(checkShot(sess(), a.fid, T0 + t, T0 + t + 1600, 1e9), { ok: false, reason: 'time' });
 });
 test('checkShot rejects out of range', () => {
   const t = 5_000;
-  const far = fieldAt(42, 1, t).reduce((m, a) => (a.z > m.z ? a : m));
+  const far = fieldAt(42, 1, T0 + t).reduce((m, a) => (a.z > m.z ? a : m));
   assert.ok(far.z > maxShotDistance(-1), 'precondition: far animal beyond min reach');
-  const r = checkShot(sess(), far.fid, t, T0 + t, -1);
+  const r = checkShot(sess(), far.fid, T0 + t, T0 + t, -1);
   assert.deepEqual(r, { ok: false, reason: 'range' });
 });
 test('checkShot rejects animal from another epoch', () => {
-  const old = fieldAt(42, 1, 1000)[0]!;
+  const old = fieldAt(42, 1, T0 + 1000)[0]!;
   const t = EPOCH_MS + 1000;
-  assert.deepEqual(checkShot(sess(), old.fid, t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+  assert.deepEqual(checkShot(sess(), old.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
 });
 test('checkShot rejects expired session', () => {
   const t = SESSION_TTL_MS + 10;
-  assert.deepEqual(checkShot(sess(), 'x', t, T0 + t, 0), { ok: false, reason: 'session' });
+  assert.deepEqual(checkShot(sess(), 'x', T0 + t, T0 + t, 0), { ok: false, reason: 'session' });
 });
 test('checkShot rejects an animal already caught in this session', () => {
   const t = 5_000, a = target(t);
-  assert.deepEqual(checkShot(sess({ killed: [a.fid] }), a.fid, t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+  assert.deepEqual(checkShot(sess({ killed: [a.fid] }), a.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
 });
 
 test('starter range reaches a good share of zone-1 animals', () => {
@@ -161,4 +161,13 @@ test('dice per gun: starter rolls one white die, best gun five gold, luck is the
     assert.equal(five.dice.length, 5);
     assert.equal(five.luck, five.dice.reduce((a, b) => a * b, 1));
   }
+});
+test('re-entering the range later does not bring back the same animals (absolute field time)', () => {
+  const t = 5_000;
+  const first = target(t);
+  // 1분 뒤 새 세션: 같은 시드라도 시각이 달라 번호가 다름 → 잡은 개체가 다시 안 나옴
+  const later = sess({ t0: T0 + 60_000 });
+  const again = fieldAt(42, 1, T0 + 60_000 + t).map((a) => a.fid);
+  assert.ok(!again.includes(first.fid));
+  assert.equal(checkShot(later, first.fid, T0 + 60_000 + t, T0 + 60_000 + t, 1e9).ok, false);
 });

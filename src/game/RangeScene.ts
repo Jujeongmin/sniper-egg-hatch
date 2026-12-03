@@ -12,6 +12,7 @@ import { glowTexture } from './ShotFx';
 import { maxShotDistance, newHunter } from '../sim/econ.ts';
 import { FIELD_HALF_WIDTH, fieldAtInto, fieldSeed, SHOT_COOLDOWN_MS, type FieldAnimal } from '../sim/hunt.ts';
 import { button, el, setText } from '../ui/dom';
+import { formatNum } from '../sim/format.ts';
 import { BrickBatch } from '../world/kit';
 import { studGround } from '../world/studTexture';
 import { worldPhase } from '../sim/world.ts';
@@ -219,6 +220,8 @@ export class RangeScene {
   /** 탄환이 닿음: 그 동물을 사냥터에서 뺌 (공개 연출이 부름) */
   markHit(fid: string): void {
     this.caught.add(fid);
+    // 오래된 것부터 버림 (20초마다 번호가 바뀌어 옛 번호는 다시 안 나옴)
+    if (this.caught.size > 128) this.caught.delete(this.caught.values().next().value as string);
     this.frozen = null;
   }
   onExit: (() => void) | null = null;
@@ -419,7 +422,7 @@ export class RangeScene {
     for (const e of this.handles.values()) this.crowd?.remove(e.h);
     this.handles.clear();
     this.session = null;
-    this.caught.clear();
+    // caught는 비우지 않음: 같은 날 다시 들어와도 잡은 동물은 계속 빠짐 (시드가 바뀌면 update에서 비움)
     if (this.viewGun) this.viewGun.visible = false;
     this.uiRoot.hidden = true;
     const scene = app.stage.scene;
@@ -574,7 +577,7 @@ export class RangeScene {
   }
 
   private serverT(): number {
-    return Date.now() + this.app.api.clockOffset - this.session!.t0;
+    return Date.now() + this.app.api.clockOffset;
   }
 
   /** 조준선 방향으로 가장 가까이 맞는 동물 (구 판정) */
@@ -749,7 +752,7 @@ export class RangeScene {
   private async renew(): Promise<void> {
     try {
       const r = await this.app.api.rangeEnter();
-      if (r.ok) { this.session = r.session; this.caught.clear(); }
+      if (r.ok) this.session = r.session;
       else if (r.reason === 'pending') this.onPending?.();
     } catch { /* 다음 발사 때 다시 */ }
   }
@@ -768,6 +771,7 @@ export class RangeScene {
     if (seed !== this.shownSeed) {
       for (const e of this.handles.values()) this.crowd.remove(e.h);
       this.handles.clear();
+      if (this.session) this.caught.clear();
       this.shownSeed = seed;
     }
     if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT(), this.session.reach ?? Infinity);
@@ -889,8 +893,10 @@ export class RangeScene {
       this.tagXY[ti * 2] = sx; this.tagXY[ti * 2 + 1] = sy;
       const tg = this.rarityTags[ti++]!;
       tg.hidden = false;
-      tg.textContent = t(`rarity.${def.rarity}`);
-      tg.style.color = RARITY_COLOR[def.rarity];
+      // 종 등급 대신 실제 수입: 먼 지역 동물이 지역마다 x6이라 "흔함"이어도 앞의 "전설"보다 좋음.
+      // 등급 글자를 보고 앞 동물만 잡는 착각이 생겨서 바꿈 (사용자 2026-12-03). 색도 수입 크기로 (1 → 흔함색 … 1억+ → 신화색)
+      tg.textContent = `+${formatNum(def.income)}/s`;
+      tg.style.color = RARITY_COLOR[RARITY_ORDER[Math.max(0, Math.min(RARITY_ORDER.length - 1, Math.round(Math.log10(Math.max(1, def.income)) / 1.6)))]!];
       tg.style.left = `${sx}px`;
       tg.style.top = `${sy}px`;
     }

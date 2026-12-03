@@ -8,7 +8,7 @@ import { hashSeed, mulberry32 } from './rng.ts';
 import { worldPhase } from './world.ts';
 import type { PenSlot } from './state.ts';
 
-export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 이 세션에서 잡은 개체 (다시 못 쏨) */ killed?: string[] }
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 잡은 개체 (다시 못 쏨). 같은 날(시드)이면 다음 입장에도 이어짐 */ killed?: string[] }
 
 /** 지역마다 동물 수: 가장 먼(지금 넓히는) 지역은 많이, 지나온 지역은 적게.
  * 참고작 스코프처럼 동물이 드문드문 보이게 (예전엔 모든 지역 7마리 → 지역 10개면 70마리가 협곡에 몰림, 2026-12-02) */
@@ -167,7 +167,8 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   const elapsed = nowServer - sess.t0;
   if (elapsed < 0 || elapsed > SESSION_TTL_MS || !Number.isFinite(tClient)) return { ok: false, reason: 'session' };
   if (nowServer - sess.lastShotAt < SHOT_COOLDOWN_MS) return { ok: false, reason: 'cooldown' };
-  if (Math.abs(elapsed - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
+  // tClient = 서버 절대 시각(ms). 예전엔 입장 후 경과 시간이라 다시 들어올 때마다 같은 동물이 같은 자리에 다시 나왔음 (사용자 2026-12-03)
+  if (Math.abs(nowServer - tClient) > SHOT_T_SLACK_MS) return { ok: false, reason: 'time' };
   const animal = fieldAt(sess.seed, sess.maxZone, tClient, sess.reach ?? Infinity).find((a) => a.fid === fid);
   if (!animal || sess.killed?.includes(fid)) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);

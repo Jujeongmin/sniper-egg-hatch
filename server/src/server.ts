@@ -227,9 +227,9 @@ export class Server {
       const id = `${$sender.account}:${now}`;
       // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
       const seed = fieldSeed(now);
-      // 잡은 목록은 세션마다 새로: 동물 번호(fid)가 입장 시각 기준이라 다시 들어오면 같은 번호가 다시 나옴.
-      // 예전엔 같은 날 목록을 이어 써서, 보이는 동물을 쏴도 서버가 "이미 잡음"으로 거절했음 (사용자 2026-12-03)
-      const killed: string[] = [];
+      // 동물 시각은 서버 절대 시각 기준이라 번호(fid)가 하루 동안 겹치지 않음 → 같은 날이면 잡은 목록을 이어 씀
+      // (예전엔 입장 시각 기준이라 다시 들어오면 잡은 동물이 같은 자리에 다시 나왔음, 사용자 2026-12-03)
+      const killed: string[] = st.sess && st.sess.seed === seed ? (st.sess.killed ?? []).slice(-64) : [];
       const reach = maxShotDistance(s.range);
       const sess: RangeSession = { id, seed, t0: now, maxZone: maxZone(s), reach, lastShotAt: st.lastShotAt ?? 0, killed };
       return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone, reach } }, extra: { sess } };
