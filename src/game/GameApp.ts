@@ -15,6 +15,7 @@ import { formatNum, formatPct } from '../sim/format.ts';
 import type { GameState, PenSlot } from '../sim/state.ts';
 import { FloatText } from '../ui/FloatText';
 import { Hud } from '../ui/Hud';
+import { IdlePanel } from '../ui/IdlePanel';
 import { loadBricks, type BrickName, type KitModel } from '../world/kit';
 import { BaseScene } from './BaseScene';
 import { CameraDirector } from './CameraDirector';
@@ -166,9 +167,19 @@ export class GameApp {
     this.cam.snapTo(this.yaw + Math.PI);
     this.cam.pitch = BASE_PITCH;
     this.cam.lookUp = BASE_LOOKUP;
-    // 방치 보상: 오른쪽 아래 알림 카드 (참고작 토스트)
     this.hud.setLucky(loaded.luckyLeft ?? 25);
-    if (loaded.offlineGained >= 1) this.hud.notify({ icon: 'coin', title: t('idle.title'), body: t('hud.offline', { n: formatNum(loaded.offlineGained) }), ms: 6000 });
+    // 방치 보상: 들어오자마자 가운데 창 + [받기] (사용자 2026-12-03). 받기 전까지 화면 코인에서 빼 둠
+    if (loaded.offlineGained >= 1) {
+      const idle = new IdlePanel(this.ui);
+      this.idleHold = loaded.offlineGained;
+      idle.onClaim = () => {
+        this.idleHold = 0;
+        this.hud.bumpCoins();
+        this.fx.tick(6);
+      };
+      const rate = incomePerSec(loaded.state);
+      idle.open(loaded.offlineGained, rate > 0 ? (loaded.offlineGained / rate) * 1000 : 0);
+    }
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);
     // 빈 자리는 유령 기지로 (최근 유저들의 목장)
@@ -232,8 +243,11 @@ export class GameApp {
     return performance.now() < this.boostUntil;
   }
 
+  /** 방치 보상 창에서 아직 [받기]를 안 누른 코인 (화면 표시에서만 뺌) */
+  private idleHold = 0;
+
   get displayCoins(): number {
-    return this.state.coins + (incomePerSec(this.state) * (performance.now() - this.stateAt)) / 1000;
+    return this.state.coins - this.idleHold + (incomePerSec(this.state) * (performance.now() - this.stateAt)) / 1000;
   }
 
   private async flushTraining(): Promise<void> {

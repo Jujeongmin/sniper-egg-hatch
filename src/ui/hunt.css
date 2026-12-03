@@ -131,7 +131,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 /* 맞는 순간 흰 번쩍임은 짧고 옅게: 진하면 3D 폭발이 하얗게 묻힘 (2026-12-03) */
 .rv-flash.on { opacity: .45; transition: none; }
 /* ===== 창 (참고작: 가운데 창, 초록 머리띠 + X) ===== */
-.mdl-back { position: absolute; inset: 0; background: rgba(20,26,50,.35); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.mdl-back { position: absolute; inset: 0; background: rgba(20,26,50,.35); display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 8; }
 .mdl { width: min(92vw, 860px); max-height: 82vh; display: flex; flex-direction: column; background: #3a4566; border-radius: 2.4vh; box-shadow: 0 1vh 0 rgba(0,0,0,.35); overflow: hidden; border: .5vh solid #232b47; }
 .mdl-head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.6vh; background: linear-gradient(180deg, #8fe07a, #4caf50); }
 .mdl-title { font-size: 4.2vh; }
@@ -483,3 +483,11 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
   .h-lucky { top: 53vh; }
   .h-notes.top { top: 30vh; }
 }
+
+/* 방치 보상 창 (들어올 때) */
+.idle-panel .mdl-body { text-align: center; }
+.idle-away { font-size: 2.2vh; color: #c9d0ea; margin-top: .6vh; }
+.idle-amount { display: flex; align-items: center; justify-content: center; gap: 1.2vh; margin: 1.8vh 0 .6vh; }
+.idle-amount .ico { width: 6.4vh; height: 6.4vh; }
+.idle-amount span.outline { font-size: 6vh; color: #ffd84d; white-space: nowrap; }
+.btn.idle-go { display: block; margin: 1.6vh auto 0; min-width: 24vh; padding: 1.3vh 3vh; font-size: 3vh; color: #fff; -webkit-text-stroke: .14em #1f5a1a; paint-order: stroke fill; background: linear-gradient(180deg, #8ce35f, #45b33a); box-shadow: 0 .5vh 0 #2f8a2a; }
