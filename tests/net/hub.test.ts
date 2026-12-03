@@ -27,6 +27,9 @@ test('sanitize fields', () => {
   assert.equal(sanitizeHubField('s', 'range'), 'range');
   assert.equal(sanitizeHubField('s', 'fly'), undefined);
   assert.equal(sanitizeHubField('f', 20), 20);
+  assert.equal(sanitizeHubField('h', ''), '');
+  assert.equal(sanitizeHubField('h', '0.1.0'), '0.1.0');
+  assert.equal(sanitizeHubField('h', '0.1.0,0.1.0'), undefined);
   assert.equal(sanitizeHubField('pw', -1), undefined);
 });
 test('packet sanitize clamps margin and rejects far / fast', () => {

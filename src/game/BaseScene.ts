@@ -285,14 +285,17 @@ export class BaseScene {
     }
     this.owned.push(mat, frame, tex);
     // 가운데 표지 (오른쪽 문짝에 붙음): 글 대신 달 + 남은 밤 시간 (사용자 2026-12-03 "글 쓰지 말고 밤 표시하고 남은 시간")
+    // 문 전체를 덮는 밤하늘 띠 (사용자 2026-12-03 "벽을 다 덮게"). 오른쪽 문짝에 붙어 닫히면 두 문짝을 가로지름
+    const SW = half * 2 * 0.96, SH = H * 0.86;
     const sc = document.createElement('canvas');
-    sc.width = 512; sc.height = 128;
+    sc.width = 2048; sc.height = Math.round(2048 * SH / SW);
     const st = new THREE.CanvasTexture(sc);
     st.colorSpace = THREE.SRGBColorSpace;
+    st.anisotropy = 4;
     this.gateSign = { canvas: sc, tex: st, shown: -1 };
     this.drawGateSign(0);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
-    sign.position.set(2.2, H * 0.62, -0.19);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: st }));
+    sign.position.set(0, H * 0.5, -0.19);
     sign.rotation.y = Math.PI;
     this.gateR.add(sign);
     this.owned.push(sign.geometry, sign.material as THREE.Material, st);
@@ -310,25 +313,39 @@ export class BaseScene {
   private drawGateSign(sec: number): void {
     const g = this.gateSign!;
     g.shown = sec;
+    const W = g.canvas.width, Hh = g.canvas.height;
     const c = g.canvas.getContext('2d')!;
-    c.clearRect(0, 0, 512, 128);
-    c.fillStyle = '#2b3a67'; c.beginPath(); c.roundRect(6, 6, 500, 116, 28); c.fill();
-    c.lineWidth = 8; c.strokeStyle = '#1b2036'; c.stroke();
-    // 초승달 (노랑 원에서 남색 원을 빼서)
+    // 밤하늘 띠 + 흩어진 별 (자리는 고정: 매번 같은 무늬)
+    const grd = c.createLinearGradient(0, 0, 0, Hh);
+    grd.addColorStop(0, '#1d2550'); grd.addColorStop(1, '#2f3d78');
+    c.fillStyle = grd; c.fillRect(0, 0, W, Hh);
+    c.lineWidth = 10; c.strokeStyle = '#141a38'; c.strokeRect(5, 5, W - 10, Hh - 10);
+    c.fillStyle = '#fff3b0';
+    for (let i = 0; i < 46; i++) {
+      const x = ((i * 0.6180339) % 1) * W, y = ((i * 0.381966 + 0.13) % 1) * Hh, r = 2 + (i % 3) * 1.6;
+      if (Math.abs(x - W / 2) < Hh * 1.9) continue;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+    // 가운데: 큰 초승달 + 남은 시간
+    const cy = Hh / 2, R = Hh * 0.36, mx = W / 2 - Hh * 0.95;
     c.save();
-    c.beginPath(); c.arc(150, 64, 40, 0, Math.PI * 2); c.fillStyle = '#ffd34d'; c.fill();
+    c.beginPath(); c.arc(mx, cy, R, 0, Math.PI * 2); c.fillStyle = '#ffd34d'; c.fill();
     c.globalCompositeOperation = 'destination-out';
-    c.beginPath(); c.arc(170, 50, 36, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(mx + R * 0.5, cy - R * 0.35, R * 0.9, 0, Math.PI * 2); c.fill();
     c.restore();
-    c.fillStyle = '#ffd34d';
-    for (const [x, y, r] of [[218, 34, 5], [104, 30, 4], [208, 96, 3]] as const) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    // 지운 자리를 다시 하늘색으로 (destination-out은 투명이 됨)
+    c.save();
+    c.globalCompositeOperation = 'destination-over';
+    c.fillStyle = grd; c.fillRect(0, 0, W, Hh);
+    c.restore();
     const m = Math.floor(sec / 60), ss = sec % 60;
     const txt = `${m}:${String(ss).padStart(2, '0')}`;
-    c.font = `72px ${fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = '#1b2036'; c.strokeText(txt, 340, 68);
-    c.fillStyle = '#ffffff'; c.fillText(txt, 340, 68);
+    c.font = `${Math.round(Hh * 0.62)}px ${fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = Hh * 0.08; c.strokeStyle = '#141a38'; c.strokeText(txt, W / 2 + Hh * 0.45, cy + Hh * 0.04);
+    c.fillStyle = '#ffffff'; c.fillText(txt, W / 2 + Hh * 0.45, cy + Hh * 0.04);
     g.tex.needsUpdate = true;
   }
+
 
   /** 밤 = 닫힘 (양쪽 문이 가운데로 미끄러져 모임) */
   setGateClosed(closed: boolean, instant = false): void {

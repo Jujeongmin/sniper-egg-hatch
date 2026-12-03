@@ -22,6 +22,7 @@ import { packUrl } from '../ui/uiPack';
 import type { GameApp } from './GameApp';
 import { layoutFor, PLOT_LOCAL, plotToWorld } from './layout';
 import { buildTargetRobot, BUILD_SCALE, PALETTE } from './BaseScene';
+import { placeCarried } from './carryPose';
 import { BrickBatch } from '../world/kit';
 
 /** tag = 머리 위 이름·크기·초당 수익 (참고작: 남의 동물에도 붙음) */
@@ -49,6 +50,11 @@ interface View {
   trainK: number;
   shotT: number;
   shake: number;
+  /** 안고 있는 동물 (info.h) */
+  carryKey: string;
+  carry: { h: AnimalHandle; slot: PenSlot } | null;
+  /** 견착 정도 (훈련 + 두 손 총) */
+  shoulder: number;
 }
 
 const _s: HubSample = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, f: 0 };
@@ -78,7 +84,7 @@ export class HubPeers {
     const v: View = {
       peer: p, avatar: null, char: '', gun: -1, plate, badge, badgeImg, badgeInc, penKey: '', pen: [],
       pos: new THREE.Vector3(0, 0, -20), yaw: 0, vel: new THREE.Vector3(), loading: false,
-      target: null, robot: null, tt: -1, trainK: 0, shotT: 0, shake: 0,
+      target: null, robot: null, tt: -1, trainK: 0, shotT: 0, shake: 0, carryKey: '', carry: null, shoulder: 0,
     };
     this.views.set(p.account, v);
     this.change(p);
@@ -96,6 +102,16 @@ export class HubPeers {
     else if (p.info.gun !== v.gun && v.avatar) { v.gun = p.info.gun; v.avatar.setGun(makeGun(GUNS[p.info.gun]!.model, this.app.kit)); }
     if (p.info.d !== v.penKey) this.rebuildPen(v);
     if ((p.info.tt ?? 0) !== v.tt) this.rebuildTarget(v);
+    if ((p.info.h ?? '') !== v.carryKey) this.rebuildCarry(v);
+  }
+
+  /** 그 사람이 안고 있는 동물 (바뀔 때만): 나와 같은 실제 크기 자세 */
+  private rebuildCarry(v: View): void {
+    v.carryKey = v.peer.info.h ?? '';
+    if (v.carry) { this.app.baseCrowd.remove(v.carry.h); v.carry = null; }
+    const slot = decodePen(v.carryKey)?.[0];
+    if (slot) v.carry = { h: this.app.baseCrowd.add(slot.animal, slot.mutation), slot };
+    v.avatar?.setCarry(!!v.carry);
   }
 
   /** 남의 자리 과녁: 받침 + 단계 색 로봇. 바뀔 때만 다시 (인스턴스 버퍼만 해제) */
@@ -127,6 +143,7 @@ export class HubPeers {
     v.avatar?.root.removeFromParent();
     v.avatar?.dispose();
     for (const a of v.pen) { this.app.baseCrowd.remove(a.h); a.tag.remove(); }
+    if (v.carry) this.app.baseCrowd.remove(v.carry.h);
     v.target?.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
     v.target?.removeFromParent();
     v.plate.remove();
@@ -147,6 +164,7 @@ export class HubPeers {
       v.gun = v.peer.info.gun;
       v.avatar = new HuntAvatar(model, id, makeGun(GUNS[v.gun]!.model, this.app.kit));
       this.app.base.root.add(v.avatar.root);
+      v.avatar.setCarry(!!v.carry);
       if (v.peer.info.c !== v.char) this.rebuildAvatar(v);
     }).catch(() => { v.loading = false; });
   }
@@ -208,8 +226,16 @@ export class HubPeers {
         if (v.robot && v.shake > 0) { v.shake = Math.max(0, v.shake - dt * 3); v.robot.rotation.x = -Math.sin(v.shake * Math.PI) * 0.25 * v.shake; }
       }
       if (v.avatar) {
-        v.avatar.root.visible = app.place !== 'range' && app.place !== 'reveal';
-        v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05);
+        const show = app.place !== 'range' && app.place !== 'reveal';
+        v.avatar.root.visible = show;
+        // 훈련 + 두 손 총이면 견착 (나와 같은 자세)
+        const want = training && GUNS[v.peer.info.gun]?.hands !== 1 ? 1 : 0;
+        v.shoulder += (want - v.shoulder) * Math.min(1, dt * 6);
+        v.avatar.update(dt, v.pos, v.yaw, v.vel, kick * 0.05, null, v.shoulder);
+        if (v.carry) {
+          if (show) placeCarried(app.baseCrowd, v.carry.h, v.carry.slot, v.avatar, v.yaw, app.kit);
+          else app.baseCrowd.setTransform(v.carry.h, 0, -50, 0, 0, 0.0001);
+        }
       }
       // 울타리 동물 (내 PenView와 같은 어슬렁)
       for (const a of v.pen) {

@@ -74,6 +74,8 @@ export interface HubInfo {
   f: number;
   /** 훈련 과녁 단계 (남의 자리 과녁 색) */
   tt?: number;
+  /** 안고 있는 동물 (encodePen 한 마리, '' = 없음): 남에게도 큰 동물을 들고 걷는 모습이 보이게 */
+  h?: string;
 }
 
 /** 서버가 쓰는 칸까지 포함한 룸 사용자 상태 */
@@ -93,8 +95,8 @@ export interface HubUserState extends Partial<HubInfo> {
 }
 
 export type HubInfoField = keyof HubInfo;
-export const HUB_FIELDS: readonly HubInfoField[] = ['c', 'gun', 'pw', 's', 'd', 'f', 'tt'];
-export const HUB_DEFAULTS: HubInfo = { c: 'blue', gun: 0, pw: 0, s: 'hub', d: '', f: 0, tt: 0 };
+export const HUB_FIELDS: readonly HubInfoField[] = ['c', 'gun', 'pw', 's', 'd', 'f', 'tt', 'h'];
+export const HUB_DEFAULTS: HubInfo = { c: 'blue', gun: 0, pw: 0, s: 'hub', d: '', f: 0, tt: 0, h: '' };
 
 const ANIMAL_INDEX = new Map(ANIMALS.map((a, i) => [a.id, i]));
 
@@ -127,6 +129,7 @@ export function sanitizeHubField(k: HubInfoField, v: unknown): HubInfo[HubInfoFi
     case 'd': return typeof v === 'string' && decodePen(v) !== null ? v : undefined;
     case 'f': return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= FENCE_TIER_MAX ? v as number : undefined;
     case 'tt': return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= TARGET_TIER_MAX ? v as number : undefined;
+    case 'h': return typeof v === 'string' && (decodePen(v)?.length ?? 9) <= 1 ? v : undefined;
   }
 }
 

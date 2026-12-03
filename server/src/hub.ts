@@ -79,6 +79,11 @@ export function capBySave(patch: Partial<HubInfo>, st: Record<string, unknown>):
   if (patch.gun !== undefined && !saved.gunsOwned.includes(patch.gun)) patch.gun = saved.gun;
   if (patch.f !== undefined) patch.f = Math.min(patch.f, saved.fenceTier);
   if (patch.tt !== undefined) patch.tt = Math.min(patch.tt, saved.targetTier ?? 0);
+  // 안고 있는 동물은 저장 울타리에 있는 것만 (방금 잡은 동물은 이미 울타리에 들어가 있음)
+  if (patch.h !== undefined && patch.h !== '') {
+    const one = decodePen(patch.h)?.[0];
+    if (!one || !saved.pen.some((p) => p.animal === one.animal && p.size === one.size && p.mutation === one.mutation)) patch.h = '';
+  }
   if (patch.d !== undefined) {
     const shown = decodePen(patch.d) ?? [];
     const left = new Map<string, number>();

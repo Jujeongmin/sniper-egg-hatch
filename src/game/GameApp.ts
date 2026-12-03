@@ -6,7 +6,7 @@ import { Stage3D } from '../core/Stage3D';
 import { loadCharacter } from '../assets/loadAssets';
 import { t } from '../i18n/i18n';
 import { portraitImg } from '../ui/PenPanel';
-import { AnimalCrowd, ANIMAL_WORLD_SCALE as ANIMAL_WORLD_SCALE_N, animalGeometry, hasGunModel, makeGun, bodyScale, type AnimalHandle } from '../models/brickModel';
+import { AnimalCrowd, hasGunModel, makeGun, bodyScale, type AnimalHandle } from '../models/brickModel';
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
@@ -21,6 +21,7 @@ import { CameraDirector } from './CameraDirector';
 import { HubPeers } from './HubPeers';
 import { GhostBases } from './GhostBases';
 import { RarityFx } from './RarityFx';
+import { placeCarried } from './carryPose';
 import { HubClient } from '../net/HubClient';
 import { encodePen, type HubInfo } from '../net/shared/hub.ts';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
@@ -165,6 +166,8 @@ export class GameApp {
     // 빈 자리는 유령 기지로 (최근 유저들의 목장)
     this.ghosts = new GhostBases(this);
     void this.ghosts.start();
+    // 5분마다 서버 시각 차이를 다시 잼 (낮·밤 판정이 서버와 어긋나지 않게)
+    window.setInterval(() => { void this.api.resyncClock().catch(() => undefined); }, 5 * 60_000);
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
     // 총알 모양 = 든 총 등급
@@ -185,7 +188,7 @@ export class GameApp {
   /** 남에게 보이는 내 정보 (허브) */
   private hubInfo(): HubInfo {
     const s = this.state;
-    return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier, tt: s.targetTier ?? 0 };
+    return { c: s.char, gun: s.gun, pw: incomePerSec(s), s: this.place === 'range' || this.place === 'reveal' || this.place === 'transition' ? 'range' : this.training ? 'training' : 'hub', d: encodePen(s.pen), f: s.fenceTier, tt: s.targetTier ?? 0, h: this.carry && this.carry.drop < 0 ? encodePen([this.carry.slot]) : '' };
   }
 
   /** 희귀 포획 자랑 배너 (방 전체) */
@@ -265,7 +268,8 @@ export class GameApp {
     this.peers?.update(dt);
     this.ghosts?.update();
     if (this.hub) {
-      this.hub.setInfo({ s: this.hubInfo().s });
+      const hi = this.hubInfo();
+      this.hub.setInfo({ s: hi.s, h: hi.h });
       this.hub.update(performance.now(), this.pos.x, this.pos.z, this.yaw, this.velocity.x, this.velocity.z);
     }
     const directed = this.director.update(dt);
@@ -567,19 +571,8 @@ export class GameApp {
     const c = this.carry!;
     const sc = bodyScale(c.slot.animal, c.slot.size);
     if (c.drop < 0) {
-      const r = this.avatar.carryPoint(_v);
-      // 안은 크기 = 실제 크기 (사용자 2026-12-02 "큰 동물을 들고 있는 게 재미"). 작은 동물은 두 팔 사이 공만큼은 되게.
-      // 큰 동물은 품은 자리에서 앞으로 내밀고, 바닥에 박히지 않게 위로 들어 올림 (참고작: 캐릭터보다 큰 코뿔소를 들고 걸음)
-      const bs = animalGeometry(c.slot.animal, this.kit).boundingSphere!;
-      const fit = Math.max(sc, (r * 1.3) / (bs.radius * ANIMAL_WORLD_SCALE_N));
-      const k = fit * ANIMAL_WORLD_SCALE_N, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-      const R = bs.radius * k;
-      const fwd = Math.max(0, R - r * 1.3) * 0.75;
-      _v.x += sy * fwd; _v.z += cy * fwd;
-      _v.y = Math.max(_v.y, R * 0.8 + 0.05);
-      c.fit = fit;
-      this.baseCrowd.setTransform(c.h, _v.x - (bs.center.x * cy + bs.center.z * sy) * k, _v.y - bs.center.y * k, _v.z - (-bs.center.x * sy + bs.center.z * cy) * k, this.yaw, fit);
-      this.baseCrowd.setMoving(c.h, 0);
+      // 안은 크기 = 실제 크기, 큰 동물은 앞으로 내밀고 들어 올림 (다른 유저 표시와 같은 함수)
+      c.fit = placeCarried(this.baseCrowd, c.h, c.slot, this.avatar, this.yaw, this.kit);
       // 놓을 자리 (참고작): 캐릭터 앞 바닥 원. 울타리 안이면 흰색(놓을 수 있음), 밖이면 빨간색. 탭·클릭·E로 놓음
       const p = L.pen;
       // 놓을 자리 = 마우스(또는 탭)가 가리키는 바닥 (없으면 캐릭터 앞)

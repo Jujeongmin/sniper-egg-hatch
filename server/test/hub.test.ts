@@ -164,3 +164,18 @@ describe('ghost bases', () => {
     expect(g.acc).toBe(undefined);
   });
 });
+
+describe('carried animal', () => {
+  test('only an animal in the saved pen can be shown as carried', async (server) => {
+    await $global.updateUserState('carrier', { save: { v: 1, lastSeen: Date.now(), pen: [{ animal: 'bunny', size: 'huge', mutation: 'gold' }] } });
+    await enter(server, 'carrier');
+    server.connect({ account: 'carrier', roomId: ROOM });
+    expect((await server.hubInfo({ h: '0.2.2' })).ok).toBe(true);
+    expect((await mine(server, 'carrier')).h).toBe('0.2.2');
+    server.connect({ account: 'carrier', roomId: ROOM });
+    expect((await server.hubInfo({ h: '0.3.2' })).ok).toBe(true);
+    expect((await mine(server, 'carrier')).h).toBe('');
+    server.connect({ account: 'carrier', roomId: ROOM });
+    expect((await server.hubInfo({ h: '0.0.0,0.0.0' })).ok).toBe(false);
+  });
+});

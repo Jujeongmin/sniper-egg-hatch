@@ -137,7 +137,8 @@ export class HubClient {
       }
       if (s.x !== 0 || typeof s.c !== 'string' || typeof s.g !== 'number') continue;
       seen.add(s.account);
-      const info: HubInfo = { c: s.c, gun: s.gun ?? 0, pw: s.pw ?? 0, s: s.s ?? 'hub', d: s.d ?? '', f: s.f ?? 0 };
+      // tt·h도 받음 (예전엔 빠져 남의 과녁 단계가 늘 기본값이었음)
+      const info: HubInfo = { c: s.c, gun: s.gun ?? 0, pw: s.pw ?? 0, s: s.s ?? 'hub', d: s.d ?? '', f: s.f ?? 0, tt: s.tt ?? 0, h: s.h ?? '' };
       let p = this.peers.get(s.account);
       if (!p) {
         p = { account: s.account, nick: s.n ?? '', seat: s.g, info, brag: s.b ?? '', buffer: new HubBuffer() };

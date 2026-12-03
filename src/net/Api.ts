@@ -73,6 +73,13 @@ export class Api {
     this.clockOffset = r.now - (sent + Date.now()) / 2;
     return r;
   }
+  /** 서버 시각 차이 다시 재기 (낮·밤이 모든 유저에게 같게: 오래 켜 둔 기기 시계가 조금씩 어긋나는 것) */
+  async resyncClock(): Promise<void> {
+    if (this.mode !== 'server') return;
+    const sent = Date.now();
+    const r = await this.call<{ now: number }>('freeInfo');
+    if (typeof r.now === 'number') this.clockOffset = r.now - (sent + Date.now()) / 2;
+  }
   claimBoost() { return this.call<{ ok: boolean; boostUntil: number; state: GameState }>('claimBoost'); }
   train(clicks: number) { return this.call<{ ok: boolean; state: GameState; accepted: number }>('train', clicks); }
   rangeEnter() { return this.call<{ ok: true; session: SessionInfo } | Fail>('rangeEnter'); }

@@ -465,7 +465,7 @@ export class Server {
   async hubState(): Promise<{ ok: boolean; users: Array<{ account: string } & Record<string, unknown>> }> {
     if (!hubOf()) return { ok: false, users: [] };
     const all = await $room.getAllUserStates();
-    return { ok: true, users: all.map((u: Record<string, unknown> & { account: string }) => ({ account: u.account, n: u.n, c: u.c, g: u.g, gun: u.gun, pw: u.pw, s: u.s, d: u.d, f: u.f, b: u.b, p: u.p, x: u.x })) };
+    return { ok: true, users: all.map((u: Record<string, unknown> & { account: string }) => ({ account: u.account, n: u.n, c: u.c, g: u.g, gun: u.gun, pw: u.pw, s: u.s, d: u.d, f: u.f, tt: u.tt, h: u.h, b: u.b, p: u.p, x: u.x })) };
   }
 
   async hubBye(): Promise<{ ok: boolean }> {
