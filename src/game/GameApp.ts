@@ -11,7 +11,7 @@ import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
 import { incomePerSec, maxZoneFor, shotGain, TRAIN_MAX_CPS } from '../sim/econ.ts';
-import { formatNum } from '../sim/format.ts';
+import { formatNum, formatPct } from '../sim/format.ts';
 import type { GameState, PenSlot } from '../sim/state.ts';
 import { FloatText } from '../ui/FloatText';
 import { Hud } from '../ui/Hud';
@@ -196,7 +196,7 @@ export class GameApp {
     const [animal, , , oneIn] = b.split('|');
     if (!animal) return;
     const who = mine ? t('brag.you') : safeDisplayNick(nick) || t('peer.player');
-    this.hud.showBanner(t('brag.msg', { nick: who, animal: t(`animal.${animal}`), n: Number(oneIn).toLocaleString() }), 4000);
+    this.hud.showBanner(t('brag.msg', { nick: who, animal: t(`animal.${animal}`), n: formatPct(Number(oneIn)) }), 4000);
   }
 
   /** 서버 응답 상태 반영 (모든 창·씬이 구독) */

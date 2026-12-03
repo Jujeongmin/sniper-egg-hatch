@@ -19,7 +19,7 @@ import type { ShootOk } from '../net/Api';
 import { animalById, RARITY_ORDER, ZONES, type Rarity } from '../sim/content.ts';
 import { slotIncome } from '../sim/econ.ts';
 import type { FieldAnimal } from '../sim/hunt.ts';
-import { formatNum } from '../sim/format.ts';
+import { formatNum, formatPct } from '../sim/format.ts';
 import { el, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
 import type { GameApp } from './GameApp';
@@ -389,11 +389,11 @@ export class Reveal {
     const t0 = performance.now();
     while (performance.now() - t0 < countMs) {
       const k = (performance.now() - t0) / countMs;
-      setText(this.odds, t('reveal.oneIn', { n: formatNum(Math.max(1, Math.round(r.oneIn * k * k))) }));
+      setText(this.odds, t('reveal.oneIn', { n: formatPct(Math.max(1, r.oneIn * k * k)) }));
       this.eggShake = k;
       await wait(30);
     }
-    setText(this.odds, t('reveal.oneIn', { n: r.oneIn.toLocaleString() }));
+    setText(this.odds, t('reveal.oneIn', { n: formatPct(r.oneIn) }));
     if (big) app.cam.shake(0.3);
     await wait(steps.length ? 250 : 500);
     // 크기 단계: 점점 세게 흔들림 → 쾅 하고 커짐 (큰 → 거대 → 초거대)

@@ -28,3 +28,12 @@ export function formatNum(n: number): string {
 export function formatMult(m: number): string {
   return m < 1000 ? String(Number(m.toPrecision(3))) : formatNum(m);
 }
+
+/** 확률 1/n을 퍼센트로 (% 기호 없이): 10% 이상 정수, 1% 이상 소수 한 자리, 그 아래는 유효숫자 2자리 (0.025, 0.0067) */
+export function formatPct(oneIn: number): string {
+  const p = 100 / Math.max(1, oneIn);
+  if (p >= 10) return String(Math.round(p));
+  if (p >= 1) return String(Number(p.toFixed(1)));
+  const d = Math.min(12, Math.ceil(-Math.log10(p)) + 1);
+  return p.toFixed(d).replace(/0+$/, '').replace(/\.$/, '');
+}

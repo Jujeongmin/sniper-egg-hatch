@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import { ANIMALS, MUTATION_IDS, SIZE_IDS, ZONES } from '../sim/content.ts';
-import { formatNum } from '../sim/format.ts';
+import { formatNum, formatPct } from '../sim/format.ts';
 import type { GameApp } from '../game/GameApp';
 import { RARITY_COLOR } from '../game/Reveal';
 import { button, el } from './dom';
@@ -57,7 +57,7 @@ export class DexPanel {
       card.style.background = `linear-gradient(180deg, ${RARITY_COLOR[a.rarity]}, ${RARITY_COLOR[a.rarity]}bb)`;
       const rr = el('div', 'rr', t(`rarity.${a.rarity}`));
       rr.style.color = RARITY_COLOR[a.rarity];
-      card.append(portraitImg(a.id, known), el('div', 'nm', known ? t(`animal.${a.id}`) : t('dex.unknown')), rr, el('div', 'od', t('dex.odds', { n: formatNum(Math.round(total / a.weight)) })));
+      card.append(portraitImg(a.id, known), el('div', 'nm', known ? t(`animal.${a.id}`) : t('dex.unknown')), rr, el('div', 'od', t('dex.odds', { n: formatPct(total / a.weight) })));
       const marks = el('div', 'dex-marks');
       SIZE_IDS.forEach((sz, si) => {
         marks.append(el('span', '', sz === 'normal' ? '·' : t(`size.${sz}`)));
