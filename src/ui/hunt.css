@@ -491,3 +491,11 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .idle-amount .ico { width: 6.4vh; height: 6.4vh; }
 .idle-amount span.outline { font-size: 6vh; color: #ffd84d; white-space: nowrap; }
 .btn.idle-go { display: block; margin: 1.6vh auto 0; min-width: 24vh; padding: 1.3vh 3vh; font-size: 3vh; color: #fff; -webkit-text-stroke: .14em #1f5a1a; paint-order: stroke fill; background: linear-gradient(180deg, #8ce35f, #45b33a); box-shadow: 0 .5vh 0 #2f8a2a; }
+
+/* 사격장 나가기: 터치는 버튼, PC(마우스)는 Esc 키 안내 (조준 중 커서가 숨어 버튼을 못 누름) */
+.r-esc { position: absolute; left: 50%; bottom: 2.4vh; translate: -50% 0; display: none; align-items: center; gap: .8vh; color: #fff; font-size: 2.2vh; }
+.r-esc b { display: inline-flex; align-items: center; justify-content: center; min-width: 4.2vh; height: 4.2vh; padding: 0 .8vh; border-radius: 1vh; background: #fff; color: #2b3a67; font-size: 2vh; box-shadow: 0 .45vh 0 #9aa3bf; }
+@media (hover: hover) and (pointer: fine) {
+  .r-leave { display: none; }
+  .r-esc { display: flex; }
+}

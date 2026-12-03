@@ -254,7 +254,10 @@ export class RangeScene {
     this.msg = el('div', 'r-msg outline');
     for (let i = 0; i < 32; i++) { const tg = el('div', 'r-rarity outline'); tg.hidden = true; this.rarityTags.push(tg); }
     this.uiRoot.append(...this.rarityTags);
-    this.uiRoot.append(this.scope, this.title, this.msg, cross, this.reticle, this.distEl, this.maxTag, zoomBox, leave);
+    // PC(마우스): 조준 중엔 커서를 숨기고 마우스로 화면을 돌려 버튼을 누를 수 없음 (사용자 2026-12-03) → 버튼 대신 Esc 안내 (CSS가 기기별로 하나만 보임)
+    const esc = el('div', 'key r-esc');
+    esc.append(el('b', '', 'Esc'), el('span', 'outline', t('range.leave')));
+    this.uiRoot.append(this.scope, this.title, this.msg, cross, this.reticle, this.distEl, this.maxTag, zoomBox, leave, esc);
     cross.hidden = true;
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
@@ -275,7 +278,11 @@ export class RangeScene {
     app.ui.append(this.uiRoot);
     // 같은 월드에 늘 보임 (기지에서도 입구 너머로 사냥터와 동물이 보이게)
     this.build();
-    window.addEventListener('keydown', (e) => this.keys.add(e.code));
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      // Esc = 사격장 나가기 (맞는 연출 중엔 안 됨)
+      if (e.code === 'Escape' && this.app.place === 'range' && !e.repeat) void this.exit();
+    });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('wheel', (e) => {
       if (this.app.place !== 'range') return;
