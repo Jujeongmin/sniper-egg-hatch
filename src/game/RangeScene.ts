@@ -304,7 +304,7 @@ export class RangeScene {
   }
 
   /** 입장 직후 자동 확대 (참고작): 왼쪽 줌 막대가 올라가며 내 최대 사거리 선까지 당겨 봄 */
-  private autoZoom: { t: number; z0: number; z1: number; p0: number; p1: number; y0: number } | null = null;
+  private autoZoom: { t: number; dur: number; z0: number; z1: number; p0: number; p1: number; y0: number } | null = null;
   private autoPending = false;
 
   private startAutoZoom(): void {
@@ -313,15 +313,18 @@ export class RangeScene {
     // 참고작: 줌 막대가 끝까지 올라가며 최대 사거리 선까지 당겨 봄 (총의 최대 배율)
     const z1 = this.maxZoom;
     const p1 = -Math.atan2(EYE_Y - RANGE_Y, dz);
-    this.autoZoom = { t: 0, z0: this.zoom, z1, p0: this.pitch, p1, y0: this.yaw };
+    // 배율이 클수록 조금 더 천천히 (×2마다 +0.3초, 1.8~2.8초)
+    const dur = Math.min(2.8, 1.8 + 0.3 * Math.log2(Math.max(1, z1 / Math.max(1, this.zoom))));
+    this.autoZoom = { t: 0, dur, z0: this.zoom, z1, p0: this.pitch, p1, y0: this.yaw };
   }
 
   private updateAutoZoom(dt: number): void {
     const a = this.autoZoom;
     if (!a) return;
-    a.t = Math.min(1, a.t + dt / 1.8);
+    a.t = Math.min(1, a.t + dt / a.dur);
     const k = a.t < 0.5 ? 2 * a.t * a.t : 1 - (-2 * a.t + 2) ** 2 / 2;
-    this.setZoom(a.z0 + (a.z1 - a.z0) * k);
+    // 배율은 곱으로 보간 (사용자 2026-12-03 "확대될 때 어지럽다": 더하기로 키우면 시작 직후 화면이 확 좁아짐 → 같은 비율로 고르게)
+    this.setZoom(a.z0 * (a.z1 / a.z0) ** k);
     this.pitch = a.p0 + (a.p1 - a.p0) * k;
     // 확대가 끝나면 정면(협곡 가운데): 멀리서는 조금만 돌아가 있어도 벽만 보임
     this.yaw = a.y0 * (1 - k);
