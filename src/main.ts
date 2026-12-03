@@ -27,6 +27,7 @@ import { icon } from './ui/icons';
 import { PendingPanel } from './ui/PendingPanel';
 import { PenPanel } from './ui/PenPanel';
 import { loadUiPack } from './ui/uiPack';
+import { checkUpdateNow, startUpdateCheck } from './ui/UpdateNotice';
 import { gunIcons } from './ui/gunIcons';
 import { formatNum } from './sim/format.ts';
 import { GUNS } from './sim/content.ts';
@@ -42,6 +43,8 @@ async function boot(): Promise<void> {
   const ui = document.getElementById('ui') as HTMLElement;
   await Promise.all([applyLang(), loadUiPack()]);
   document.title = t('game.title');
+  // 새 버전 배포되면 접속 중인 유저에게 [재접속] 창 (저장은 행동마다 서버에 되므로 따로 할 것 없음)
+  startUpdateCheck(ui, () => undefined);
   const app = new GameApp(canvas, ui);
   try {
     await app.start();
@@ -49,6 +52,8 @@ async function boot(): Promise<void> {
     if (e instanceof Error && e.message === 'offline') { showOffline(ui); return; }
     throw e;
   }
+  // 배포하면 게임 서버가 다시 시작돼 접속이 끊김 → 그때 바로 새 버전 확인
+  app.api.net?.listeners.add({ onDisconnect: () => checkUpdateNow(), onRoomDisconnect: () => checkUpdateNow() });
   const range = new RangeScene(app);
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
