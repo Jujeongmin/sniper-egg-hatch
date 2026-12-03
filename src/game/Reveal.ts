@@ -64,6 +64,9 @@ function raysTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** 비행 카메라가 옆으로 빠질 수 있는 한계 (사격장 x): 가장자리 장식 FIELD_HALF_WIDTH-1 ~ 벽 +3보다 안쪽 */
+const CAM_X_MAX = 12;
+
 export class Reveal {
   private readonly app: GameApp;
   private readonly crowd: AnimalCrowd;
@@ -501,13 +504,18 @@ export class Reveal {
     this.bullet.lookAt(f.to);
     this.bullet.rotateX(Math.PI / 2);
     // 옆에서 나란히 따라감 (사용자 2026-12-03: 뒤에서 보면 꼬리가 카메라에 잘림 → 총알 옆모습 + 꼬리가 화면을 가로지르게)
-    const sx = f.dir.z, sz = -f.dir.x, sl = Math.hypot(sx, sz) || 1;
+    let sx = f.dir.z, sz = -f.dir.x;
+    const sl = Math.hypot(sx, sz) || 1;
+    // 옆은 늘 협곡 가운데 쪽 (사용자 2026-12-03 "총알이 벽에 가림": 벽 쪽으로 빠지면 벽·장식 뒤에서 찍힘). 사격장 x = 0이 가운데
+    if (((f.from.x + f.to.x) / 2) * sx > 0) { sx = -sx; sz = -sz; }
     // 끝에서는 뒤·옆으로 물러나 맞는 동물 전체가 보이게 (카메라가 동물 몸속에 들어가지 않게)
     const pull = THREE.MathUtils.smoothstep(k, 0.5, 0.85);
     cam.position.copy(this.bullet.position).addScaledVector(f.dir, -0.5 - pull * 4);
     cam.position.x += (sx / sl) * (2.4 + pull * 5);
     cam.position.z += (sz / sl) * (2.4 + pull * 5);
     cam.position.y += 0.3 + pull * 1.2;
+    // 벽(±19)·가장자리 장식(±15~17) 안쪽에 머묾
+    cam.position.x = THREE.MathUtils.clamp(cam.position.x, -CAM_X_MAX, CAM_X_MAX);
     cam.lookAt(this.bullet.position.x - f.dir.x * 0.4, this.bullet.position.y - f.dir.y * 0.4, this.bullet.position.z - f.dir.z * 0.4);
     // 속도감: 출발 때 넓게(FOV 84) 잡았다가 좁아지고, 화면이 살짝 기울며 흔들림
     cam.rotateZ(Math.sin(f.t * 5) * 0.05);
