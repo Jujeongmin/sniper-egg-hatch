@@ -649,7 +649,7 @@ export class RangeScene {
         // 보이는데 서버가 "이미 잡음"이면 화면에서도 바로 빼서, 보이는데 안 잡히는 동물이 없게 (사용자 2026-12-03)
         if (r.reason === 'gone') this.markHit(hit.fid);
         // range·cooldown·gone(이미 잡힘/사라짐)·time: 글자 없이 넘어감 (다음 발 쏘면 됨)
-        if (import.meta.env.DEV) console.debug('shot rejected', r.reason);
+        console.warn('[hunt] shot rejected:', r.reason, hit.fid, { t: tShot, now: Date.now(), offset: this.app.api.clockOffset, seed: this.session?.seed });
         return;
       }
       this.app.place = 'reveal';
