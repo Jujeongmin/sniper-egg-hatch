@@ -312,6 +312,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .h-note { display: flex; align-items: center; gap: 1.2vh; background: rgba(24, 28, 44, .92); border: .4vh solid #0d1020; border-radius: 2.2vh; padding: 1.2vh 1.6vh; min-width: 30vh; max-width: 46vh; box-shadow: 0 .6vh 0 rgba(0,0,0,.35); transform: translateX(120%); opacity: 0; transition: transform .3s cubic-bezier(.2,1.4,.4,1), opacity .25s; pointer-events: auto; }
 .h-note.on { transform: none; opacity: 1; }
 .h-note-ico { width: 5.4vh; height: 5.4vh; flex: none; }
+.h-note-img { width: 9vh; height: 6.8vh; object-fit: contain; filter: drop-shadow(0 .3vh 0 rgba(0,0,0,.35)); }
 .h-note-txt { flex: 1; text-align: center; }
 .h-note-title { color: #ffd34d; font-size: 2.3vh; }
 .h-note-body { color: #fff; font-size: 2vh; }

@@ -152,11 +152,14 @@ export class Hud {
    * 오른쪽 아래 알림 카드 (참고작 이벤트 카드 모양: 어두운 둥근 판 + 노란 제목 + 흰 본문). 버튼이 있으면 누르면 onAction.
    * 쌓이면 위로 올라가고 3개까지. 방치 보상·업그레이드 가능 알림에 씀.
    */
-  notify(o: { top?: boolean; icon?: IconName; title: string; body: string; action?: string; onAction?: () => void; ms?: number }): void {
+  /** img = 아이콘 대신 그림 (총 그림 등), title이 비면 제목 줄 없음 */
+  notify(o: { top?: boolean; icon?: IconName; img?: string; title: string; body: string; action?: string; onAction?: () => void; ms?: number }): void {
     const card = el('div', 'h-note ui-on');
-    if (o.icon) { const ic = icon(o.icon); ic.classList.add('h-note-ico'); card.append(ic); }
+    if (o.img) { const im = el('img', 'h-note-ico h-note-img'); im.alt = ''; im.src = o.img; card.append(im); }
+    else if (o.icon) { const ic = icon(o.icon); ic.classList.add('h-note-ico'); card.append(ic); }
     const txt = el('div', 'h-note-txt');
-    txt.append(el('div', 'h-note-title outline', o.title), el('div', 'h-note-body outline', o.body));
+    if (o.title) txt.append(el('div', 'h-note-title outline', o.title));
+    txt.append(el('div', 'h-note-body outline', o.body));
     card.append(txt);
     const close = (): void => { card.classList.remove('on'); window.setTimeout(() => card.remove(), 300); };
     if (o.action && o.onAction) {

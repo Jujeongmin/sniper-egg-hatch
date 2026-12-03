@@ -284,22 +284,50 @@ export class BaseScene {
       this.root.add(grp);
     }
     this.owned.push(mat, frame, tex);
-    // 가운데 표지 (오른쪽 문짝에 붙음)
+    // 가운데 표지 (오른쪽 문짝에 붙음): 글 대신 달 + 남은 밤 시간 (사용자 2026-12-03 "글 쓰지 말고 밤 표시하고 남은 시간")
     const sc = document.createElement('canvas');
     sc.width = 512; sc.height = 128;
-    const sg = sc.getContext('2d')!;
-    sg.fillStyle = '#e2445c'; sg.beginPath(); sg.roundRect(6, 6, 500, 116, 28); sg.fill();
-    sg.lineWidth = 8; sg.strokeStyle = '#1b2036'; sg.stroke();
-    sg.font = `64px ${fontFamily}`; sg.textAlign = 'center'; sg.textBaseline = 'middle';
-    sg.lineJoin = 'round'; sg.lineWidth = 12; sg.strokeText(t('world.gate'), 256, 68, 470);
-    sg.fillStyle = '#ffffff'; sg.fillText(t('world.gate'), 256, 68, 470);
     const st = new THREE.CanvasTexture(sc);
     st.colorSpace = THREE.SRGBColorSpace;
+    this.gateSign = { canvas: sc, tex: st, shown: -1 };
+    this.drawGateSign(0);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
     sign.position.set(2.2, H * 0.62, -0.19);
     sign.rotation.y = Math.PI;
     this.gateR.add(sign);
     this.owned.push(sign.geometry, sign.material as THREE.Material, st);
+  }
+
+  private gateSign: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; shown: number } | null = null;
+
+  /** 닫힌 문 표지: 남은 밤 시간(초). 바뀔 때만 다시 그림 */
+  setGateTimer(sec: number): void {
+    const g = this.gateSign;
+    if (!g || g.shown === sec) return;
+    this.drawGateSign(sec);
+  }
+
+  private drawGateSign(sec: number): void {
+    const g = this.gateSign!;
+    g.shown = sec;
+    const c = g.canvas.getContext('2d')!;
+    c.clearRect(0, 0, 512, 128);
+    c.fillStyle = '#2b3a67'; c.beginPath(); c.roundRect(6, 6, 500, 116, 28); c.fill();
+    c.lineWidth = 8; c.strokeStyle = '#1b2036'; c.stroke();
+    // 초승달 (노랑 원에서 남색 원을 빼서)
+    c.save();
+    c.beginPath(); c.arc(150, 64, 40, 0, Math.PI * 2); c.fillStyle = '#ffd34d'; c.fill();
+    c.globalCompositeOperation = 'destination-out';
+    c.beginPath(); c.arc(170, 50, 36, 0, Math.PI * 2); c.fill();
+    c.restore();
+    c.fillStyle = '#ffd34d';
+    for (const [x, y, r] of [[218, 34, 5], [104, 30, 4], [208, 96, 3]] as const) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    const m = Math.floor(sec / 60), ss = sec % 60;
+    const txt = `${m}:${String(ss).padStart(2, '0')}`;
+    c.font = `72px ${fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = '#1b2036'; c.strokeText(txt, 340, 68);
+    c.fillStyle = '#ffffff'; c.fillText(txt, 340, 68);
+    g.tex.needsUpdate = true;
   }
 
   /** 밤 = 닫힘 (양쪽 문이 가운데로 미끄러져 모임) */

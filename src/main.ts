@@ -78,7 +78,8 @@ async function boot(): Promise<void> {
     const g = GUNS[i];
     if (!g || gunToasted.has(i) || app.displayCoins < g.price) return;
     gunToasted.add(i);
-    app.hud.notify({ top: true, icon: 'gun', title: t('gun.unlocked'), body: `${t(`gun.${g.id}`)}  ${formatNum(g.price)}`, action: t('shop.buyNow'), onAction: () => shop.open(i), ms: 7000 });
+    // 글 제목 없이: 실제 총 그림 + 이름·가격 + 사기 (사용자 2026-12-03)
+    app.hud.notify({ top: true, img: gunIcons(app.kit)[i], title: '', body: `${t(`gun.${g.id}`)}  ${formatNum(g.price)}`, action: t('shop.buyNow'), onAction: () => shop.open(i), ms: 7000 });
   });
   const sellPanel = new SellPanel(app);
   app.onSellReach = () => sellPanel.open();
@@ -131,6 +132,8 @@ async function boot(): Promise<void> {
   };
   clock.onDay = () => { app.base.setGateClosed(false); app.hud.showBanner(t('world.open'), 2600); };
   app.base.setGateClosed(gateShut(), true);
+  // 닫힌 문 표지에 남은 밤 시간
+  app.stage.onFrame(() => { if (app.base.gateClosed) app.base.setGateTimer(Math.ceil(clock.phase.msLeft / 1000)); });
   // 밤에 첫 동물을 잡으면 그때 문이 닫힘
   app.onState(() => { if (app.place === 'base' && gateShut() !== app.base.gateClosed) app.base.setGateClosed(gateShut()); });
   app.onGate = () => {

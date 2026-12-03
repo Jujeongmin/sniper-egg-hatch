@@ -97,7 +97,6 @@ export const STRINGS = {
   'shop.perShot': { ko: '훈련 +{n}/발', en: '+{n} range/shot' },
   'shop.zoom': { ko: '줌 x{n}', en: 'Zoom x{n}' },
   'shop.luck': { ko: '최대 행운 x{n}', en: 'Max luck x{n}' },
-  'gun.unlocked': { ko: '새 총 해금!', en: 'New gun unlocked!' },
   'shop.buyNow': { ko: '사기', en: 'Buy' },
   'shop.noCoins': { ko: '코인이 부족해요', en: 'Not enough coins' },
   'shop.bought': { ko: '{name} 구매!', en: 'Bought {name}!' },
