@@ -8,3 +8,4 @@
 - 개발 서버 포트 5173. 개발 서버에서 서버 연결이 안 되면 같은 서버 코드를 브라우저에서 돌리는 로컬 모드(`src/net/LocalServer.ts`)로 동작. 배포판은 로컬로 떨어지지 않는다.
 - 설계: `docs/superpowers/specs/2026-12-02-dazepop-hunt-design.md`, 진행 기록: `.superpowers/sdd/m1/progress.md`(git 무시).
 - 메모리 체크리스트(`~/.claude/web-game-memory-checklist.md`) 준수. 같은 이름 에셋 교체 금지(바꾸면 파일명 `_v2`).
+- Verse8 도구 연결됨 (2026-12-03, 사용자 결정): 원격 `origin`도 같은 주소(도구가 `origin`을 봄). 커밋 검사 훅이 깔려서 커밋은 `verse8_checkpoint`로. Verse8 도구 규칙은 `AGENTS.md`. 웹 게시는 서버 파일(server.js)을 안 올려서, 서버를 바꿨으면 `verse8_deploy`(dryRun 먼저, 사용자 확인 후)로 게시해야 배포 서버가 바뀜.
