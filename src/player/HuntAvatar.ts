@@ -122,9 +122,10 @@ export function brickGunMount(gun: THREE.Object3D): WeaponMount {
     fitAs: oneHand ? 'pistol' : 'sniper',
     // 권총은 한 손 (참고작: 오른팔로만 들고 다니고 쏨)
     leftHandIk: !oneHand,
-    // 두 손 총 견착 (훈련 책상, 참고작): 오른손을 어깨 높이·몸 가까이로 올려 개머리판을 어깨에 댐. adsBlend로 섞음
+    // 두 손 총 견착 (훈련 책상, 참고작): 오른손을 어깨 높이로 올림. adsBlend로 섞음
+    // 몸 가운데(0.11)면 큰 머리·몸통에 가려 총이 안 보여서 오른쪽 바깥으로 뺌 (사용자 2026-12-03 "내 총이 보여야")
     // 권총은 훈련 때 오른팔을 앞으로 쭉 뻗어 겨눔 (사용자 2026-12-03 "총을 앞으로 안 내밀고 쏨")
-    adsHoldOffset: (oneHand ? [0.26, 0.12, 0.42] : [0.11, 0.1, 0.2]) as [number, number, number],
+    adsHoldOffset: (oneHand ? [0.26, 0.12, 0.42] : [0.24, 0.16, 0.3]) as [number, number, number],
     rightGrip: [gx - halfW - ballR * 0.25, gy, gz],
     supportGrip: [0, under - ballR * 0.6, gz + 0.28],
     muzzle: [0, (maxY + minY) / 2 + (maxY - minY) * 0.2, 0.5],
