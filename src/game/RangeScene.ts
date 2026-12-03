@@ -360,8 +360,6 @@ export class RangeScene {
       const r = await this.app.api.rangeEnter();
       if (!r.ok) {
         this.frozen = null;
-        // 거절돼도(이미 잡힘·사거리·시간) 총알은 날아가 보이게: 맞힌 발은 총구 불꽃만 냈었음
-        this.app.fx.fire(this.shotFrom, this.shotTo, { flashSize: 0 });
         if (r.reason === 'pending') this.app.hud.toast(t('range.pending'), 2600);
         if (r.state) this.app.setState(r.state);
         return false;
@@ -643,6 +641,9 @@ export class RangeScene {
       }
       if (!r.ok) {
         this.frozen = null;
+        // 거절돼도(이미 잡힘·시간·사거리) 총알은 날아가 보이게: 동물을 겨눈 발은 총구 불꽃만 내고 서버 답을 기다려서,
+        // 거절되면 총이 안 나간 것처럼 보였음 (사용자 2026-12-03 "바닥은 쏴지는데 동물한테는 안 쏴진다")
+        this.app.fx.fire(this.shotFrom, this.shotTo, { flashSize: 0 });
         if (r.reason === 'pending') { this.onPending?.(); return; }
         if (r.reason === 'session') { this.app.hud.toast(t('range.renew')); void this.renew(); return; }
         // 보이는데 서버가 "이미 잡음"이면 화면에서도 바로 빼서, 보이는데 안 잡히는 동물이 없게 (사용자 2026-12-03)
