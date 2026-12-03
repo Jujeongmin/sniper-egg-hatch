@@ -594,6 +594,24 @@ export class GameApp {
     }
   }
 
+  /** 울타리 칸 i가 빠짐 (팔기·가방에 넣기 성공, setState 전에 부름). 안고 있는 동물이면 들기 취소, 앞 칸이 빠지면 번호를 당김
+   * (사용자 2026-12-03 "안고 있는 채로 그 동물을 팔아도 계속 안고 있음") */
+  penRemoved(i: number): void {
+    const c = this.carry;
+    if (!c || c.drop >= 0) return;
+    if (i === c.index) {
+      this.endCarry();
+      this.hud.setHotbarAnimal(null);
+      if (this.ring) this.ring.visible = false;
+      this.onCarryIndex?.(-1);
+    } else if (i < c.index) {
+      c.index--;
+      this.onCarryIndex?.(c.index);
+    }
+  }
+  /** 안고 있는 칸 번호가 바뀜 (-1 = 안 안고 있음): 울타리 그림이 그 칸을 숨김 */
+  onCarryIndex: ((index: number) => void) | null = null;
+
   private endCarry(): void {
     if (!this.carry) return;
     this.baseCrowd.remove(this.carry.h);

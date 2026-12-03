@@ -50,7 +50,7 @@ export class SellPanel {
     const list = el('div', 'pen-list');
     const order = s.pen.map((p, i) => ({ p, i, v: sellValue(p, s.fenceTier) })).sort((a, b) => a.v - b.v);
     for (const { p, i, v } of order) {
-      list.append(slotCard(p, s.fenceTier, button(t('pen.sell', { n: formatNum(v) }), () => void this.act(() => this.app.api.sell(i)), 'btn small red')));
+      list.append(slotCard(p, s.fenceTier, button(t('pen.sell', { n: formatNum(v) }), () => void this.act(async () => { const r = await this.app.api.sell(i); if (r.ok) this.app.penRemoved(i); return r; }), 'btn small red')));
     }
     if (order.length === 0) list.append(el('div', 'mdl-desc', t('pen.empty')));
     this.modal.body.replaceChildren(top, el('div', 'ma-head outline', t('pen.backpack')), bag, el('div', 'ma-head outline', t('pen.onPlot')), list);

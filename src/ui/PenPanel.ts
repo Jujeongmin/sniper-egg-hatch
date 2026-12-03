@@ -68,8 +68,8 @@ export class PenPanel {
     const plot = el('div', 'pen-list');
     s.pen.forEach((slot, i) => {
       plot.append(slotCard(slot, s.fenceTier, two(
-        button(t('pen.pickUp'), () => void this.act(() => this.app.api.pickUp(i)), 'btn small blue'),
-        button(t('pen.sellShort'), () => void this.act(() => this.app.api.sell(i)), 'btn small red'),
+        button(t('pen.pickUp'), () => void this.act(async () => { const r = await this.app.api.pickUp(i); if (r.ok) this.app.penRemoved(i); return r; }), 'btn small blue'),
+        button(t('pen.sellShort'), () => void this.act(async () => { const r = await this.app.api.sell(i); if (r.ok) this.app.penRemoved(i); return r; }), 'btn small red'),
       )));
     });
     if (s.pen.length === 0) plot.append(el('div', 'mdl-desc', t('pen.empty')));

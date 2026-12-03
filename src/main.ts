@@ -58,6 +58,7 @@ async function boot(): Promise<void> {
   app.stage.onFrame((dt) => range.update(dt));
   const pen = new PenView(app);
   app.onCarryDone = (i, x, z) => pen.dropSlot(i, x, z);
+  app.onCarryIndex = (i) => pen.hideSlot(i);
   app.stage.onFrame((dt) => pen.update(dt));
   // 울타리·이웃 동물이 add한 뒤에 그림 (등록 순서 = 실행 순서)
   app.stage.onFrame((dt) => app.rarityFx.update(dt, app.place === 'base'));

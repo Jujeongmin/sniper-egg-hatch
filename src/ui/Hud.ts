@@ -96,7 +96,7 @@ export class Hud {
     this.luckyN = el('b', 'outline');
     const lt = el('div', 'h-lucky-t');
     lt.append(el('span', 'outline', 'LUCKY SNIPE'), this.luckyN);
-    const det = button(t('lucky.details'), () => this.notify({ top: true, icon: 'star', title: 'LUCKY SNIPE', body: t('lucky.desc', { n: this.luckyLeft }), ms: 5000 }), 'btn small blue h-lucky-btn');
+    const det = button(t('lucky.details'), () => this.notify({ top: true, icon: 'star', title: 'LUCKY SNIPE', body: this.luckyLeft <= 1 ? t('lucky.descNext') : t('lucky.desc', { n: this.luckyLeft }), ms: 5000 }), 'btn small blue h-lucky-btn');
     this.lucky.append(el('div', 'h-lucky-ico', '🍀'), lt, det);
     this.hotbar = el('div', 'h-hotbar');
     const s1 = el('div', 'h-slot on');
@@ -173,7 +173,8 @@ export class Hud {
   private luckyLeft = 25;
   setLucky(n: number): void {
     this.luckyLeft = n;
-    setText(this.luckyN, String(n));
+    // 숫자만 있으면 "1 = 한 마리 더 잡은 다음"으로 읽힘 (사용자 2026-12-03) → "N번째", 1이면 "다음!"
+    setText(this.luckyN, n <= 1 ? t('lucky.next') : t('lucky.n', { n }));
     this.lucky.classList.toggle('soon', n <= 3);
   }
 
