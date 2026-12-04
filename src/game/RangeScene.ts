@@ -35,6 +35,8 @@ const WALL_X = FIELD_HALF_WIDTH + 3;
 const BASE_FOV = 50;
 /** 총 배율이 그대로 쓰이는 거리 (첫 지역 끝). 이보다 멀면 배율을 거리에 비례해 키움 */
 const ZOOM_REF_DIST = 150;
+/** 첫 지역 최대 확대 (예전 첫 총 배율) */
+const ZOOM_BASE = 5;
 // 지역 순서: 사탕 초원, 블록 숲, 쿠키 사막, 젤리 정글, 솜사탕 설원, 초코 늪, 구름 섬, 용암 화산, 사탕 왕국, 우주
 const ZONE_GROUND = ['#79b04f', '#5f9a45', '#d6bf86', '#4f9a5c', '#e4ebf2', '#6d5a45', '#dfe8f2', '#5a4a52', '#f7c6dc', '#2a2d4a'];
 const ZONE_WALL = ['#8a5a3c', '#6e5038', '#b8895a', '#4a6e40', '#b9c7d6', '#55402f', '#aab9cc', '#3e3338', '#c86b98', '#3c3f6b'];
@@ -309,12 +311,12 @@ export class RangeScene {
   }
 
   /**
-   * 최대 배율 = 총 배율 × (내 최대 사거리 / 150m). 첫 지역(150m)에선 총 배율 그대로, 멀리 갈수록 같이 커짐
-   * (사용자 2026-12-03 "좋은 총 살수록 확대가 떨어지는 것 같다": 총 배율은 5→30배인데 사거리는 150→3050m라 멀리 있는 동물이 점점 작게 보였음)
+   * 최대 배율 = ZOOM_BASE × (내 최대 사거리 / 150m). 첫 지역(150m)에선 5배, 훈련으로 사거리가 늘면 같이 커짐.
+   * 총과는 상관없음 (사용자 2026-12-04 "원작은 총이 좋아지면 주사위만, 최대 확대는 훈련으로")
    */
   private get maxZoom(): number {
     const dz = maxShotDistance(this.app.state.range) - EYE_Z;
-    return GUNS[this.app.state.gun]!.maxZoom * Math.max(1, dz / ZOOM_REF_DIST);
+    return ZOOM_BASE * Math.max(1, dz / ZOOM_REF_DIST);
   }
 
   /** 입장 직후 자동 확대 (참고작): 왼쪽 줌 막대가 올라가며 내 최대 사거리 선까지 당겨 봄 */

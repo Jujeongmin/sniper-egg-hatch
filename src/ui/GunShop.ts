@@ -93,7 +93,7 @@ export class GunShop {
         el('div', 'nm outline', t(`gun.${g.id}`)),
         el('div', 'rr outline', t(`rarity.${g.rarity}`)),
         img, pips,
-        el('div', 'st', `${t('shop.perShot', { n: formatNum(g.rangePerShot) })} · ${t('shop.zoom', { n: g.maxZoom })}`),
+        el('div', 'st', t('shop.perShot', { n: formatNum(g.rangePerShot) })),
         // 주사위 수의 의미: 최대 행운 (금 5, 흰 3을 곱한 값). 행운이 클수록 큰·금 동물이 잘 나옴
         el('div', 'st luck', t('shop.luck', { n: formatNum([...g.dice].reduce((m, k) => m * (k === 'w' ? 3 : 5), 1)) })),
         btn,
