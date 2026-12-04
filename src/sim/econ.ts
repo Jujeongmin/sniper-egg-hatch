@@ -10,7 +10,7 @@ export const BOOST_COOLDOWN_MS = 20_000;
 export function canClaimBoost(lastClaimAt: number, now: number): boolean {
   return now - lastClaimAt >= BOOST_COOLDOWN_MS;
 }
-export const OFFLINE_CAP_MS = 4 * 3600_000;
+export const OFFLINE_CAP_MS = 2 * 3600_000;
 /** 팔 때 = 초당 수익 × 이 초 */
 export const SELL_SECONDS = 60;
 
@@ -269,7 +269,7 @@ export function resolvePending(s: GameState, action: { kind: 'replace'; index: n
   return { ok: true, state: { ...s, pen, pending: null, coins: s.coins + sellValue(old, s.fenceTier) } };
 }
 
-/** 지난 접속 뒤 수익 (시계가 뒤로 가면 0, 상한 4시간). lastSeen = now */
+/** 지난 접속 뒤 수익 (시계가 뒤로 가면 0, 상한 2시간 (사용자 2026-12-04)). lastSeen = now */
 export function accrue(s: GameState, now: number): { state: GameState; gained: number } {
   const dt = Math.min(OFFLINE_CAP_MS, Math.max(0, now - s.lastSeen));
   const gained = (incomePerSec(s) * dt) / 1000;

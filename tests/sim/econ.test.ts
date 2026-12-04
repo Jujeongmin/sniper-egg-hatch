@@ -68,11 +68,12 @@ test('sellSlot removes slot and pays', () => {
   assert.ok(r.ok && r.state.pen.length === 0 && r.state.coins === slotIncome(slot(), 0) * 60);
   assert.deepEqual(sellSlot(st(), 0), { ok: false, reason: 'empty' });
 });
-test('accrue caps at 4h and ignores clock going backwards', () => {
+test('accrue caps at 2h and ignores clock going backwards', () => {
   const s = st({ pen: [slot()], lastSeen: 10_000 });
   assert.equal(accrue(s, 9_000).gained, 0);
   const ten = accrue(s, 10_000 + 10 * 3600_000);
-  assert.equal(ten.gained, incomePerSec(s) * OFFLINE_CAP_MS / 1000);
+  assert.equal(OFFLINE_CAP_MS, 2 * 3600_000);
+  assert.equal(ten.gained, incomePerSec(s) * 7200);
   assert.equal(ten.state.lastSeen, 10_000 + 10 * 3600_000);
 });
 test('gold colossal slot income = base * 15 * 3', () => {
