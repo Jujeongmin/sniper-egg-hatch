@@ -67,6 +67,23 @@ async function boot(): Promise<void> {
   const badge = new PlotBadge(app);
   app.stage.onFrame(() => badge.update());
   app.tapHandler = (tap) => pen.handleTap(tap);
+  app.pickPenAnimal = (tap) => pen.pickAnimal(tap);
+  // 울타리가 꽉 찼을 때 안고 있는 동물 ↔ 누른 울타리 동물 (사용자 2026-12-04 "누른 그 동물과 맞바꿈", 더 좋은 동물이어도 바꿈)
+  let swapping = false;
+  app.onCarrySwap = async (bag, penIdx) => {
+    if (swapping) return;
+    swapping = true;
+    try {
+      const out = app.state.pen[penIdx];
+      const r = await app.api.swapBag(bag, penIdx);
+      if (r.ok && out) { app.swapCarried(out); app.hud.toast(t('carry.swapped')); }
+      app.setState(r.state);
+    } catch {
+      app.hud.toast(t('range.busy'));
+    } finally {
+      swapping = false;
+    }
+  };
   const shop = new GunShop(app);
   const penPanel = new PenPanel(app);
   const pending = new PendingPanel(app);
@@ -161,12 +178,13 @@ async function boot(): Promise<void> {
     // 참고작 영상: 잡으면 사격이 끝나고 내 울타리 앞으로 돌아옴
     await range.exit();
     if (app.state.pending) { pending.openIfPending(); return; }
-    // 울타리가 꽉 차서 가방으로 갔으면: 안지 않고 알림만
+    // 울타리가 꽉 차서 가방으로 갔으면: 안고 다니며 하단 2번 칸에 '팔기' 표시 (사용자 2026-12-04 "아 팔아야하는구나 생각하게끔")
     const bp = app.state.backpack ?? [];
     const lastBag = bp[bp.length - 1];
     if (app.state.pen.length >= app.state.penCap && lastBag && lastBag.animal === r.slot.animal && lastBag.size === r.slot.size && lastBag.mutation === r.slot.mutation) {
       app.arriveAtPen();
-      app.hud.notify({ top: true, icon: 'heart', title: t('pen.toBag'), body: t(`animal.${r.slot.animal}`), ms: 3000 });
+      app.startBagCarry(r.slot, bp.length - 1);
+      app.hud.notify({ top: true, icon: 'heart', title: t(`animal.${r.slot.animal}`), body: t('pen.toBag'), ms: 3000 });
       return;
     }
     const idx = app.state.pen.length - 1;

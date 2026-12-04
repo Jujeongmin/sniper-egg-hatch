@@ -136,6 +136,19 @@ test('full pen sends catches to the backpack; pick up, equip, equip best, sell a
   assert.ok(all.ok && all.state.backpack.length === 0 && all.state.coins > s.coins);
 });
 
+test('swapBagPen swaps a carried bag animal with a pen animal in place', async () => {
+  const e = await import('../../src/sim/econ.ts');
+  const s: GameState = { ...st(), penCap: 2, pen: [slot({ animal: 'bunny' }), slot({ animal: 'fox' })], backpack: [slot({ animal: 'tiger' })] };
+  const r = e.swapBagPen(s, 0, 1);
+  assert.ok(r.ok);
+  if (r.ok) {
+    assert.deepEqual(r.state.pen.map((p) => p.animal), ['bunny', 'tiger']);
+    assert.deepEqual(r.state.backpack.map((p) => p.animal), ['fox']);
+  }
+  assert.deepEqual(e.swapBagPen(s, 1, 0), { ok: false, reason: 'empty' });
+  assert.deepEqual(e.swapBagPen(s, 0, 5), { ok: false, reason: 'empty' });
+});
+
 test('zone completion reward: needs all 8, adds income bonus once', async () => {
   const e = await import('../../src/sim/econ.ts');
   const c = await import('../../src/sim/content.ts');

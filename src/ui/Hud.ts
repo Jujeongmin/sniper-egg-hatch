@@ -192,9 +192,14 @@ export class Hud {
   }
 
   /** 안고 있는 동물 그림 (없으면 칸 숨김) */
-  setHotbarAnimal(img: HTMLImageElement | null): void {
+  setHotbarAnimal(img: HTMLImageElement | null, sell = false): void {
     this.hotAnimal.hidden = !img;
-    if (img) this.hotAnimal.replaceChildren(el('b', 'h-slot-n', '2'), img);
+    this.hotAnimal.classList.toggle('sell', !!img && sell);
+    if (img) {
+      this.hotAnimal.replaceChildren(el('b', 'h-slot-n', '2'), img);
+      // 울타리가 꽉 차서 안고 있는 동물: 팔아야 한다는 표시
+      if (sell) this.hotAnimal.append(el('span', 'h-slot-sell outline', t('carry.sellTag')));
+    }
   }
 
   /** 상점 버튼 그림을 게임 속 총 그림으로 */

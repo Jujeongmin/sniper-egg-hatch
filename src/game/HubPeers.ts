@@ -57,6 +57,7 @@ interface View {
   trainK: number;
   /** 훈련 책상 (두 손 총으로 훈련할 때 솟음, 나와 같은 모양). 지오메트리 공유라 메시만 뗌 */
   desk: THREE.Group | null;
+  deskGun: number;
   shotT: number;
   shake: number;
   /** 안고 있는 동물 (info.h) */
@@ -93,7 +94,7 @@ export class HubPeers {
     const v: View = {
       peer: p, avatar: null, char: '', gun: -1, plate, badge, badgeImg, badgeInc, penKey: '', pen: [],
       pos: new THREE.Vector3(0, 0, -20), yaw: 0, vel: new THREE.Vector3(), loading: false,
-      target: null, robot: null, tt: -1, trainK: 0, desk: null, shotT: 0, shake: 0, carryKey: '', carry: null, shoulder: 0,
+      target: null, robot: null, tt: -1, trainK: 0, desk: null, deskGun: -1, shotT: 0, shake: 0, carryKey: '', carry: null, shoulder: 0,
     };
     this.views.set(p.account, v);
     this.change(p);
@@ -225,8 +226,11 @@ export class HubPeers {
         v.target.position.set(d.x - d.dx * 3 * v.trainK, 0, d.z - d.dz * 3 * v.trainK);
         // 책상: 두 손 총이면 솟아오름 (사용자 2026-12-03 "훈련 책상이 남한테 안 보임")
         const deskOn = v.trainK > 0.01 && GUNS[v.peer.info.gun]?.hands !== 1;
+        // 총이 바뀌면 그 총의 책상으로 다시 (좋은 총일수록 크고 화려함)
+        if (v.desk && v.deskGun !== v.peer.info.gun) { v.desk.removeFromParent(); v.desk = null; }
         if (deskOn && !v.desk) {
-          v.desk = makeTrainDesk();
+          v.deskGun = v.peer.info.gun;
+          v.desk = makeTrainDesk(v.deskGun);
           v.desk.position.set(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);
           v.desk.rotation.y = Math.atan2(d.dx, d.dz);
           app.base.root.add(v.desk);

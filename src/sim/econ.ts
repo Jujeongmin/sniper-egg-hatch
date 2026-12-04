@@ -234,6 +234,17 @@ export function equipFromBackpack(s: GameState, index: number): EconResult {
   return { ok: true, state: { ...s, backpack, pen: [...s.pen, slot] } };
 }
 
+/** 가방 칸 ↔ 울타리 칸 맞바꿈 (울타리가 꽉 찼을 때 안고 있는 동물을 울타리 동물과 바꿈, 사용자 2026-12-04). 같은 칸 번호 유지 */
+export function swapBagPen(s: GameState, bagIndex: number, penIndex: number): EconResult {
+  const bp = s.backpack ?? [];
+  const b = bp[bagIndex], p = s.pen[penIndex];
+  if (!b || !p) return fail('empty');
+  const backpack = bp.slice(), pen = s.pen.slice();
+  backpack[bagIndex] = p;
+  pen[penIndex] = b;
+  return { ok: true, state: { ...s, backpack, pen } };
+}
+
 /** 가장 좋은 것 배치 (EQUIP BEST): 울타리 + 가방 전부에서 수익 높은 순으로 울타리를 채우고 나머지는 가방 */
 export function equipBest(s: GameState): EconResult {
   const all = [...s.pen, ...(s.backpack ?? [])].sort((a, b) => slotIncome(b, s.fenceTier) - slotIncome(a, s.fenceTier));

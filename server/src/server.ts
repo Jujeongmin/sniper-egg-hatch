@@ -4,7 +4,7 @@
  */
 import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, slotIncome, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, sellBackpack, sellAllBackpack,
+  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, slotIncome, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, swapBagPen, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
 import { checkShot, fieldSlot, playerFieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
@@ -327,6 +327,11 @@ export class Server {
   async equip(index: unknown) {
     if (!isIdx(index)) return { ok: false, reason: 'bad' };
     return withState((s) => econ(equipFromBackpack(s, index), s));
+  }
+
+  async swapBag(bagIndex: unknown, penIndex: unknown) {
+    if (!isIdx(bagIndex) || !isIdx(penIndex)) return { ok: false, reason: 'bad' };
+    return withState((s) => econ(swapBagPen(s, bagIndex, penIndex), s));
   }
 
   async equipBest() {

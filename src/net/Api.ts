@@ -98,6 +98,7 @@ export class Api {
   sell(index: number) { return this.call<StateReply>('sell', index); }
   pickUp(index: number) { return this.call<StateReply>('pickUp', index); }
   equip(index: number) { return this.call<StateReply>('equip', index); }
+  swapBag(bagIndex: number, penIndex: number) { return this.call<StateReply>('swapBag', bagIndex, penIndex); }
   equipBest() { return this.call<StateReply>('equipBest'); }
   sellBag(index: number) { return this.call<StateReply>('sellBag', index); }
   sellAllBag() { return this.call<StateReply>('sellAllBag'); }

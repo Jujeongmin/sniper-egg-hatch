@@ -18,6 +18,7 @@ import { BASE_LAYOUT as L, fenceBricks, PLOT_LOCAL, plotToWorld } from './layout
 
 interface Walker { key: string; h: AnimalHandle; slot: PenSlot; x: number; z: number; tx: number; tz: number; yaw: number; pause: number; tag: HTMLDivElement }
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
 const _ndc = new THREE.Vector2();
 const BRICK_H = 0.096 * BUILD_SCALE;
 
@@ -110,7 +111,9 @@ export class PenView {
       const w = old.get(key);
       if (w) { old.delete(key); w.slot = slot; next.push(w); return; }
       const h = this.app.baseCrowd.add(slot.animal, slot.mutation);
-      const [x, z] = this.randomSpot();
+      // 같은 칸이 다른 동물로 바뀌면 (맞바꾸기) 그 자리에서 나타남
+      const prev = this.walkers[i];
+      const [x, z] = prev && old.has(prev.key) ? [prev.x, prev.z] : this.randomSpot();
       const tag = el('div', 'pen-tag outline');
       this.tagLayer.append(tag);
       next.push({ key, h, slot, x, z, tx: x, tz: z, yaw: Math.random() * 6, pause: Math.random() * 2, tag });
@@ -261,6 +264,27 @@ export class PenView {
       if (this.ray.intersectObject(s.mesh, false).length > 0) { this.buy(s.kind); return true; }
     }
     return false;
+  }
+
+  /** 탭이 울타리 동물을 맞혔으면 그 칸 번호, 아니면 -1 (화면에 투영한 몸 중심과의 거리) */
+  pickAnimal(tap: Tap): number {
+    const cam = this.app.stage.camera;
+    const W = innerWidth, H = innerHeight;
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < this.walkers.length; i++) {
+      if (i === this.carryIndex) continue;
+      const w = this.walkers[i]!;
+      const sc = bodyScale(w.slot.animal, w.slot.size);
+      _v.set(w.x, 0.6 * sc + 0.2, w.z).project(cam);
+      if (_v.z > 1) continue;
+      const px = (_v.x * 0.5 + 0.5) * W, py = (-_v.y * 0.5 + 0.5) * H;
+      // 맞힘 반경: 몸 크기를 화면에 투영 (최소 40px)
+      _v2.set(w.x, 1.2 * sc + 0.2, w.z).project(cam);
+      const r = Math.max(40, Math.abs((-_v2.y * 0.5 + 0.5) * H - py) * 1.1);
+      const d = Math.hypot(tap.x - px, tap.y - py);
+      if (d < r && d < bestD) { best = i; bestD = d; }
+    }
+    return best;
   }
 
   /** 안고 오는 동물 칸: 내려놓을 때까지 숨김 */

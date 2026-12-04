@@ -45,7 +45,16 @@ export class SellPanel {
     row.append(val, all);
     top.append(row);
     const bag = el('div', 'pen-list');
-    bp.forEach((p, i) => bag.append(slotCard(p, s.fenceTier, button(t('pen.sell', { n: formatNum(sellValue(p, s.fenceTier)) }), () => void this.act(() => this.app.api.sellBag(i)), 'btn small red'))));
+    // 안고 있는 동물을 맨 위에 빨간 테두리로 (울타리가 꽉 차서 가져온 동물)
+    const held = this.app.carriedBag;
+    const idx = bp.map((_, i) => i);
+    if (held >= 0 && held < bp.length) idx.sort((a, b) => (b === held ? 1 : 0) - (a === held ? 1 : 0));
+    for (const i of idx) {
+      const p = bp[i]!;
+      const card = slotCard(p, s.fenceTier, button(t('pen.sell', { n: formatNum(sellValue(p, s.fenceTier)) }), () => void this.act(() => this.app.api.sellBag(i)), 'btn small red'));
+      if (i === held) { card.classList.add('sell-held'); card.prepend(el('div', 'h-slot-sell outline sell-held-tag', t('sell.held'))); }
+      bag.append(card);
+    }
     if (bp.length === 0) bag.append(el('div', 'mdl-desc', t('sell.bagEmpty')));
     const list = el('div', 'pen-list');
     const order = s.pen.map((p, i) => ({ p, i, v: sellValue(p, s.fenceTier) })).sort((a, b) => a.v - b.v);

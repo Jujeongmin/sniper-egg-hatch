@@ -189,6 +189,7 @@ export class GameApp {
     window.setInterval(() => { void this.api.resyncClock().catch(() => undefined); }, 5 * 60_000);
     this.onState(() => this.hub?.setInfo(this.hubInfo()));
     this.onState((s) => this.base.setTargetTier(s.targetTier ?? 0));
+    this.onState((s) => this.syncBagCarry(s));
     // 총알 모양 = 든 총 등급
     this.onState((s) => { this.fx.tier = GUNS[s.gun]?.rarity ?? 'common'; this.fx.gunId = GUNS[s.gun]?.model ?? 'cork_popper'; });
     this.fx.tier = GUNS[this.state.gun]?.rarity ?? 'common';
@@ -343,6 +344,16 @@ export class GameApp {
     this.cam.turn(look.x, look.y);
     const nearDummy = Math.hypot(this.pos.x - L.dummy.x, this.pos.z - L.dummy.z) < L.dummy.reach;
     let taps = this.controls.drainTaps();
+    // 울타리가 꽉 차서 가방 동물을 안고 있으면: 울타리 동물 탭 = 맞바꿈, 표지판 탭은 그대로, 나머지 탭 = 팔기 안내
+    if (this.carry && this.carry.bag >= 0 && taps.length > 0) {
+      for (const tp of taps) {
+        if (this.tapHandler?.(tp)) continue;
+        const j = this.pickPenAnimal?.(tp) ?? -1;
+        if (j >= 0) this.onCarrySwap?.(this.carry.bag, j);
+        else this.hud.toast(t('carry.fullTap'), 2400);
+      }
+      taps = [];
+    }
     // 동물을 안고 있으면 탭 = 놓기
     if (this.carry && taps.length > 0) {
       const tp = taps[taps.length - 1]!;
@@ -401,7 +412,11 @@ export class GameApp {
     if (this.base.gateClosed && this.pos.z > L.gate.z - 0.8 && Math.abs(this.pos.x) < L.gate.reach) this.pos.z = L.gate.z - 0.8;
     const nearGate = this.pos.z > L.gate.z && Math.abs(this.pos.x - L.gate.x) < L.gate.reach;
     const nearShop = Math.hypot(this.pos.x - L.shop.x, this.pos.z - L.shop.z) < L.shop.reach;
-    if (nearGate && !this.wasNear.gate) { if (this.carry) this.hud.toast(t('carry.first')); else this.onGate?.(); }
+    if (nearGate && !this.wasNear.gate) {
+      // 가방 동물은 안 놓고 나가도 가방에 남음 (들기만 끝)
+      if (this.carry && this.carry.bag >= 0) this.stopBagCarry();
+      if (this.carry) this.hud.toast(t('carry.first')); else this.onGate?.();
+    }
     if (nearShop && !this.wasNear.shop) this.onShopReach?.();
     if (!nearShop && this.wasNear.shop) this.onShopLeave?.();
     this.wasNear.gate = nearGate;
@@ -576,21 +591,70 @@ export class GameApp {
   }
 
   /** 잡은 동물을 안고 울타리로 가는 중 (참고작: 사격이 끝나면 들고 와서 직접 넣음) */
-  carry: { slot: PenSlot; index: number; h: AnimalHandle; drop: number; fit: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+  carry: { slot: PenSlot; index: number; h: AnimalHandle; drop: number; fit: number; from: THREE.Vector3; to: THREE.Vector3; /** 가방 칸 (울타리가 꽉 차서 가방에 든 동물을 안고 있음, -1 = 울타리 칸) */ bag: number } | null = null;
+  /** 탭이 울타리 동물을 맞혔으면 그 칸 번호 (PenView) */
+  pickPenAnimal: ((tap: Tap) => number) | null = null;
+  /** 안고 있는 가방 동물 ↔ 울타리 칸 맞바꾸기 요청 (main이 서버 호출) */
+  onCarrySwap: ((bag: number, pen: number) => void) | null = null;
   onCarryDone: ((index: number, x: number, z: number) => void) | null = null;
 
   /** 공개 연출 뒤 기지로 돌아오면: 그 동물을 안고 걷기 시작 */
   startCarry(slot: PenSlot, index: number): void {
     this.endCarry();
     const h = this.baseCrowd.add(slot.animal, slot.mutation);
-    this.carry = { slot, index, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3() };
+    this.carry = { slot, index, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3(), bag: -1 };
     this.avatar.setCarry(true);
     this.hud.showBanner(t('carry.hint'), 2600);
     this.hud.setHotbarAnimal(portraitImg(slot.animal));
+    this.hookPlaceKeys();
+  }
+
+  /** 울타리가 꽉 차서 가방에 들어간 동물을 안고 다님 (사용자 2026-12-04): 하단 2번 칸에 뜨고 팔기 가게로 가져가거나 울타리 동물을 눌러 맞바꿈 */
+  startBagCarry(slot: PenSlot, bag: number): void {
+    this.endCarry();
+    if (this.ring) this.ring.visible = false;
+    const h = this.baseCrowd.add(slot.animal, slot.mutation);
+    this.carry = { slot, index: -1, h, drop: -1, fit: 0.3, from: new THREE.Vector3(), to: new THREE.Vector3(), bag };
+    this.avatar.setCarry(true);
+    this.hud.showBanner(t('carry.full'), 3600);
+    this.hud.setHotbarAnimal(portraitImg(slot.animal), true);
+    this.hookPlaceKeys();
+  }
+
+  /** 맞바꾼 뒤: 안고 있는 동물을 울타리에서 나온 동물로 (setState 전에 부름) */
+  swapCarried(slot: PenSlot): void {
+    const c = this.carry;
+    if (!c || c.bag < 0) return;
+    this.baseCrowd.remove(c.h);
+    c.h = this.baseCrowd.add(slot.animal, slot.mutation);
+    c.slot = slot;
+    this.hud.setHotbarAnimal(portraitImg(slot.animal), true);
+  }
+
+  /** 안고 있는 가방 동물 (팔기 창에서 표시) */
+  get carriedBag(): number { return this.carry && this.carry.bag >= 0 ? this.carry.bag : -1; }
+
+  private stopBagCarry(): void {
+    this.endCarry();
+    this.hud.setHotbarAnimal(null);
+  }
+
+  /** 가방이 바뀌면 (팔기·전부 팔기·배치): 안고 있던 동물이 그대로 있는지 보고, 없으면 들기 끝 */
+  private syncBagCarry(s: GameState): void {
+    const c = this.carry;
+    if (!c || c.bag < 0) return;
+    const bp = s.backpack ?? [];
+    const same = (p: PenSlot | undefined) => !!p && p.animal === c.slot.animal && p.size === c.slot.size && p.mutation === c.slot.mutation;
+    if (same(bp[c.bag])) return;
+    for (let i = bp.length - 1; i >= 0; i--) if (same(bp[i])) { c.bag = i; return; }
+    this.stopBagCarry();
+  }
+
+  private hookPlaceKeys(): void {
     if (!this.placeKeyHooked) {
       this.placeKeyHooked = true;
       window.addEventListener('pointermove', (e) => { if (this.carry && e.pointerType === 'mouse') this.aimGround = this.groundAt(e.clientX, e.clientY); });
-      window.addEventListener('keydown', (e) => { if (this.carry && (e.code === 'KeyE' || e.code === 'Space')) this.placeReq = true; });
+      window.addEventListener('keydown', (e) => { if (this.carry && this.carry.bag < 0 && (e.code === 'KeyE' || e.code === 'Space')) this.placeReq = true; });
     }
   }
 
@@ -623,6 +687,11 @@ export class GameApp {
   private updateCarry(dt: number): void {
     const c = this.carry!;
     const sc = bodyScale(c.slot.animal, c.slot.size);
+    if (c.bag >= 0) {
+      // 가방 동물: 안고만 다님 (놓을 자리 원 없음)
+      c.fit = placeCarried(this.baseCrowd, c.h, c.slot, this.avatar, this.yaw, this.kit);
+      return;
+    }
     if (c.drop < 0) {
       // 안은 크기 = 실제 크기, 큰 동물은 앞으로 내밀고 들어 올림 (다른 유저 표시와 같은 함수)
       c.fit = placeCarried(this.baseCrowd, c.h, c.slot, this.avatar, this.yaw, this.kit);
@@ -717,7 +786,7 @@ export class GameApp {
     this.trainReadyAt = performance.now() + 1100;
     this.boostNextAt = Math.max(this.boostNextAt, performance.now() + 5000);
     // 참고작: 두 손 총이면 책상이 솟고, 한 손 권총이면 표적만 물러남
-    this.base.setTraining(true, GUNS[this.state.gun]?.hands !== 1);
+    this.base.setTraining(true, GUNS[this.state.gun]?.hands !== 1, this.state.gun);
     // 연출: 캐릭터는 책상 자리로 걸어가고, 카메라는 어깨 너머 과녁 구도로 0.9초 동안 옮겨감
     const d = L.dummy;
     this.walkTo = new THREE.Vector3(d.x + d.dx * d.seat, 0, d.z + d.dz * d.seat);

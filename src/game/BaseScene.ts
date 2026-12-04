@@ -3,6 +3,7 @@ import { BrickBatch, type BrickName, type KitModel } from '../world/kit';
 import { studGround } from '../world/studTexture';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fontFamily, t } from '../i18n/i18n';
+import { GUNS } from '../sim/content.ts';
 import { buildPad, buildShopStall } from './ShopStall';
 import { BASE_LAYOUT as L, EDGE_Z, ENTRANCE, fenceBricks, HUB, PLOT_LOCAL, PLOTS, plotToWorld, RANGE_Y } from './layout';
 
@@ -57,34 +58,97 @@ function dashTexture(): THREE.CanvasTexture {
 const _ray = new THREE.Ray();
 const _rayHit = new THREE.Vector3();
 
-/** 훈련 책상 부품 (게임 내내 공유: 내 자리 + 남의 자리 책상이 같이 씀, dispose 안 함) */
+/** 훈련 책상 부품 (게임 내내 공유: 내 자리 + 남의 자리 책상이 같이 씀, dispose 안 함). 등급마다 한 벌 (최대 6벌) */
 type DeskPart = { geo: THREE.BufferGeometry; mat: THREE.Material; x: number; y: number; z: number };
-let deskParts: DeskPart[] | null = null;
-/**
- * 훈련 책상 (브릭이 아닌 매끈한 둥근 상자: 나무 상판 + 연파랑 다리). 로컬 -z(상판)가 표적 쪽.
- * 참고작: 의자 없이 서서 쏘는 허리 높이 책상 (캐릭터 키 ≈ 1m에 맞춤), 캐릭터 바로 앞. 지오메트리·재질은 공유 (메시만 새로)
- */
-export function makeTrainDesk(): THREE.Group {
-  if (!deskParts) {
-    const wood = new THREE.MeshStandardMaterial({ color: '#d9b27c', roughness: 0.6 });
-    const blue = new THREE.MeshStandardMaterial({ color: '#8fbce8', roughness: 0.5 });
-    const P: DeskPart[] = [];
-    const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
-      P.push({ geo: new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.25), mat, x, y: y + h / 2, z });
-    };
-    part(1.5, 0.09, 0.62, wood, 0, 0.46, -0.62); // 상판
-    for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.1, 0.46, 0.1, blue, dx, 0, dz); // 다리
-    part(1.36, 0.06, 0.08, blue, 0, 0.16, -0.62); // 다리 가로대
-    deskParts = P;
+const deskParts = new Map<string, DeskPart[]>();
+const deskMats = new Map<string, THREE.MeshStandardMaterial>();
+function deskMat(color: string, rough = 0.6, metal = 0, emissive?: string, ei = 0): THREE.MeshStandardMaterial {
+  const key = `${color}|${rough}|${metal}|${emissive ?? ''}|${ei}`;
+  let m = deskMats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+    if (emissive) { m.emissive.set(emissive); m.emissiveIntensity = ei; }
+    deskMats.set(key, m);
   }
+  return m;
+}
+/** 등급별 책상 꾸밈 (사용자 2026-12-04 "좋은 총일수록 테이블도 더 멋있고 커지고, 다른 사람에게도 보이게") */
+const DESK_STYLE: Record<string, { top: string; leg: string; trim?: string; panel?: string; gem?: string; legMetal?: number; topMetal?: number }> = {
+  common: { top: '#d9b27c', leg: '#8fbce8' },
+  uncommon: { top: '#d9b27c', leg: '#5cc26a', trim: '#ffffff', panel: '#7ed98a' },
+  rare: { top: '#6b4a2f', leg: '#4c86d9', trim: '#9fd4ff', panel: '#3f6fc0', gem: '#4fb8ff', legMetal: 0.5 },
+  epic: { top: '#7b3fb8', leg: '#3a2458', trim: '#ffcf4a', panel: '#9b59e0', gem: '#d77bff', legMetal: 0.3 },
+  legendary: { top: '#f4efe6', leg: '#e6b53a', trim: '#ffd84a', panel: '#ff9f2e', gem: '#ffb21e', legMetal: 0.8, topMetal: 0.1 },
+  mythic: { top: '#20243a', leg: '#ff66c4', trim: '#5ff3ff', panel: '#ff4fa8', gem: '#ff7af0', legMetal: 0.6, topMetal: 0.3 },
+};
+function deskPartsFor(rarity: string): DeskPart[] {
+  const hit = deskParts.get(rarity);
+  if (hit) return hit;
+  const st = DESK_STYLE[rarity] ?? DESK_STYLE.common!;
+  const P: DeskPart[] = [];
+  const part = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number): void => {
+    P.push({ geo: new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.25), mat, x, y: y + h / 2, z });
+  };
+  const top = deskMat(st.top, 0.55, st.topMetal ?? 0), leg = deskMat(st.leg, 0.5, st.legMetal ?? 0);
+  part(1.5, 0.09, 0.62, top, 0, 0.46, -0.62); // 상판
+  for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.1, 0.46, 0.1, leg, dx, 0, dz); // 다리
+  part(1.36, 0.06, 0.08, leg, 0, 0.16, -0.62); // 다리 가로대
+  if (st.trim) {
+    // 상판 테두리 띠 (앞·뒤·옆)
+    const trim = deskMat(st.trim, 0.35, 0.6, st.trim, rarity === 'mythic' ? 0.9 : 0.15);
+    part(1.56, 0.05, 0.05, trim, 0, 0.44, -0.31);
+    part(1.56, 0.05, 0.05, trim, 0, 0.44, -0.93);
+    for (const dx of [-0.77, 0.77]) part(0.05, 0.05, 0.66, trim, dx, 0.44, -0.62);
+  }
+  if (st.panel) {
+    // 앞 가림판 (캐릭터·카메라 쪽에서 보임) + 가운데 문장
+    part(1.2, 0.26, 0.04, deskMat(st.panel, 0.6, 0.1), 0, 0.18, -0.38);
+    if (st.gem) part(0.16, 0.16, 0.05, deskMat(st.gem, 0.2, 0.2, st.gem, 1.2), 0, 0.23, -0.35);
+  }
+  if (st.gem) {
+    // 앞 모서리 빛나는 보석 (희귀 이상), 전설 이상은 뒤 모서리에도
+    const gem = deskMat(st.gem, 0.15, 0.2, st.gem, rarity === 'rare' ? 0.8 : 1.4);
+    const zs = rarity === 'legendary' || rarity === 'mythic' ? [-0.36, -0.88] : [-0.36];
+    for (const dx of [-0.66, 0.66]) for (const dz of zs) part(0.14, 0.14, 0.14, gem, dx, 0.55, dz);
+  }
+  if (st.gem && (rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic')) {
+    // 에픽 이상: 뒤 모서리에 솟은 기둥 + 꼭대기 빛 구슬, 신화는 두 기둥을 잇는 빛 아치
+    const post = deskMat(st.trim ?? st.leg, 0.35, 0.6, st.trim, 0.2);
+    const orb = deskMat(st.gem, 0.15, 0.2, st.gem, 1.6);
+    const ph = rarity === 'epic' ? 0.45 : rarity === 'legendary' ? 0.65 : 0.85;
+    for (const dx of [-0.7, 0.7]) {
+      part(0.09, ph, 0.09, post, dx, 0.55, -0.88);
+      part(0.22, 0.22, 0.22, orb, dx, 0.55 + ph, -0.88);
+    }
+    if (rarity === 'mythic') part(1.3, 0.07, 0.07, deskMat(st.trim!, 0.3, 0.4, st.trim, 1.2), 0, 0.55 + ph + 0.075, -0.88);
+  }
+  if (rarity === 'legendary' || rarity === 'mythic') {
+    // 기둥 받침 (다리 아래 넓은 발)
+    for (const dx of [-0.64, 0.64]) for (const dz of [-0.84, -0.4]) part(0.2, 0.06, 0.2, leg, dx, 0, dz);
+  }
+  deskParts.set(rarity, P);
+  return P;
+}
+/**
+ * 훈련 책상 (브릭이 아닌 매끈한 둥근 상자). 로컬 -z(상판)가 표적 쪽.
+ * 참고작: 의자 없이 서서 쏘는 허리 높이 책상 (캐릭터 키 ≈ 1m에 맞춤), 캐릭터 바로 앞. 지오메트리·재질은 공유 (메시만 새로)
+ * gun = 총 번호: 등급이 오를수록 꾸밈이 화려해지고, 총 번호가 클수록 넓고 깊어짐 (캐릭터 쪽 가장자리는 그대로)
+ */
+export function makeTrainDesk(gun = 0): THREE.Group {
   const g = new THREE.Group();
-  for (const p of deskParts!) {
+  const inner = new THREE.Group();
+  for (const p of deskPartsFor(GUNS[gun]?.rarity ?? 'common')) {
     const m = new THREE.Mesh(p.geo, p.mat);
     m.position.set(p.x, p.y, p.z);
     m.castShadow = true;
     m.receiveShadow = true;
-    g.add(m);
+    inner.add(m);
   }
+  const k = 1 + Math.max(0, gun - 2) * 0.1;
+  inner.scale.set(k, 1, k);
+  // 캐릭터 쪽 가장자리(z = -0.31)를 그대로 두고 표적 쪽으로 커짐
+  inner.position.z = 0.31 * (k - 1);
+  g.add(inner);
   return g;
 }
 
@@ -414,10 +478,17 @@ export class BaseScene {
   }
 
   /** 훈련 자리 펼치기/접기 */
-  setTraining(on: boolean, desk = true): void {
+  setTraining(on: boolean, desk = true, gun = 0): void {
     this.trainGoal = on ? 1 : 0;
     if (on) this.trainDesk = desk;
+    // 총이 바뀌었으면 그 등급 책상으로 (메시만 새로, 부품은 공유라 dispose 안 함)
+    if (on && gun !== this.deskGun) {
+      this.deskGun = gun;
+      this.deskGroup.clear();
+      this.deskGroup.add(makeTrainDesk(gun));
+    }
   }
+  private deskGun = 0;
 
   /** 표적 맞음 → 흔들림 */
   hitDummy(): void {

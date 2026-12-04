@@ -341,5 +341,10 @@ export const STRINGS = {
   'nick.bad': { ko: '쓸 수 없는 이름이에요', en: "You can't use that name" },
   'nick.rate': { ko: '잠시 뒤에 다시 바꿀 수 있어요', en: 'Try again in a moment' },
   'carry.hint': { ko: '흰 원이 울타리 안에 오면 탭해서 놓아요', en: 'Tap when the circle turns white to place it' },
+  'carry.full': { ko: '울타리가 꽉 찼어요! 팔기 가게로 가져가거나 내 동물을 눌러 바꿔요', en: 'Pen full! Take it to the SELL stall, or tap a pen animal to swap' },
+  'carry.fullTap': { ko: '팔기 가게로 가져가거나 울타리 동물을 눌러 바꿔요', en: 'Sell it at the stall, or tap a pen animal to swap' },
+  'carry.sellTag': { ko: '팔기', en: 'SELL' },
+  'carry.swapped': { ko: '맞바꿨어요', en: 'Swapped' },
+  'sell.held': { ko: '안고 있음', en: 'Holding' },
   'carry.first': { ko: '먼저 동물을 울타리에 넣어요', en: 'Put your animal in the pen first' },
 } satisfies Record<string, { ko: string; en: string }>;

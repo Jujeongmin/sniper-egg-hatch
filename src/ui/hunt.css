@@ -402,6 +402,11 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .h-slot { position: relative; width: 7vh; height: 7vh; border-radius: 1.2vh; background: rgba(20,24,40,.7); border: .35vh solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; }
 .h-slot.on { border-color: #ffffff; }
 .h-slot img { width: 82%; height: 82%; object-fit: contain; }
+.h-slot.sell { border-color: #ff5a5f; animation: slotSell 1s ease-in-out infinite; }
+.h-slot-sell { position: absolute; bottom: -1.2vh; left: 50%; transform: translateX(-50%); padding: .1vh .8vh; border-radius: .8vh; background: #ff5a5f; color: #fff; font-size: 1.4vh; white-space: nowrap; }
+@keyframes slotSell { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.sell-held { outline: .5vh solid #ff5a5f; position: relative; }
+.sell-held-tag { position: static; transform: none; }
 .h-slot-n { position: absolute; left: .4vh; top: .1vh; font-size: 1.5vh; color: #fff; }
 
 /* My Animals (참고작: 노란 머리띠, 칸 제목 + 숫자, 오른쪽에 버튼 둘, 아래 큰 초록 버튼) */
