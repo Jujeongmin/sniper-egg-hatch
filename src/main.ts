@@ -136,7 +136,7 @@ async function boot(): Promise<void> {
   const settings = new SettingsPanel(app);
   // 배경음악 (PixelLab으로 만든 곡, 스트리밍)
   // 반복 구간: 47.83초 ~ 118.57초 (PixelLab 이음매 없는 반복 지점), 앞은 한 번만 나오는 시작부
-  settings.bgm = new Bgm(`${import.meta.env.BASE_URL}audio/bgm_hub_v1.mp3`, 47.833, 118.573);
+  new Bgm(`${import.meta.env.BASE_URL}audio/bgm_hub_v1.mp3`, 47.833, 118.573);
   const gear = button('', () => settings.open(), 'h-gear ui-on');
   gear.append(icon('gear'), el('span', 'outline', t('set.title')));
   app.hud.root.append(gear);

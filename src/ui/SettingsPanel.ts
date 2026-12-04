@@ -1,11 +1,12 @@
 import { lang, setLang, t } from '../i18n/i18n';
 import { checkNickname } from '../net/shared/nickFilter.ts';
 import type { GameApp } from '../game/GameApp';
+import { getVolume, setVolume, type AudioChannel } from '../game/audioPrefs';
 import { button, el } from './dom';
 import { Modal } from './Modal';
 
 /**
- * 설정 (톱니): 닉네임 바꾸기 + 언어. 닉네임은 처음 접속 때 서버가 "사냥꾼1234"처럼 자동으로 정해 줌.
+ * 설정 (톱니): 닉네임 바꾸기 + 언어 + 배경음·효과음 크기. 닉네임은 처음 접속 때 서버가 "사냥꾼1234"처럼 자동으로 정해 줌.
  * 클라이언트 검사는 편의, 최종 검사는 서버 (nickSet).
  */
 export class SettingsPanel {
@@ -15,16 +16,30 @@ export class SettingsPanel {
   private readonly input: HTMLInputElement;
   private readonly err: HTMLElement;
   private readonly nickSec: HTMLElement;
-  private readonly musRow: HTMLElement;
-  /** main이 넣어 줌 */
-  bgm: { enabled: boolean; setEnabled(v: boolean): void } | null = null;
+  private readonly sliders: Array<() => void> = [];
 
-  private renderMusic(): void {
-    const on = this.bgm?.enabled ?? false;
-    this.musRow.replaceChildren(
-      button(t('set.on'), () => { this.bgm?.setEnabled(true); this.renderMusic(); }, `btn ${on ? 'blue' : 'gray'} set-lang`),
-      button(t('set.off'), () => { this.bgm?.setEnabled(false); this.renderMusic(); }, `btn ${on ? 'gray' : 'blue'} set-lang`),
-    );
+  /** 소리 크기 슬라이더 한 줄: 이름 + 0~100 막대 + 숫자. 움직이는 동안 바로 적용·저장 */
+  private volumeRow(ch: AudioChannel, label: string): HTMLElement {
+    const row = el('div', 'set-vol');
+    const input = el('input', 'set-range ui-on');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.step = '1';
+    const num = el('span', 'set-vol-num outline');
+    const show = (): void => {
+      const v = Math.round(getVolume(ch) * 100);
+      input.value = String(v);
+      num.textContent = String(v);
+      input.style.setProperty('--fill', `${v}%`);
+    };
+    input.addEventListener('input', () => { setVolume(ch, Number(input.value) / 100); show(); });
+    // 게임 키 입력(방향키 등)으로 새지 않게
+    input.addEventListener('keydown', (e) => e.stopPropagation());
+    input.addEventListener('keyup', (e) => e.stopPropagation());
+    this.sliders.push(show);
+    row.append(el('div', 'set-vol-label outline', label), input, num);
+    return row;
   }
 
   constructor(app: GameApp) {
@@ -54,17 +69,16 @@ export class SettingsPanel {
     }
     langSec.append(el('div', 'set-label outline', t('set.lang')), langRow);
 
-    // 배경음악 켜기/끄기
+    // 소리: 배경음 / 효과음 크기 (이 기기에 저장)
     const musSec = el('div', 'set-sec');
-    this.musRow = el('div', 'set-row');
-    musSec.append(el('div', 'set-label outline', t('set.music')), this.musRow);
+    musSec.append(el('div', 'set-label outline', t('set.sound')), this.volumeRow('bgm', t('set.music')), this.volumeRow('sfx', t('set.sfx')));
     const box = el('div', 'set-box');
     box.append(this.nickSec, langSec, musSec);
     this.modal.body.append(box);
   }
 
   open(): void {
-    this.renderMusic();
+    for (const f of this.sliders) f();
     this.err.textContent = '';
     this.input.value = '';
     const server = this.app.api.mode === 'server';

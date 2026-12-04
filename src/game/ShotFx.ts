@@ -6,6 +6,10 @@
 import * as THREE from 'three';
 import { PROJECTILE_COLORS } from './projectiles';
 import type { BrickName, KitModel } from '../world/kit';
+import { getVolume, onVolume } from './audioPrefs';
+
+/** 슬라이더 값 → 소리 크기 (제곱: 가운데 = 체감 절반쯤) */
+const sfxGain = (v: number): number => v * v;
 
 const SHARDS = 14;
 const _m = new THREE.Matrix4();
@@ -63,6 +67,8 @@ export class ShotFx {
   private readonly to = new THREE.Vector3();
   private audio: AudioContext | null = null;
   private shotBuf: AudioBuffer | null = null;
+  /** 효과음 전체 크기 (설정의 효과음 슬라이더) */
+  private out: GainNode | null = null;
 
   constructor(scene: THREE.Scene, kit: Record<BrickName, KitModel>) {
     const tex = glowTexture();
@@ -106,6 +112,11 @@ export class ShotFx {
         const thump = Math.sin(2 * Math.PI * (90 - tt * 160) * tt) * Math.exp(-tt * 22);
         d[i] = (noise * 0.55 + thump * 0.6) * 0.8;
       }
+      const out = ctx.createGain();
+      out.gain.value = sfxGain(getVolume('sfx'));
+      out.connect(ctx.destination);
+      this.out = out;
+      onVolume((ch, v) => { if (ch === 'sfx') out.gain.value = sfxGain(v); });
       this.audio = ctx;
       this.shotBuf = buf;
     } catch { /* 오디오 없음 */ }
@@ -113,14 +124,14 @@ export class ShotFx {
 
   private playShot(): void {
     const ctx = this.audio, buf = this.shotBuf;
-    if (!ctx || !buf) return;
+    if (!ctx || !buf || getVolume('sfx') <= 0) return;
     if (ctx.state === 'suspended') void ctx.resume();
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = 0.92 + Math.random() * 0.16;
     const gain = ctx.createGain();
     gain.gain.value = 0.5;
-    src.connect(gain).connect(ctx.destination);
+    src.connect(gain).connect(this.out!);
     src.start();
   }
 
@@ -138,7 +149,8 @@ export class ShotFx {
   private ctx(): AudioContext | null {
     this.ensureAudio();
     const c = this.audio;
-    if (c && c.state === 'suspended') void c.resume();
+    if (!c || getVolume('sfx') <= 0) return null;
+    if (c.state === 'suspended') void c.resume();
     return c;
   }
 
@@ -158,7 +170,7 @@ export class ShotFx {
     g.gain.setValueAtTime(0.0001, c.currentTime);
     g.gain.exponentialRampToValueAtTime(0.35, c.currentTime + 0.15);
     g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
-    src.connect(bp).connect(g).connect(c.destination);
+    src.connect(bp).connect(g).connect(this.out!);
     src.start();
     src.stop(c.currentTime + dur + 0.05);
   }
@@ -173,7 +185,7 @@ export class ShotFx {
     const g = c.createGain();
     g.gain.setValueAtTime(0.25, c.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.12);
-    o.connect(g).connect(c.destination);
+    o.connect(g).connect(this.out!);
     o.start();
     o.stop(c.currentTime + 0.13);
   }
@@ -189,7 +201,7 @@ export class ShotFx {
     const g = c.createGain();
     g.gain.setValueAtTime(0.7, c.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.55);
-    o.connect(g).connect(c.destination);
+    o.connect(g).connect(this.out!);
     o.start();
     o.stop(c.currentTime + 0.6);
     const src = c.createBufferSource();
@@ -200,7 +212,7 @@ export class ShotFx {
     const g2 = c.createGain();
     g2.gain.setValueAtTime(0.4, c.currentTime);
     g2.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.25);
-    src.connect(hp).connect(g2).connect(c.destination);
+    src.connect(hp).connect(g2).connect(this.out!);
     src.start();
     src.stop(c.currentTime + 0.3);
   }
