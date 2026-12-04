@@ -356,11 +356,16 @@ export class Reveal {
     this.app.fx.fire(look, look, { shardColor: '#ffffff', flashSize: 2 });
     this.flash.classList.add('on');
     requestAnimationFrame(() => this.flash.classList.remove('on'));
-    // 참고작: 알이 화면 가운데에 크게 (화면 높이의 절반쯤). 알 높이 H에 맞춰 거리·높이를 정함 (fov 62 기준 거리 ≈ 2.7H, 위에 1/N 글자 자리)
+    // 맞춘 자리 옆에서 봄 (사용자 2026-12-04 "화면 가운데가 아니고 그 맞춘 자리에 떠야지"):
+    // 알을 화면 가운데에 크게 잡지 않고, 비스듬히 물러난 자리에서 주변 들판·동물과 함께 보이게. 옆은 협곡 가운데(x = 0) 쪽
     const eggH = 0.86 * RANGE_ANIMAL_SCALE * sizeScale * ANIMAL_WORLD_SCALE * 0.75;
     const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-    const stop = this.at.clone().addScaledVector(flat, -Math.max(3, eggH * 2.7)).setY(this.at.y + eggH * 0.7);
-    const eggLook = new THREE.Vector3(this.at.x, this.at.y + eggH * 0.5, this.at.z);
+    const sideB = new THREE.Vector3(-flat.z, 0, flat.x);
+    if (sideB.x * this.at.x > 0) sideB.negate();
+    const back = Math.max(5, eggH * 4.6);
+    const stop = this.at.clone().addScaledVector(flat, -back).addScaledVector(sideB, back * 0.45).setY(this.at.y + eggH * 1.5);
+    // 보는 점을 알보다 앞·옆으로 비켜서 알이 화면 한쪽(아래 1/3)에 있고 뒤 풍경이 보이게
+    const eggLook = new THREE.Vector3(this.at.x, this.at.y + eggH * 0.9, this.at.z).addScaledVector(flat, back * 0.5).addScaledVector(sideB, back * 0.12);
     this.cam = { from: this.app.stage.camera.position.clone(), to: stop, look: eggLook, t: 0, dur: 0.35 };
     await wait(380);
     // 3) 알 + 1/N + 크기
