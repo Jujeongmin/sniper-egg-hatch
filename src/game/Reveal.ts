@@ -362,10 +362,10 @@ export class Reveal {
     const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
     const sideB = new THREE.Vector3(-flat.z, 0, flat.x);
     if (sideB.x * this.at.x > 0) sideB.negate();
-    const back = Math.max(5, eggH * 4.6);
-    const stop = this.at.clone().addScaledVector(flat, -back).addScaledVector(sideB, back * 0.45).setY(this.at.y + eggH * 1.5);
+    const back = Math.max(3.2, eggH * 2.9);
+    const stop = this.at.clone().addScaledVector(flat, -back).addScaledVector(sideB, back * 0.4).setY(this.at.y + eggH * 1.0);
     // 보는 점을 알보다 앞·옆으로 비켜서 알이 화면 한쪽(아래 1/3)에 있고 뒤 풍경이 보이게
-    const eggLook = new THREE.Vector3(this.at.x, this.at.y + eggH * 0.9, this.at.z).addScaledVector(flat, back * 0.5).addScaledVector(sideB, back * 0.12);
+    const eggLook = new THREE.Vector3(this.at.x, this.at.y + eggH * 0.6, this.at.z).addScaledVector(flat, back * 0.3).addScaledVector(sideB, back * 0.08);
     this.cam = { from: this.app.stage.camera.position.clone(), to: stop, look: eggLook, t: 0, dur: 0.35 };
     await wait(380);
     // 3) 알 + 1/N + 크기
