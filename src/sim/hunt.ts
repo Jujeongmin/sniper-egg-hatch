@@ -20,7 +20,8 @@ export function fieldCount(zone: number, maxZone: number): number {
 export const SHOT_COOLDOWN_MS = 700;
 export const SHOT_T_SLACK_MS = 1500;
 export const SESSION_TTL_MS = 10 * 60_000;
-/** 이 시간마다 각 자리의 동물이 새 개체로 바뀜 */
+/** 동물 한 걸음 구간 (다음 지점까지 걷고 쉼). 개체는 바뀌지 않음: 자리마다 낮 동안 같은 동물, 밤이 지나 시드가 바뀌면 새로
+ * (사용자 2026-12-04 "낮에는 계속 똑같다가 밤되면 바뀌어야지". 예전엔 20초마다 새 개체) */
 export const EPOCH_MS = 20_000;
 /** 협곡 반폭(m) */
 /** 사격 구역 반폭 (m): 참고작처럼 넓게 */
@@ -36,7 +37,7 @@ export function playerFieldSeed(now: number, account: string): number {
 }
 
 /**
- * 동물 자리 번호 (지역-자리). fid = 지역-자리-epoch. 잡은 자리는 그날(시드) 밤이 지날 때까지 비워 둠 (사용자 2026-12-03 "밤까지 비워").
+ * 동물 자리 번호 (지역-자리). fid = 지역-자리 (옛 클라는 지역-자리-epoch). 잡은 자리는 그날(시드) 밤이 지날 때까지 비워 둠 (사용자 2026-12-03 "밤까지 비워").
  * 이미 자리 번호인 문자열을 넣어도 같은 값.
  */
 export function fieldSlot(fid: string): string {
@@ -63,8 +64,8 @@ function pickSpecies(zone: number, r: number): AnimalDef {
  */
 export const FIELD_TEASERS = 1;
 export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number, reach = Infinity): number {
-  const epoch = Math.floor(tMs / EPOCH_MS);
-  const local = (tMs - epoch * EPOCH_MS) / 1000;
+  const leg = Math.floor(tMs / EPOCH_MS);
+  const local = (tMs - leg * EPOCH_MS) / 1000;
   let n = 0;
   for (let zi = 0; zi < Math.min(maxZone, ZONES.length); zi++) {
     const zd = ZONES[zi]!;
@@ -76,43 +77,52 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
     // 가장 먼 지역에서 사거리가 지역 끝에 못 미치면: 쏠 수 있는 구간(시작 ~ 사거리의 97%)과 너머(사거리 + 15m ~ 지역 끝)
     const cut = frontier && Number.isFinite(reach) && reach * 0.97 < zMin + zSpan - 20 ? Math.max(zMin + 5, reach * 0.97) : 0;
     for (let k = 0; k < count; k++) {
-      const r = mulberry32(hashSeed(seed, zd.id, k, epoch));
+      // 종·속도는 자리마다 하루 고정 (구간 번호 안 씀)
+      const base = hashSeed(seed, zd.id, k);
+      const r = mulberry32(base);
       const sp = pickSpecies(zd.id, r());
-      const n1 = r(), n2 = r();
+      const speed = 1.5 + r() * 2.5;
       let lo = zMin, span = zSpan, nearFar = false;
       if (cut > 0) {
         if (k >= count - FIELD_TEASERS) { lo = Math.min(cut / 0.97 + 15, zMin + zSpan - 1); span = Math.max(1, zMin + zSpan - lo); }
         else { lo = zMin; span = cut - zMin; nearFar = true; }
       }
-      // 보통은 지역 앞쪽에 더 많이 (r²: 처음 사거리로도 잡을 동물이 보이게), 최대 사거리 구간은 사거리 쪽에 몰림 (1 - r³)
-      const f = (n: number): number => (nearFar ? 1 - n * n * n : n * n);
-      const x1 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z1 = lo + f(n1) * span;
-      const x2 = (r() * 2 - 1) * FIELD_HALF_WIDTH, z2 = lo + f(n2) * span;
-      const speed = 1.5 + r() * 2.5;
-      const pause = 1 + r() * 2;
-      const len = Math.max(0.001, Math.hypot(x2 - x1, z2 - z1));
-      const leg = len / speed;
-      // 왕복: 가기(leg) → 쉬기(pause) → 오기(leg) → 쉬기(pause)
-      const cycle = (leg + pause) * 2;
-      const c = local % cycle;
-      let u: number, dir: number, moving: boolean;
-      if (c < leg) { u = c / leg; dir = 1; moving = true; }
-      else if (c < leg + pause) { u = 1; dir = 1; moving = false; }
-      else if (c < leg * 2 + pause) { u = 1 - (c - leg - pause) / leg; dir = -1; moving = true; }
-      else { u = 0; dir = -1; moving = false; }
+      // 집 자리: 보통은 지역 앞쪽에 더 많이 (r²: 처음 사거리로도 잡을 동물이 보이게), 최대 사거리 구간은 사거리 쪽에 몰림 (1 - r³)
+      const hv = r();
+      const hx = (r() * 2 - 1) * FIELD_HALF_WIDTH * 0.8;
+      const hz = lo + (nearFar ? 1 - hv * hv * hv : hv * hv) * span;
+      // 구간마다 집 근처 지점 하나: 지점 leg → leg+1로 걷고 남은 시간은 쉼 (구간이 바뀌어도 이어서 걸음, 순간이동 없음)
+      waypoint(base, leg, hx, hz, lo, span, _p1);
+      waypoint(base, leg + 1, hx, hz, lo, span, _p2);
+      const x1 = _p1[0]!, z1 = _p1[1]!, x2 = _p2[0]!, z2 = _p2[1]!;
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      // 걷는 시간: 속도대로, 단 구간의 80% 안에 도착 (먼 지점이면 빨리 걸음)
+      const walk = Math.max(0.001, Math.min(len / speed, (EPOCH_MS / 1000) * 0.8));
+      const moving = local < walk;
+      const u = moving ? local / walk : 1;
       const a = out[n] ?? (out[n] = { fid: '', zone: 0, species: '', x: 0, z: 0, heading: 0, moving: false });
-      a.fid = `${zd.id}-${k}-${epoch}`;
+      a.fid = `${zd.id}-${k}`;
       a.zone = zd.id;
       a.species = sp.id;
       a.x = x1 + (x2 - x1) * u;
       a.z = z1 + (z2 - z1) * u;
-      a.heading = Math.atan2((x2 - x1) * dir, (z2 - z1) * dir);
+      a.heading = Math.atan2(x2 - x1, z2 - z1);
       a.moving = moving;
       n++;
     }
   }
   out.length = n;
   return n;
+}
+
+const _p1: number[] = [0, 0], _p2: number[] = [0, 0];
+/** 동물이 집에서 돌아다니는 반경 (m) */
+const WANDER = 12;
+/** 자리(base)의 i번째 지점: 집(hx, hz) 둘레 WANDER m 안, 협곡 폭·지역 구간 안 (결정적, 배열 재사용) */
+function waypoint(base: number, i: number, hx: number, hz: number, lo: number, span: number, out: number[]): void {
+  const r = mulberry32(hashSeed(base, i));
+  out[0] = Math.max(-FIELD_HALF_WIDTH, Math.min(FIELD_HALF_WIDTH, hx + (r() * 2 - 1) * WANDER));
+  out[1] = Math.max(lo, Math.min(lo + span, hz + (r() * 2 - 1) * WANDER));
 }
 
 export function fieldAt(seed: number, maxZone: number, tMs: number, reach = Infinity): FieldAnimal[] {
@@ -184,11 +194,9 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   // tClient = 서버 절대 시각(ms). 옛 클라(입장 후 경과 시간)도 받아 줌. 기기 시계가 많이 어긋났으면 서버 시각으로 판정.
   let t = tClient < 1e12 ? sess.t0 + tClient : tClient;
   if (Math.abs(nowServer - t) > SHOT_T_SLACK_MS) t = nowServer;
-  // 쏜 개체의 20초 구간 안으로 맞춤 (구간이 바뀌는 순간에 쏜 발도 그 개체로 판정). 너무 옛 개체만 거절
-  const ep = Number(fid.slice(fid.lastIndexOf('-') + 1));
-  if (!Number.isInteger(ep) || Math.abs(ep * EPOCH_MS - t) > EPOCH_MS * 2) return { ok: false, reason: 'gone' };
-  t = Math.min(Math.max(t, ep * EPOCH_MS), ep * EPOCH_MS + EPOCH_MS - 1);
-  const animal = fieldAt(sess.seed, sess.maxZone, t, sess.reach ?? Infinity).find((a) => a.fid === fid);
+  // 자리로 찾음 (개체는 하루 고정. 옛 클라가 보낸 지역-자리-epoch도 같은 자리)
+  const slot = fieldSlot(fid);
+  const animal = fieldAt(sess.seed, sess.maxZone, t, sess.reach ?? Infinity).find((a) => a.fid === slot);
   if (!animal || sess.killed?.some((f) => fieldSlot(f) === fieldSlot(fid))) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
   // 판정 시각이 조금 달라 동물이 움직였을 수 있어 3% 여유 (클라는 사거리 98% 안만 고름)

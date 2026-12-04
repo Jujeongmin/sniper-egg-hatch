@@ -227,7 +227,7 @@ export class Server {
       const id = `${$sender.account}:${now}`;
       // 시드 = 오늘의 공용 배치 (기지 미리보기와 같음). 같은 날 다시 들어오면 이미 잡은 동물은 그대로 빠짐
       const seed = playerFieldSeed(now, $sender.account);
-      // 동물 시각은 서버 절대 시각 기준이라 번호(fid)가 하루 동안 겹치지 않음 → 같은 날이면 잡은 목록을 이어 씀
+      // 자리마다 동물이 하루 고정 → 같은 날(시드)이면 잡은 자리 목록을 이어 씀 (밤이 지나 시드가 바뀌면 비움)
       // (예전엔 입장 시각 기준이라 다시 들어오면 잡은 동물이 같은 자리에 다시 나왔음, 사용자 2026-12-03)
       const killed: string[] = st.sess && st.sess.seed === seed ? [...new Set((st.sess.killed ?? []).map(fieldSlot))].slice(-64) : [];
       const reach = maxShotDistance(s.range);

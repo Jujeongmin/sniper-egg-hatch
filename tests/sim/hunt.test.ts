@@ -31,7 +31,21 @@ test('animals move over time', () => {
   assert.equal(a.fid, b.fid);
   assert.ok(a.x !== b.x || a.z !== b.z);
 });
-test('new epoch brings new fids', () => assert.notEqual(fieldAt(5, 1, 0)[0]!.fid, fieldAt(5, 1, EPOCH_MS)[0]!.fid));
+test('a slot keeps the same animal all day (same seed): no swap every leg', () => {
+  const a = fieldAt(5, 3, 1000), b = fieldAt(5, 3, EPOCH_MS * 37 + 4321);
+  assert.deepEqual(a.map((x) => x.fid), b.map((x) => x.fid));
+  assert.deepEqual(a.map((x) => x.species), b.map((x) => x.species));
+});
+test('a new day (seed) can bring different animals', () => {
+  const day1 = fieldAt(5, 3, 1000).map((x) => x.species).join(), day2 = fieldAt(6, 3, 1000).map((x) => x.species).join();
+  assert.notEqual(day1, day2);
+});
+test('animals walk on without jumping when a leg ends', () => {
+  for (let leg = 1; leg < 6; leg++) {
+    const a = fieldAt(5, 2, leg * EPOCH_MS - 1), b = fieldAt(5, 2, leg * EPOCH_MS + 1);
+    for (let i = 0; i < a.length; i++) assert.ok(Math.hypot(a[i]!.x - b[i]!.x, a[i]!.z - b[i]!.z) < 0.5, `leg ${leg} #${i}`);
+  }
+});
 test('rollDice: luck is the product of two gold dice and one white die', () => {
   let r = 7;
   const rng = (): number => { r = (r * 16807) % 2147483647; return r / 2147483647; };
@@ -92,10 +106,12 @@ test('checkShot rejects out of range', () => {
   const r = checkShot(sess(), far.fid, T0 + t, T0 + t, -1);
   assert.deepEqual(r, { ok: false, reason: 'range' });
 });
-test('checkShot rejects an animal from long ago (3+ epochs)', () => {
-  const old = fieldAt(42, 1, T0 + 1000)[0]!;
-  const t = EPOCH_MS * 3 + 1000;
-  assert.deepEqual(checkShot(sess(), old.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
+test('checkShot accepts an old client fid with a time suffix (zone-slot-epoch)', () => {
+  const t = 5_000, a = target(t);
+  assert.ok(checkShot(sess(), `${a.fid}-123`, T0 + t, T0 + t, 1e9).ok);
+});
+test('checkShot rejects an unknown slot', () => {
+  assert.deepEqual(checkShot(sess(), '1-99', T0 + 5000, T0 + 5000, 1e9), { ok: false, reason: 'gone' });
 });
 test('checkShot rejects expired session', () => {
   const t = SESSION_TTL_MS + 10;
@@ -168,20 +184,11 @@ test('dice per gun: starter rolls one white die, best gun five gold, luck is the
     assert.equal(five.luck, five.dice.reduce((a, b) => a * b, 1));
   }
 });
-test('re-entering the range later does not bring back the same animals (absolute field time)', () => {
-  const t = 5_000;
-  const first = target(t);
-  // 1분 뒤 새 세션: 같은 시드라도 시각이 달라 번호가 다름 → 잡은 개체가 다시 안 나옴
-  const later = sess({ t0: T0 + 60_000 });
-  const again = fieldAt(42, 1, T0 + 60_000 + t).map((a) => a.fid);
-  assert.ok(!again.includes(first.fid));
-  assert.equal(checkShot(later, first.fid, T0 + 60_000 + t, T0 + 60_000 + t, 1e9).ok, false);
-});
 test('a caught slot stays empty for the rest of the day (later epochs too)', () => {
   const a = target(5_000);
   const t = 5_000 + EPOCH_MS * 3;
   const next = fieldAt(42, 1, T0 + t).find((b) => fieldSlot(b.fid) === fieldSlot(a.fid))!;
-  assert.notEqual(next.fid, a.fid);
+  assert.equal(next.fid, a.fid);
   assert.deepEqual(checkShot(sess({ killed: [fieldSlot(a.fid)] }), next.fid, T0 + t, T0 + t, 1e9), { ok: false, reason: 'gone' });
   assert.equal(fieldSlot('3-4-123'), '3-4');
   assert.equal(fieldSlot('3-4'), '3-4');
