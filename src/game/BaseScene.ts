@@ -545,19 +545,30 @@ export class BaseScene {
   }
 }
 
-/** 훈련 과녁 로봇 (단계마다 색). BaseScene(내 자리)·HubPeers(남의 자리)가 같이 씀. 인스턴스 버퍼만 소유 (키트 공유) */
+/**
+ * 훈련 과녁 로봇 (단계마다 색). BaseScene(내 자리)·HubPeers(남의 자리)가 같이 씀. 인스턴스 버퍼만 소유 (키트 공유).
+ * 11단계부터 (사용자 2026-12-04 "20단계로") 조금씩 커지고 장식이 붙음: 어깨 받침 → 가슴 보석 → 등 지느러미 → 머리 후광 → 왕관.
+ */
 export function buildTargetRobot(kit: Record<BrickName, KitModel>, tier: number): THREE.Group {
-  // [몸, 팔·다리, 가슴 십자] 단계별
+  // [몸, 팔·다리, 가슴 십자] 단계별 (0~20)
   const LOOKS: ReadonlyArray<readonly [string, string, string]> = [
     ['#c89a62', '#8a5a33', '#d9433f'], ['#b5b9c2', '#6e7480', '#d9433f'], ['#d98b4a', '#8a4b22', '#ffe066'],
     ['#9aa3ad', '#3d4a63', '#4fb3ff'], ['#ffd34d', '#c99a00', '#ffffff'], ['#bfe9ff', '#4fb3ff', '#ffffff'],
     ['#ff8a80', '#e2445c', '#ffe066'], ['#d7b8ff', '#9b5cff', '#ffffff'], ['#e8fbff', '#7fe0ff', '#4fb3ff'],
     ['#ff9de0', '#7ef06a', '#ffd34d'], ['#2b2140', '#b98cff', '#7fe0ff'],
+    // 11 용암, 12 번개, 13 비취, 14 루비, 15 사파이어
+    ['#3a2a26', '#ff6a1f', '#ffd34d'], ['#2f3b66', '#ffe04d', '#ffffff'], ['#5fc28e', '#1f7a52', '#e8fff2'],
+    ['#e0284a', '#8c1030', '#ffd34d'], ['#2f6bff', '#143a9e', '#bfe9ff'],
+    // 16 흑요석, 17 태양, 18 은하, 19 전설, 20 왕관
+    ['#1d1a24', '#6a3cff', '#ff4fd8'], ['#ffb02e', '#ff5a1f', '#fff6c2'], ['#1a1446', '#ff7ae0', '#7fe0ff'],
+    ['#f4f1ff', '#ffd34d', '#ff4f6a'], ['#ffd34d', '#ffffff', '#ff3b5c'],
   ];
   const [BODY, BLUE, RED] = LOOKS[Math.min(tier, LOOKS.length - 1)]!;
   const DARK = '#3d4a63';
+  const GOLD = '#ffd34d';
   const tb = new BrickBatch();
-  const RS = BUILD_SCALE * 0.7, RST = 0.079 * RS, RH = 0.096 * RS;
+  const grow = 1 + Math.max(0, tier - 10) * 0.03;
+  const RS = BUILD_SCALE * 0.7 * grow, RST = 0.079 * RS, RH = 0.096 * RS;
   for (const sx of [-0.5, 0.5]) tb.add('round-1x1', sx * RST, 0, 0, BLUE, 0, RS); // 다리
   tb.add('brick-2x2', 0, RH, 0, BLUE, 0, RS); // 골반
   tb.add('brick-2x2', 0, RH * 2, 0, BODY, 0, RS); // 몸통
@@ -571,9 +582,35 @@ export function buildTargetRobot(kit: Record<BrickName, KitModel>, tier: number)
   for (const ex of [-0.5, 0.5]) for (const [dx, dy] of [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]] as const) {
     tb.add('round-1x1', (ex + dx * 0.16) * RST, RH * 4.45 + dy * RH * 0.16, RST * 1.0, DARK, 0, RS * 0.14);
   }
-  tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
-  tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
+  if (tier < 20) {
+    tb.add('round-1x1', 0, RH * 5, 0, DARK, 0, RS * 0.4); // 안테나
+    tb.add('round-1x1', 0, RH * 5.4, 0, RED, 0, RS * 0.3);
+  }
   // 높은 단계는 모자(챙) 하나 더
   if (tier >= 2) tb.add('plate-2x2', 0, RH * 5, 0, BLUE, 0, RS * 1.1);
+  // 11+: 어깨 받침
+  if (tier >= 11) for (const sx of [-1.5, 1.5]) tb.add('plate-2x2', sx * RST, RH * 4, 0, RED, 0, RS * 0.62);
+  // 13+: 가슴 네 귀퉁이 보석
+  if (tier >= 13) for (const [gx, gy] of [[-0.62, 2.2], [0.62, 2.2], [-0.62, 3.25], [0.62, 3.25]] as const) {
+    tb.add('round-1x1', gx * RST, RH * gy, RST * 1.02, RED, 0, RS * 0.22);
+  }
+  // 15+: 무릎·팔꿈치 금테
+  if (tier >= 15) for (const sx of [-1.5, 1.5]) tb.add('round-1x1', sx * RST, RH * 2.7, 0, GOLD, 0, RS * 0.95);
+  // 16+: 등 지느러미 세 장 (뒤 = -z)
+  if (tier >= 16) for (const [fy, fs] of [[2, 0.7], [3, 0.9], [4, 0.7]] as const) tb.add('brick-1x2', 0, RH * fy, -RST * 1.25, BLUE, Math.PI / 2, RS * fs);
+  // 18~19: 머리 위 후광 (작은 구슬 고리, 20은 왕관)
+  if (tier >= 18 && tier < 20) for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    tb.add('round-1x1', Math.cos(a) * RST * 1.0, RH * 5.75, Math.sin(a) * RST * 1.0, tier >= 19 ? GOLD : RED, 0, RS * 0.2);
+  }
+  // 20: 왕관 (금 받침 + 다섯 뾰족 + 보석)
+  if (tier >= 20) {
+    tb.add('plate-2x2', 0, RH * 5.35, 0, GOLD, 0, RS * 1.0);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
+      tb.add('round-1x1', Math.cos(a) * RST * 0.62, RH * 5.55, Math.sin(a) * RST * 0.62, GOLD, 0, RS * 0.34);
+      tb.add('round-1x1', Math.cos(a) * RST * 0.62, RH * 5.95, Math.sin(a) * RST * 0.62, i === 0 ? RED : GOLD, 0, RS * 0.2);
+    }
+  }
   return tb.build(kit);
 }

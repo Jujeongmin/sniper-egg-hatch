@@ -120,6 +120,23 @@ test('target upgrade multiplies training gain', async () => {
   }
 });
 
+test('target goes up to 20 tiers; cost grows x6 to tier 10, then x4', async () => {
+  const { upgradeTarget, targetTierCost, targetMult } = await import('../../src/sim/econ.ts');
+  const { TARGET_TIER_MAX } = await import('../../src/sim/state.ts');
+  assert.equal(TARGET_TIER_MAX, 20);
+  assert.equal(targetTierCost(9), Math.round(500 * 6 ** 9));
+  assert.equal(targetTierCost(10), targetTierCost(9) * 4);
+  assert.equal(targetTierCost(19), targetTierCost(18) * 4);
+  assert.equal(targetMult(20), 11);
+  const at19 = { ...st(), targetTier: 19, coins: targetTierCost(19) };
+  const r = upgradeTarget(at19);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.state.targetTier, 20);
+    assert.equal(upgradeTarget({ ...r.state, coins: 1e30 }).ok, false);
+  }
+});
+
 test('full pen sends catches to the backpack; pick up, equip, equip best, sell all', async () => {
   const e = await import('../../src/sim/econ.ts');
   const slot = (animal: string): import('../../src/sim/state.ts').PenSlot => ({ animal, size: 'normal', mutation: 'none' });

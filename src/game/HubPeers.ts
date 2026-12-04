@@ -14,7 +14,7 @@ import { decodePen, HUB_TIMING } from '../net/shared/hub.ts';
 import { safeDisplayNick } from '../net/shared/nickFilter.ts';
 import { GUNS } from '../sim/content.ts';
 import { formatNum } from '../sim/format.ts';
-import { slotIncome } from '../sim/econ.ts';
+import { slotIncome, targetMult } from '../sim/econ.ts';
 import type { PenSlot } from '../sim/state.ts';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { el, setText } from '../ui/dom';
@@ -245,7 +245,7 @@ export class HubPeers {
             v.shotT = 0.33;
             v.shake = 1;
             kick = 1;
-            const gain = (GUNS[v.peer.info.gun]?.rangePerShot ?? 1) * (1 + (v.peer.info.tt ?? 0));
+            const gain = (GUNS[v.peer.info.gun]?.rangePerShot ?? 1) * targetMult(v.peer.info.tt ?? 0);
             if (base) app.floats.show(`+${formatNum(gain)}`, _v.set(v.target.position.x, 2.6, v.target.position.z), 'train', 'target');
           }
           v.yaw = Math.atan2(v.target.position.x - v.pos.x, v.target.position.z - v.pos.z);

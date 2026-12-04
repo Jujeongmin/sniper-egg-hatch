@@ -145,8 +145,9 @@ export function shotGain(s: GameState): number {
   return (GUNS[s.gun]?.rangePerShot ?? 1) * targetMult(s.targetTier ?? 0) * rebirthMult(s);
 }
 
+/** 과녁 업그레이드 값: 10단계까지 ×6씩, 그 뒤(11~20단계, 사용자 2026-12-04 "20단계로")는 ×4씩 */
 export function targetTierCost(tier: number): number {
-  return Math.round(500 * 6 ** tier);
+  return tier <= 9 ? Math.round(500 * 6 ** tier) : Math.round(500 * 6 ** 9 * 4 ** (tier - 9));
 }
 
 export function upgradeTarget(s: GameState): EconResult {

@@ -35,7 +35,7 @@ export const PEN_CAP_MIN = 6;
 export const PEN_CAP_MAX = 20;
 export const BACKPACK_MAX = 30;
 export const FENCE_TIER_MAX = 20;
-export const TARGET_TIER_MAX = 10;
+export const TARGET_TIER_MAX = 20;
 export const SHOT_IDS_MAX = 32;
 const NUM_MAX = 1e300;
 
