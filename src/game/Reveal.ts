@@ -4,6 +4,7 @@ import { FlightSparks } from './FlightSparks';
 import { ImpactBurst } from './ImpactBurst';
 import { TRACER_STYLE } from './ShotFx';
 import { diceIcons } from '../ui/diceIcons';
+import { sfx } from './Sfx';
 /**
  * 공개 연출 (스펙 6.4, 참고작 흐름): 검은 띠 → 탄환 추적 + 행운 배율 → 주사위 굴림 → 등급 색 브릭 알 + 1/N + 크기
  * → 알이 브릭 조각으로 터지며 동물 등장 → 이름·등급·초당 수익 → 클릭해서 계속.
@@ -292,7 +293,7 @@ export class Reveal {
       this.dieMul[i]!.classList.add('on');
       setText(this.luckText, t('reveal.luck', { n: acc }));
       this.luck.classList.remove('tick'); void this.luck.offsetWidth; this.luck.classList.add('tick');
-      app.fx.tick(i);
+      sfx.play('dice', { rate: 1 + i * 0.08 });
       await wait(330);
     }
     clearInterval(spinT);
@@ -301,7 +302,7 @@ export class Reveal {
       setText(this.luckText, t('reveal.luck', { n: r.luck }));
       this.luck.classList.add('lucky');
       app.hud.notify({ top: true, icon: 'star', title: 'LUCKY SNIPE!', body: t('lucky.hit'), ms: 2400 });
-      app.fx.boom();
+      sfx.play('lucky');
       await wait(700);
     }
     setText(this.luckText, t('reveal.luck', { n: r.luck }));
@@ -332,7 +333,7 @@ export class Reveal {
     // 희귀 이상: 속도선이 총 색으로 물듦
     this.radial.style.setProperty('--rv-tint', this.tier >= 2 ? `#${tc.getHexString()}` : '#ffffff');
     this.radial.classList.add('on');
-    app.fx.whoosh(flightMs / 1000 + 0.2);
+    sfx.play('whoosh', { dur: flightMs / 1000 + 0.2, rate: Math.min(1.4, Math.max(0.8, 2.5 / (flightMs / 1000 + 0.2))) });
     await wait(flightMs + 60);
     this.flight = null;
     this.bullet.visible = false;
@@ -342,7 +343,7 @@ export class Reveal {
     this.flash.classList.add('on');
     await wait(110);
     this.flash.classList.remove('on');
-    app.fx.boom();
+    sfx.play('hit');
     this.shakeT = 0.35 * (1 + this.tier * 0.25);
     this.spawnRing(look, _toCam.subVectors(this.app.stage.camera.position, look).normalize(), 6 * (1 + this.tier * 0.15));
     // 맞는 순간 3D 폭발: 총 등급이 높을수록 크고 많게 (신화 무지개)
@@ -419,7 +420,7 @@ export class Reveal {
       this.rays.scale.setScalar(this.eggTarget * 2.6);
       this.flash.classList.add('on');
       requestAnimationFrame(() => this.flash.classList.remove('on'));
-      app.fx.boom();
+      sfx.play('egg');
       app.cam.shake(0.15 + si * 0.1);
       setText(this.size, t(`size.${sz}`));
       this.size.classList.remove('on'); void this.size.offsetWidth; this.show(this.size, true);

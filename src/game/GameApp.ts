@@ -31,6 +31,7 @@ import { ImpactBurst } from './ImpactBurst';
 import { PROJECTILE_COLORS } from './projectiles';
 import { RARITY_ORDER } from '../sim/content.ts';
 import { BASE_LAYOUT as L, BASE_LAYOUT as BASE_LAYOUT_REF, HUB, setMyPlot } from './layout';
+import { sfx } from './Sfx';
 
 const WALK_SPEED = 7;
 export const BASE_CAMERA_FAR = 1000;
@@ -175,7 +176,7 @@ export class GameApp {
       idle.onClaim = () => {
         this.idleHold = 0;
         this.hud.bumpCoins();
-        this.fx.tick(6);
+        sfx.play('chest');
       };
       const rate = incomePerSec(loaded.state);
       idle.open(loaded.offlineGained, rate > 0 ? (loaded.offlineGained / rate) * 1000 : 0);
@@ -639,14 +640,37 @@ export class GameApp {
     this.hud.setHotbarAnimal(null);
   }
 
-  /** 가방이 바뀌면 (팔기·전부 팔기·배치): 안고 있던 동물이 그대로 있는지 보고, 없으면 들기 끝 */
+  /** 직전 가방 (들고 있는 동물이 울타리로 들어갔을 때 대신 가방에 들어온 동물을 찾으려고) */
+  private prevBag: PenSlot[] = [];
+
+  /**
+   * 가방이 바뀌면 (팔기·전부 팔기·배치): 안고 있던 동물이 그대로 있는지 보고,
+   * 울타리로 들어갔고 대신 울타리 동물이 가방에 들어왔으면 그 동물을 안음 (사용자 2026-12-04 "안 좋은 거랑 바꿨으면 2번에 안 좋은 거로 대체"),
+   * 그것도 없으면 (팔았음) 들기 끝.
+   */
   private syncBagCarry(s: GameState): void {
+    const bp = s.backpack ?? [];
+    const prev = this.prevBag;
+    this.prevBag = bp;
     const c = this.carry;
     if (!c || c.bag < 0) return;
-    const bp = s.backpack ?? [];
-    const same = (p: PenSlot | undefined) => !!p && p.animal === c.slot.animal && p.size === c.slot.size && p.mutation === c.slot.mutation;
-    if (same(bp[c.bag])) return;
-    for (let i = bp.length - 1; i >= 0; i--) if (same(bp[i])) { c.bag = i; return; }
+    const key = (p: PenSlot) => `${p.animal}|${p.size}|${p.mutation}`;
+    const ck = key(c.slot);
+    if (bp[c.bag] && key(bp[c.bag]!) === ck) return;
+    for (let i = bp.length - 1; i >= 0; i--) if (key(bp[i]!) === ck) { c.bag = i; return; }
+    // 안고 있던 동물이 울타리로 들어감: 이번에 새로 가방에 들어온 동물 (울타리에서 밀려난 것)
+    if (s.pen.some((p) => key(p) === ck)) {
+      const left = new Map<string, number>();
+      for (const p of prev) left.set(key(p), (left.get(key(p)) ?? 0) + 1);
+      for (let i = 0; i < bp.length; i++) {
+        const k = key(bp[i]!);
+        const n = left.get(k) ?? 0;
+        if (n > 0) { left.set(k, n - 1); continue; }
+        c.bag = i;
+        this.swapCarried(bp[i]!);
+        return;
+      }
+    }
     this.stopBagCarry();
   }
 

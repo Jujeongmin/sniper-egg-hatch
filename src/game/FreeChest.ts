@@ -9,6 +9,7 @@ import { formatNum } from '../sim/format.ts';
 import { el, setText } from '../ui/dom';
 import type { GameApp } from './GameApp';
 import { BASE_LAYOUT as L } from './layout';
+import { sfx } from './Sfx';
 
 export class FreeChest {
   private readonly app: GameApp;
@@ -146,7 +147,7 @@ export class FreeChest {
         if (len < 0.35) {
           c.done = true;
           c.m.visible = false;
-          this.app.fx.tick(Math.min(6, this.landed++ / 3));
+          sfx.play('coin', { rate: 1 + Math.min(6, this.landed++ / 3) * 0.06 });
           this.app.hud.bumpCoins();
           continue;
         }
@@ -168,7 +169,7 @@ export class FreeChest {
         this.openT = 0;
         this.burst();
         this.app.director.kick(0.6);
-        this.app.fx.boom();
+        sfx.play('chest');
         this.app.hud.notify({ top: true, icon: 'gift', title: t('free.got'), body: `+${formatNum(r.coins ?? 0)}`, ms: 3000 });
       }
     } catch { this.app.hud.toast(t('range.busy')); } finally { this.busy = false; }
