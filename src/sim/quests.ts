@@ -1,5 +1,5 @@
 /**
- * 일일 퀘스트 (참고작: 현상금 사냥꾼 NPC). 하루(UTC)마다 계정별로 3개, 각 퀘스트는 하루 한 번 무료 다시 뽑기.
+ * 일일 퀘스트 (참고작: 현상금 사냥꾼 NPC). 하루(UTC)마다 계정별로 3개, 다시 뽑기는 하루 첫 번 무료, 다음부터 초당 수익 1분치(최소 100)에서 2배씩.
  * 보상 단계: 1개 완료 = 돈(초당 수익 10분치), 2개 = 사거리(지금 총 500발치), 3개 = 행운 알(다음 포획 행운 x10).
  * 클라이언트·서버 공유. 진행은 서버가 포획 때 올림.
  */
@@ -9,8 +9,9 @@ import { hashSeed, mulberry32 } from './rng.ts';
 import type { GameState, PenSlot } from './state.ts';
 
 export type QuestKind = 'size' | 'mut' | 'species';
-export interface Quest { kind: QuestKind; n: number; have: number; species?: string; rerolled?: boolean }
-export interface QuestBook { day: number; list: Quest[]; claimed: number; salt: number }
+export interface Quest { kind: QuestKind; n: number; have: number; species?: string }
+/** rerolls = 오늘 다시 뽑은 횟수 (날 바뀌면 새 책이라 0) */
+export interface QuestBook { day: number; list: Quest[]; claimed: number; salt: number; rerolls?: number }
 
 export const QUEST_TIERS = 3;
 export const LUCK_EGG_MULT = 10;
@@ -46,13 +47,24 @@ export function questBookFor(book: QuestBook | undefined, account: string, now: 
   return book && book.day === questDay(now) && Array.isArray(book.list) && book.list.length === QUEST_TIERS ? book : newQuestBook(account, now, maxZone);
 }
 
-export function rerollQuest(book: QuestBook, i: number, account: string, maxZone: number): QuestBook | null {
+/** 다음 다시 뽑기 값: 첫 번 0, 다음부터 초당 수익 1분치(최소 100) x 2^(n-1) */
+export function rerollCost(book: QuestBook, s: GameState): number {
+  const n = book.rerolls ?? 0;
+  if (n <= 0) return 0;
+  return Math.max(100, Math.round(incomePerSec(s) * 60)) * 2 ** Math.min(n - 1, 40);
+}
+
+/** 다시 뽑기. 돈이 모자라거나 끝난 퀘스트면 null */
+export function rerollQuest(book: QuestBook, i: number, account: string, maxZone: number, s: GameState): { book: QuestBook; state: GameState } | null {
   const q = book.list[i];
-  if (!q || q.rerolled || q.have >= q.n) return null;
-  const nq = makeQuest(q.kind, mulberry32(hashSeed('quest-r', account, book.day, book.salt, i)), maxZone);
+  if (!q || q.have >= q.n) return null;
+  const cost = rerollCost(book, s);
+  if (s.coins < cost) return null;
+  const n = book.rerolls ?? 0;
+  const nq = makeQuest(q.kind, mulberry32(hashSeed('quest-r', account, book.day, book.salt, i, n)), maxZone);
   const list = book.list.slice();
-  list[i] = { ...nq, rerolled: true };
-  return { ...book, list };
+  list[i] = nq;
+  return { book: { ...book, list, rerolls: n + 1 }, state: cost > 0 ? { ...s, coins: s.coins - cost } : s };
 }
 
 function matches(q: Quest, slot: PenSlot): boolean {

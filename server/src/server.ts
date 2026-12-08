@@ -2,12 +2,12 @@
  * 동물 저격왕 서버 (스펙 6.9: 서버 권위 상태).
  * 모든 변경은 RPC로: $lock(save:<계정>) 안에서 읽기 → 순수 규칙(src/sim) → 저장. 클라이언트가 보낸 상태는 받지 않음.
  */
-import { CHAR_IDS, GUNS } from '../../src/sim/content.ts';
+import { animalById, CHAR_IDS, GUNS, ZONES } from '../../src/sim/content.ts';
 import {
-  accrue, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, slotIncome, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, swapBagPen, sellBackpack, sellAllBackpack,
+  accrue, OFFLINE_RATE, applyTraining, BOOST_MS, buyGun, canClaimBoost, incomePerSec, equipGun, maxZone, placeCatch, resolvePending, sellSlot, upgradeFence, upgradePenCap, upgradeTarget, claimZone, setTrail, rebirth, maxShotDistance, newHunter, slotIncome, FREE_CHEST_MS, freeChestCoins, pickUp, equipFromBackpack, equipBest, swapBagPen, sellBackpack, sellAllBackpack,
   type EconResult,
 } from '../../src/sim/econ.ts';
-import { checkShot, fieldSlot, playerFieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
+import { checkShot, fieldSlot, PITY_CATCHES, playerFieldSeed, LUCKY_EVERY, LUCKY_MULT, luckyStep, rollCatch, rollDice, type RangeSession } from '../../src/sim/hunt.ts';
 import { hashSeed, mulberry32 } from '../../src/sim/rng.ts';
 import { adLeftToday, adWaitMs, applyAdReward, isAdPlacement, recordAd, type AdBook } from '../../src/sim/ads.ts';
 import { worldPhase } from '../../src/sim/world.ts';
@@ -40,6 +40,8 @@ interface Stored {
   luckyLeft?: number;
   /** 무료 상자 마지막으로 받은 시각 */
   freeAt?: number;
+  /** 신화 천장: 지역별(0 = 1번 지역) 신화 없이 잡은 수 (hunt.PITY_CATCHES) */
+  pity?: number[];
 }
 
 const AD_STATUS_URL = 'https://ads-verifier.verse8.io/ads/status?requestId=';
@@ -124,7 +126,8 @@ export class Server {
     return $lock(`save:${account}`, async () => {
       const now = Date.now();
       const { st, state } = await readMine(now);
-      const { state: next, gained } = accrue(state, now);
+      // 들어올 때 = 방치 보상: 수익의 OFFLINE_RATE만 (사용자 2026-12-08)
+      const { state: next, gained } = accrue(state, now, OFFLINE_RATE);
       await $global.updateMyState({ save: next });
       return { state: next, now, offlineGained: gained, luckyLeft: st.luckyLeft ?? LUCKY_EVERY };
     });
@@ -152,7 +155,11 @@ export class Server {
       if (adLeftToday(book, placement, now) <= 0) return { out: { ok: false, reason: 'daily', state: s } };
       const next = applyAdReward(s, placement);
       const extra: Partial<Stored> = { ads: recordAd(book, placement, requestId, now) };
-      if (placement === 'quest-skip') extra.quests = newQuestBook($sender.account, now, maxZone(s), (st.quests?.salt ?? 0) + 1);
+      if (placement === 'quest-skip') {
+        // 같은 날이면 리롤 횟수는 이어감 (광고로 리롤값 초기화 못 하게)
+        const prev = questBookFor(st.quests, $sender.account, now, maxZone(s));
+        extra.quests = { ...newQuestBook($sender.account, now, maxZone(s), (st.quests?.salt ?? 0) + 1), rerolls: prev.rerolls ?? 0 };
+      }
       return { out: { ok: true, state: next }, save: next, extra };
     });
   }
@@ -184,12 +191,13 @@ export class Server {
   }
 
   /** 퀘스트 하나 무료 다시 뽑기 (하루 한 번씩) */
-  async questReroll(i: unknown): Promise<{ ok: boolean; quests?: QuestBook }> {
+  /** 다시 뽑기: 하루 첫 번 무료, 다음부터 돈 (rerollCost) */
+  async questReroll(i: unknown): Promise<{ ok: boolean; state?: GameState; quests?: QuestBook }> {
     if (!Number.isInteger(i)) return { ok: false };
-    return withState<{ ok: boolean; quests?: QuestBook }>((s, st, now) => {
+    return withState<{ ok: boolean; state?: GameState; quests?: QuestBook }>((s, st, now) => {
       const book = questBookFor(st.quests, $sender.account, now, maxZone(s));
-      const next = rerollQuest(book, i as number, $sender.account, maxZone(s));
-      return next ? { out: { ok: true, quests: next }, extra: { quests: next } } : { out: { ok: false, quests: book } };
+      const r = rerollQuest(book, i as number, $sender.account, maxZone(s), s);
+      return r ? { out: { ok: true, state: r.state, quests: r.book }, save: r.state, extra: { quests: r.book } } : { out: { ok: false, state: s, quests: book } };
     });
   }
 
@@ -219,8 +227,8 @@ export class Server {
     });
   }
 
-  async rangeEnter(): Promise<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number; reach: number; killed: string[] } } | Fail> {
-    return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number; reach: number; killed: string[] } } | Fail>((s, st, now) => {
+  async rangeEnter(): Promise<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number; reach: number; killed: string[]; pity: number[] } } | Fail> {
+    return withState<{ ok: true; session: { id: string; seed: number; t0: number; maxZone: number; reach: number; killed: string[]; pity: number[] } } | Fail>((s, st, now) => {
       if (s.pending) return { out: { ok: false, reason: 'pending', state: s } };
       // 밤에는 사격장이 닫힘 (참고작)
       if (isNight(now) && !newHunter(s)) return { out: { ok: false, reason: 'night', state: s } };
@@ -231,8 +239,12 @@ export class Server {
       // (예전엔 입장 시각 기준이라 다시 들어오면 잡은 동물이 같은 자리에 다시 나왔음, 사용자 2026-12-03)
       const killed: string[] = st.sess && st.sess.seed === seed ? [...new Set((st.sess.killed ?? []).map(fieldSlot))].slice(-64) : [];
       const reach = maxShotDistance(s.range);
-      const sess: RangeSession = { id, seed, t0: now, maxZone: maxZone(s), reach, lastShotAt: st.lastShotAt ?? 0, killed };
-      return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone, reach, killed } }, extra: { sess } };
+      // 신화 천장이 찬 지역: 신화가 한 마리 더 나옴 (사용자 2026-12-08)
+      const mz = maxZone(s);
+      const pity: number[] = [];
+      for (let z = 1; z <= mz; z++) if ((st.pity?.[z - 1] ?? 0) >= PITY_CATCHES) pity.push(z);
+      const sess: RangeSession = { id, seed, t0: now, maxZone: mz, reach, lastShotAt: st.lastShotAt ?? 0, killed, pity };
+      return { out: { ok: true, session: { id, seed: sess.seed, t0: sess.t0, maxZone: sess.maxZone, reach, killed, pity } }, extra: { sess } };
     });
   }
 
@@ -264,7 +276,11 @@ export class Server {
       next = { ...next, dex: { ...next.dex, [roll.slot.animal]: (next.dex[roll.slot.animal] ?? 0) | bit }, shotIds: [...next.shotIds, shotId].slice(-SHOT_IDS_MAX) };
       const result = { ok: true as const, slot: roll.slot, oneIn: roll.oneIn, luck, dice, kinds, distance: c.distance, lucky: ls.lucky, luckyLeft: ls.next };
       fresh = true;
-      return { out: { ...result, state: next }, save: next, extra: { quests, luckyLeft: ls.next, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fieldSlot(fid)].slice(-64) }, lastShot: { shotId, result } } };
+      // 신화 천장 셈: 이 지역 신화를 잡으면 0, 아니면 +1
+      const pity = Array.from({ length: ZONES.length }, (_, i) => Math.max(0, Math.floor(st.pity?.[i] ?? 0)));
+      const zi = c.animal.zone - 1;
+      if (zi >= 0 && zi < pity.length) pity[zi] = animalById(c.animal.species)?.rarity === 'mythic' ? 0 : Math.min(PITY_CATCHES, pity[zi]! + 1);
+      return { out: { ...result, state: next }, save: next, extra: { pity, quests, luckyLeft: ls.next, luckEgg: egg ? (st.luckEgg ?? 1) - 1 : st.luckEgg ?? 0, lastShotAt: now, sess: { ...sess, lastShotAt: now, killed: [...(sess.killed ?? []), fieldSlot(fid)].slice(-64) }, lastShot: { shotId, result } } };
     });
     if (fresh && res.ok) {
       // 랭킹·희귀 자랑은 포획 뒤 따로 (실패해도 포획은 그대로)

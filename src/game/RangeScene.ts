@@ -808,7 +808,7 @@ export class RangeScene {
       this.caught.clear();
       if (this.session) this.takeKilled(this.session);
     }
-    if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT(), this.session.reach ?? Infinity);
+    if (this.session) fieldAtInto(this.field, seed, this.session.maxZone, this.serverT(), this.session.reach ?? Infinity, this.session.pity);
     else fieldAtInto(this.field, seed, maxZoneFor(app.state.range), Date.now(), maxShotDistance(app.state.range));
     const mark = ++this.mark;
     for (const a of this.field) {

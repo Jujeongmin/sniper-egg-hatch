@@ -197,16 +197,21 @@ describe('ad rewards', () => {
 });
 
 describe('daily quests', () => {
-  test('info gives 3 quests, reroll once, claim needs completion', async (server) => {
+  test('info gives 3 quests, first reroll free then paid, claim needs completion', async (server) => {
     server.connect({ account: 'quester' });
-    await server.load();
+    const start = (await server.load()).state.coins;
     const a = await server.questInfo();
     expect(a.quests.list.length).toBe(3);
-    expect((await server.questReroll(0)).ok).toBe(true);
-    expect((await server.questReroll(0)).ok).toBe(false);
+    const r1 = await server.questReroll(0);
+    expect(r1.ok).toBe(true);
+    expect(r1.state.coins >= start).toBe(true);
+    const r2 = await server.questReroll(0);
+    // 두 번째는 돈 (최소 100): 있으면 깎이고, 없으면 거절
+    if (r2.ok) expect(r2.state.coins <= r1.state.coins - 100).toBe(true);
+    else expect(r1.state.coins < 100 || r2.state.coins < 100).toBe(true);
     expect((await server.questClaim(1)).ok).toBe(false);
     const b = await server.questInfo();
-    expect(b.quests.list[0].rerolled).toBe(true);
+    expect(b.quests.rerolls).toBe(r2.ok ? 2 : 1);
   });
 });
 

@@ -1,14 +1,14 @@
 import { t } from '../i18n/i18n';
 import type { GameApp } from '../game/GameApp';
 import { ZONES } from '../sim/content.ts';
-import { canRebirth, REBIRTH_BONUS, rebirthMult } from '../sim/econ.ts';
+import { canRebirth, REBIRTH_MIN_ZONE, REBIRTH_PER_ZONE, rebirthGain, rebirthMult } from '../sim/econ.ts';
 import type { GameState } from '../sim/state.ts';
 import { button, el, setText } from './dom';
 import { icon } from './icons';
 import { Modal } from './Modal';
 
 /**
- * 환생 창: 마지막 지역을 열면 처음부터 다시 + 영구 배율 (사용자 2026-12-02).
+ * 환생 창: REBIRTH_MIN_ZONE번 지역을 열면 처음부터 다시 + 영구 배율 (사용자 2026-12-02, 12-08 개편).
  * 버튼을 두 번 눌러야 함 (첫 번째 = "정말요?"), 되돌릴 수 없어서.
  */
 export class RebirthPanel {
@@ -17,6 +17,7 @@ export class RebirthPanel {
   private readonly countEl: HTMLElement;
   private readonly multEl: HTMLElement;
   private readonly needEl: HTMLElement;
+  private readonly farEl: HTMLElement;
   private readonly go: HTMLButtonElement;
   private armed = false;
   private busy = false;
@@ -32,6 +33,8 @@ export class RebirthPanel {
     this.countEl = el('div', 'rb-count');
     const lines = el('div', 'rb-lines');
     lines.append(el('div', 'rb-line reset', t('reb.reset')), el('div', 'rb-line keep', t('reb.keep')));
+    this.farEl = el('div', 'rb-line keep');
+    lines.append(this.farEl);
     this.needEl = el('div', 'rb-need');
     this.go = button(t('reb.go'), () => this.press(), 'btn rb-go');
     this.modal.body.append(head, this.countEl, lines, this.needEl, this.go);
@@ -49,10 +52,11 @@ export class RebirthPanel {
     const n = s.rebirths ?? 0;
     setText(this.countEl, t('reb.count', { n }));
     const now = rebirthMult(s);
-    setText(this.multEl, t('reb.mult', { a: now.toFixed(1), b: (now + REBIRTH_BONUS).toFixed(1) }));
+    setText(this.multEl, t('reb.mult', { a: now.toFixed(1), b: (now + rebirthGain(s)).toFixed(1) }));
     const ok = canRebirth(s);
     this.needEl.hidden = ok;
-    setText(this.needEl, t('reb.need', { zone: t(`zone.${ZONES[ZONES.length - 1]!.key}`) }));
+    setText(this.needEl, t('reb.need', { zone: t(`zone.${ZONES[REBIRTH_MIN_ZONE - 1]!.key}`) }));
+    setText(this.farEl, t('reb.far', { p: Math.round(REBIRTH_PER_ZONE * 100) }));
     this.go.disabled = !ok;
     this.go.classList.toggle('off', !ok);
   }

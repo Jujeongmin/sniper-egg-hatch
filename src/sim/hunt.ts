@@ -8,7 +8,7 @@ import { hashSeed, mulberry32 } from './rng.ts';
 import { worldPhase } from './world.ts';
 import type { PenSlot } from './state.ts';
 
-export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 잡은 자리 (fieldSlot). 같은 날(시드)이면 다음 입장에도 이어지고, 밤이 지나 시드가 바뀌면 다시 채워짐 */ killed?: string[] }
+export interface RangeSession { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리(m): 가장 먼 지역 동물을 이 근처에 모음 */ reach?: number; lastShotAt: number; /** 신화 천장이 찬 지역 (입장 때 정함): 그 지역에 신화가 한 마리 더 나옴 (자리 PITY_SLOT) */ pity?: number[]; /** 잡은 자리 (fieldSlot). 같은 날(시드)이면 다음 입장에도 이어지고, 밤이 지나 시드가 바뀌면 다시 채워짐 */ killed?: string[] }
 
 /** 지역마다 동물 수: 가장 먼(지금 넓히는) 지역은 많이, 지나온 지역은 적게.
  * 참고작 스코프처럼 동물이 드문드문 보이게 (예전엔 모든 지역 7마리 → 지역 10개면 70마리가 협곡에 몰림, 2026-12-02) */
@@ -19,6 +19,16 @@ export function fieldCount(zone: number, maxZone: number): number {
 }
 export const SHOT_COOLDOWN_MS = 700;
 export const SHOT_T_SLACK_MS = 1500;
+/**
+ * 신화 천장 (사용자 2026-12-08 "신화 확률이 너무 낮아 도감을 못 채움"): 한 지역에서 신화 없이 PITY_CATCHES마리 잡으면
+ * 다음 입장 때 그 지역에 신화가 한 마리 더 나옴 (자리 번호 PITY_SLOT). 잡으면 다시 0부터. 셈은 서버 저장(지역별).
+ */
+export const PITY_CATCHES = 100;
+export const PITY_SLOT = 99;
+/** 지역의 신화 종 */
+export function mythicOf(zone: number): AnimalDef | undefined {
+  return ANIMALS.find((a) => a.zone === zone && a.rarity === 'mythic');
+}
 export const SESSION_TTL_MS = 10 * 60_000;
 /** 동물 한 걸음 구간 (다음 지점까지 걷고 쉼). 개체는 바뀌지 않음: 자리마다 낮 동안 같은 동물, 밤이 지나 시드가 바뀌면 새로
  * (사용자 2026-12-04 "낮에는 계속 똑같다가 밤되면 바뀌어야지". 예전엔 20초마다 새 개체) */
@@ -63,7 +73,7 @@ function pickSpecies(zone: number, r: number): AnimalDef {
  * 최대 사거리 너머엔 1마리만 (못 쏨, "더 키우면 잡는다"). reach를 모르면(옛 세션) 지역 전체에 퍼짐.
  */
 export const FIELD_TEASERS = 1;
-export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number, reach = Infinity): number {
+export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number, reach = Infinity, pity?: readonly number[]): number {
   let n = 0;
   for (let zi = 0; zi < Math.min(maxZone, ZONES.length); zi++) {
     const zd = ZONES[zi]!;
@@ -74,7 +84,11 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
     const frontier = zd.id >= Math.min(maxZone, ZONES.length);
     // 가장 먼 지역에서 사거리가 지역 끝에 못 미치면: 쏠 수 있는 구간(시작 ~ 사거리의 97%)과 너머(사거리 + 15m ~ 지역 끝)
     const cut = frontier && Number.isFinite(reach) && reach * 0.97 < zMin + zSpan - 20 ? Math.max(zMin + 5, reach * 0.97) : 0;
-    for (let k = 0; k < count; k++) {
+    const extra = pity?.includes(zd.id) ? 1 : 0;
+    for (let kk = 0; kk < count + extra; kk++) {
+      // 천장 신화는 맨 끝 자리(PITY_SLOT), 쏠 수 있는 구간 안
+      const pityHere = kk >= count;
+      const k = pityHere ? PITY_SLOT : kk;
       // 종·속도는 자리마다 하루 고정 (구간 번호 안 씀)
       const base = hashSeed(seed, zd.id, k);
       const r = mulberry32(base);
@@ -82,11 +96,12 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
       const tk = tMs + (base % 997) / 997 * EPOCH_MS;
       const leg = Math.floor(tk / EPOCH_MS);
       const local = (tk - leg * EPOCH_MS) / 1000;
-      const sp = pickSpecies(zd.id, r());
+      const spRoll = pickSpecies(zd.id, r());
+      const sp = pityHere ? mythicOf(zd.id) ?? spRoll : spRoll;
       const speed = 1.5 + r() * 2.5;
       let lo = zMin, span = zSpan, nearFar = false;
       if (cut > 0) {
-        if (k >= count - FIELD_TEASERS) { lo = Math.min(cut / 0.97 + 15, zMin + zSpan - 1); span = Math.max(1, zMin + zSpan - lo); }
+        if (!pityHere && k >= count - FIELD_TEASERS) { lo = Math.min(cut / 0.97 + 15, zMin + zSpan - 1); span = Math.max(1, zMin + zSpan - lo); }
         else { lo = zMin; span = cut - zMin; nearFar = true; }
       }
       // 집 자리: 보통은 지역 앞쪽에 더 많이 (r²: 처음 사거리로도 잡을 동물이 보이게), 최대 사거리 구간은 사거리 쪽에 몰림 (1 - r³)
@@ -127,9 +142,9 @@ function waypoint(base: number, i: number, hx: number, hz: number, lo: number, s
   out[1] = Math.max(lo, Math.min(lo + span, hz + (r() * 2 - 1) * WANDER));
 }
 
-export function fieldAt(seed: number, maxZone: number, tMs: number, reach = Infinity): FieldAnimal[] {
+export function fieldAt(seed: number, maxZone: number, tMs: number, reach = Infinity, pity?: readonly number[]): FieldAnimal[] {
   const out: FieldAnimal[] = [];
-  fieldAtInto(out, seed, maxZone, tMs, reach);
+  fieldAtInto(out, seed, maxZone, tMs, reach, pity);
   return out;
 }
 
@@ -198,7 +213,7 @@ export function checkShot(sess: RangeSession, fid: string, tClient: number, nowS
   if (Math.abs(nowServer - t) > SHOT_T_SLACK_MS) t = nowServer;
   // 자리로 찾음 (개체는 하루 고정. 옛 클라가 보낸 지역-자리-epoch도 같은 자리)
   const slot = fieldSlot(fid);
-  const animal = fieldAt(sess.seed, sess.maxZone, t, sess.reach ?? Infinity).find((a) => a.fid === slot);
+  const animal = fieldAt(sess.seed, sess.maxZone, t, sess.reach ?? Infinity, sess.pity).find((a) => a.fid === slot);
   if (!animal || sess.killed?.some((f) => fieldSlot(f) === fieldSlot(fid))) return { ok: false, reason: 'gone' };
   const distance = Math.hypot(animal.x, animal.z);
   // 판정 시각이 조금 달라 동물이 움직였을 수 있어 3% 여유 (클라는 사거리 98% 안만 고름)

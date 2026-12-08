@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimQuestTier, newQuestBook, progressQuests, questBookFor, questsDone, rerollQuest } from '../../src/sim/quests.ts';
+import { claimQuestTier, newQuestBook, progressQuests, questBookFor, questsDone, rerollCost, rerollQuest } from '../../src/sim/quests.ts';
 import { newState } from '../../src/sim/state.ts';
+import { incomePerSec } from '../../src/sim/econ.ts';
 
 const NOW = 1_800_000_000_000;
 
@@ -26,9 +27,20 @@ test('catches advance matching quests and tiers unlock in order', () => {
   assert.equal(c3.luckEgg, true);
 });
 
-test('free reroll once per quest', () => {
+test('reroll: first free, then income-minute cost doubling', () => {
+  const st = { ...newState(NOW), coins: 1_000_000 };
   const b = newQuestBook('acc', NOW, 3);
-  const r = rerollQuest(b, 0, 'acc', 3)!;
-  assert.equal(r.list[0]!.rerolled, true);
-  assert.equal(rerollQuest(r, 0, 'acc', 3), null);
+  assert.equal(rerollCost(b, st), 0);
+  const r1 = rerollQuest(b, 0, 'acc', 3, st)!;
+  assert.equal(r1.state.coins, st.coins);
+  assert.equal(r1.book.rerolls, 1);
+  const c1 = rerollCost(r1.book, st);
+  assert.equal(c1, Math.max(100, Math.round(incomePerSec(st) * 60)));
+  const r2 = rerollQuest(r1.book, 0, 'acc', 3, st)!;
+  assert.equal(r2.state.coins, st.coins - c1);
+  assert.equal(rerollCost(r2.book, st), c1 * 2);
+  // 돈 모자람
+  assert.equal(rerollQuest(r2.book, 1, 'acc', 3, { ...st, coins: 0 }), null);
+  // 다음 날 새 책 = 다시 무료
+  assert.equal(rerollCost(questBookFor(r2.book, 'acc', NOW + 86_400_000, 3), st), 0);
 });

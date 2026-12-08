@@ -12,7 +12,7 @@ import { installLocalRuntime } from './LocalServer';
 
 export type ShootOk = { ok: true; slot: PenSlot; oneIn: number; luck: number; dice?: number[]; kinds?: string; distance: number; lucky?: boolean; luckyLeft?: number; state: GameState };
 export type Fail = { ok: false; reason: string; state?: GameState };
-export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리 (옛 서버면 없음) */ reach?: number; /** 오늘 이미 잡아서 비어 있는 자리 (fieldSlot) */ killed?: string[] }
+export interface SessionInfo { id: string; seed: number; t0: number; maxZone: number; /** 입장 때 최대 사거리 (옛 서버면 없음) */ reach?: number; /** 오늘 이미 잡아서 비어 있는 자리 (fieldSlot) */ killed?: string[]; /** 신화 천장이 찬 지역 (그 지역에 신화가 한 마리 더) */ pity?: number[] }
 export type StateReply = { ok: boolean; reason?: string; state: GameState };
 export type PendingAction = { kind: 'replace'; index: number } | { kind: 'sell' };
 
@@ -110,7 +110,7 @@ export class Api {
   setChar(id: string) { return this.call<StateReply>('setChar', id); }
   adClaim(placement: string, requestId: string) { return this.call<{ ok: boolean; reason?: string; waitMs?: number; state?: GameState }>('adClaim', placement, requestId); }
   questInfo() { return this.call<{ ok: true; now: number; quests: QuestBook; luckEgg: number }>('questInfo'); }
-  questReroll(i: number) { return this.call<{ ok: boolean; quests?: QuestBook }>('questReroll', i); }
+  questReroll(i: number) { return this.call<{ ok: boolean; state?: GameState; quests?: QuestBook }>('questReroll', i); }
   questClaim(tier: number) { return this.call<{ ok: boolean; state?: GameState; quests?: QuestBook; luckEgg?: number }>('questClaim', tier); }
   freeInfo() { return this.call<{ ok: true; now: number; next: number }>('freeInfo'); }
   claimFree() { return this.call<{ ok: boolean; coins?: number; next: number; state?: GameState }>('claimFree'); }

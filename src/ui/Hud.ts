@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import { ZONES } from '../sim/content.ts';
-import { incomePerSec, maxZoneFor } from '../sim/econ.ts';
+import { incomePerSec, maxZoneFor, REBIRTH_MIN_ZONE } from '../sim/econ.ts';
 import { formatNum } from '../sim/format.ts';
 import type { GameState } from '../sim/state.ts';
 import { button, el, setText } from './dom';
@@ -121,8 +121,8 @@ export class Hud {
     this.hotbar.hidden = !this.leave.hidden;
     setText(this.rangeNum, boosted ? `${formatNum(range)} x2` : formatNum(range));
     const z = maxZoneFor(range);
-    this.rebBtn.hidden = !(z >= ZONES.length || (s.rebirths ?? 0) > 0);
-    this.rebBtn.classList.toggle('ready', z >= ZONES.length);
+    this.rebBtn.hidden = !(z >= REBIRTH_MIN_ZONE || (s.rebirths ?? 0) > 0);
+    this.rebBtn.classList.toggle('ready', z >= REBIRTH_MIN_ZONE);
     const nz = ZONES[z];
     if (nz) {
       const cur = ZONES[z - 1]!.rangeNeed;

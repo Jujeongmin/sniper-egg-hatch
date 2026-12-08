@@ -19,8 +19,10 @@ export interface GameState {
   zoneClaims: number;
   /** 총알 꼬리 (받은 지역 번호, 0 = 총 기본 색) */
   trail: number;
-  /** 환생 횟수: 1회마다 수익·사거리 영구 +50% (econ.rebirthMult) */
+  /** 환생 횟수 (배율은 rebirthBonus) */
   rebirths: number;
+  /** 환생으로 쌓인 영구 배율 합 (econ.rebirthMult = 1 + 이것). 옛 세이브는 환생 횟수 × 0.5로 옮김 (사용자 2026-12-08 환생 개편) */
+  rebirthBonus: number;
   /** 울타리가 꽉 찼을 때 잡은 동물 (최대 1) */
   pending: PenSlot | null;
   /** 동물 id → 비트마스크: bit (sizeIndex*3 + mutationIndex) */
@@ -40,7 +42,7 @@ export const SHOT_IDS_MAX = 32;
 const NUM_MAX = 1e300;
 
 export function newState(now: number): GameState {
-  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], backpack: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0, zoneClaims: 0, trail: 0, rebirths: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
+  return { v: 1, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], backpack: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0, zoneClaims: 0, trail: 0, rebirths: 0, rebirthBonus: 0, pending: null, dex: {}, char: 'blue', lastSeen: now, shotIds: [] };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -82,6 +84,7 @@ export function normalizeState(raw: unknown, now: number): GameState {
     zoneClaims: int(raw.zoneClaims, 0, 0, (1 << ZONES.length) - 1),
     trail: int(raw.trail, 0, 0, ZONES.length),
     rebirths: int(raw.rebirths, 0, 0, 1e6),
+    rebirthBonus: num(raw.rebirthBonus, int(raw.rebirths, 0, 0, 1e6) * 0.5, 0, 1e6),
     backpack,
     pending: normalizeSlot(raw.pending),
     dex,

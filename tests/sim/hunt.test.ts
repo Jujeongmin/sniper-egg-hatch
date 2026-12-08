@@ -193,3 +193,21 @@ test('a caught slot stays empty for the rest of the day (later epochs too)', () 
   assert.equal(fieldSlot('3-4-123'), '3-4');
   assert.equal(fieldSlot('3-4'), '3-4');
 });
+
+test('mythic pity: a pity zone gets one extra mythic slot that can be shot; other slots unchanged', async () => {
+  const { PITY_SLOT, mythicOf } = await import('../../src/sim/hunt.ts');
+  const reach = maxShotDistance(ZONES[0]!.rangeNeed + 1);
+  const plain = fieldAt(77, 1, 30_000, reach);
+  const withPity = fieldAt(77, 1, 30_000, reach, [1]);
+  assert.equal(withPity.length, plain.length + 1);
+  assert.deepEqual(withPity.filter((a) => a.fid !== `1-${PITY_SLOT}`), plain);
+  const m = withPity.find((a) => a.fid === `1-${PITY_SLOT}`)!;
+  assert.equal(m.species, mythicOf(1)!.id);
+  assert.equal(animalById(m.species)!.rarity, 'mythic');
+  assert.ok(Math.hypot(m.x, m.z) <= reach);
+  const sess: RangeSession = { id: 's', seed: 77, t0: 0, maxZone: 1, reach, lastShotAt: -1e9, pity: [1] };
+  const c = checkShot(sess, m.fid, 30_000, 30_000, ZONES[0]!.rangeNeed + 1);
+  assert.ok(c.ok && c.animal.species === m.species);
+  // 천장이 없는 세션에선 그 자리가 없음
+  assert.equal(checkShot({ ...sess, pity: [] }, m.fid, 30_000, 30_000, ZONES[0]!.rangeNeed + 1).ok, false);
+});

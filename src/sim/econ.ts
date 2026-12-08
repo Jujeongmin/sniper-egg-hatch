@@ -38,15 +38,25 @@ export function newHunter(s: GameState): boolean {
   return Object.keys(s.dex).length === 0 && s.pen.length === 0 && (s.backpack?.length ?? 0) === 0 && !s.pending;
 }
 
-/** 환생 배율: 1회마다 수익·훈련 사거리 영구 +50% */
-export const REBIRTH_BONUS = 0.5;
+/**
+ * 환생 (사용자 2026-12-08 개편: "모든 지역 해금해야 생기고 메리트가 부족"):
+ * REBIRTH_MIN_ZONE번 지역부터 가능, 1회마다 수익·훈련 +100%, 그보다 먼 지역을 열고 할수록 지역 하나당 +20% 더.
+ */
+export const REBIRTH_MIN_ZONE = 5;
+export const REBIRTH_BONUS = 1;
+export const REBIRTH_PER_ZONE = 0.2;
 export function rebirthMult(s: GameState): number {
-  return 1 + REBIRTH_BONUS * (s.rebirths ?? 0);
+  return 1 + (s.rebirthBonus ?? 0.5 * (s.rebirths ?? 0));
 }
 
-/** 환생 조건: 마지막 지역 해금 */
+/** 지금 환생하면 더해지는 배율 */
+export function rebirthGain(s: GameState): number {
+  return REBIRTH_BONUS + REBIRTH_PER_ZONE * Math.max(0, maxZone(s) - REBIRTH_MIN_ZONE);
+}
+
+/** 환생 조건: REBIRTH_MIN_ZONE번 지역 해금 */
 export function canRebirth(s: GameState): boolean {
-  return maxZone(s) >= ZONES.length;
+  return maxZone(s) >= REBIRTH_MIN_ZONE;
 }
 
 /**
@@ -61,6 +71,7 @@ export function rebirth(s: GameState): EconResult {
     state: {
       ...s, coins: 0, range: 0, gun: 0, gunsOwned: [0], pen: [], backpack: [], penCap: PEN_CAP_MIN, fenceTier: 0, targetTier: 0,
       rebirths: (s.rebirths ?? 0) + 1,
+      rebirthBonus: (s.rebirthBonus ?? 0.5 * (s.rebirths ?? 0)) + rebirthGain(s),
     },
   };
 }
@@ -281,9 +292,15 @@ export function resolvePending(s: GameState, action: { kind: 'replace'; index: n
   return { ok: true, state: { ...s, pen, pending: null, coins: s.coins + sellValue(old, s.fenceTier) } };
 }
 
-/** 지난 접속 뒤 수익 (시계가 뒤로 가면 0, 상한 2시간 (사용자 2026-12-04)). lastSeen = now */
-export function accrue(s: GameState, now: number): { state: GameState; gained: number } {
+/** 꺼 둔 동안(방치 보상) 수익 비율 (사용자 2026-12-08 "방치보상이 커서 중반엔 다음날 들어와 총 하나 사고 끝") */
+export const OFFLINE_RATE = 0.5;
+
+/**
+ * 지난 접속 뒤 수익 (시계가 뒤로 가면 0, 상한 2시간 (사용자 2026-12-04)). lastSeen = now.
+ * rate: 들어올 때(load) 받는 방치 보상은 OFFLINE_RATE, 켜 둔 동안의 정산은 1.
+ */
+export function accrue(s: GameState, now: number, rate = 1): { state: GameState; gained: number } {
   const dt = Math.min(OFFLINE_CAP_MS, Math.max(0, now - s.lastSeen));
-  const gained = (incomePerSec(s) * dt) / 1000;
+  const gained = (incomePerSec(s) * dt * rate) / 1000;
   return { state: { ...s, coins: s.coins + gained, lastSeen: Math.max(s.lastSeen, now) }, gained };
 }

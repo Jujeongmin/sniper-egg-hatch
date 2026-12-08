@@ -5,7 +5,7 @@ import {
   accrue, applyTraining, BOOST_COOLDOWN_MS, buyGun, canClaimBoost, equipGun, fenceTierCost, incomePerSec, maxShotDistance, maxZone, OFFLINE_CAP_MS, penCapCost,
   newHunter, placeCatch, rebirth, rebirthMult, resolvePending, sellSlot, shotGain, slotIncome, upgradeFence, upgradePenCap, zoneUnlocked,
 } from '../../src/sim/econ.ts';
-import { newState, type GameState, type PenSlot } from '../../src/sim/state.ts';
+import { newState, normalizeState, type GameState, type PenSlot } from '../../src/sim/state.ts';
 
 const A = ANIMALS[0]!;
 const slot = (over: Partial<PenSlot> = {}): PenSlot => ({ animal: A.id, size: 'normal', mutation: 'none', ...over });
@@ -67,6 +67,12 @@ test('sellSlot removes slot and pays', () => {
   const r = sellSlot(st({ pen: [slot()] }), 0);
   assert.ok(r.ok && r.state.pen.length === 0 && r.state.coins === slotIncome(slot(), 0) * 60);
   assert.deepEqual(sellSlot(st(), 0), { ok: false, reason: 'empty' });
+});
+test('offline (load) earnings pay OFFLINE_RATE', async () => {
+  const { OFFLINE_RATE } = await import('../../src/sim/econ.ts');
+  const s = st({ pen: [slot()], lastSeen: 0 });
+  assert.equal(OFFLINE_RATE, 0.5);
+  assert.equal(accrue(s, 3600_000, OFFLINE_RATE).gained, incomePerSec(s) * 3600 * 0.5);
 });
 test('accrue caps at 2h and ignores clock going backwards', () => {
   const s = st({ pen: [slot()], lastSeen: 10_000 });
@@ -183,20 +189,26 @@ test('zone completion reward: needs all 8, adds income bonus once', async () => 
   }
 });
 
-test('rebirth: locked before last zone, resets progress, keeps dex and rewards, +50% each', () => {
+test('rebirth: opens at zone 5, resets progress, keeps dex and rewards, +100% (+20% per farther zone)', () => {
+  const z5 = ZONES[4]!.rangeNeed;
   const last = ZONES[ZONES.length - 1]!.rangeNeed;
-  assert.deepEqual(rebirth(st({ range: last - 1 })), { ok: false, reason: 'locked' });
-  assert.deepEqual(rebirth(st({ range: last, pending: slot() })), { ok: false, reason: 'full' });
-  const before = st({ range: last, coins: 5e9, gun: 3, gunsOwned: [0, 1, 2, 3], pen: [slot()], backpack: [slot()], penCap: 9, fenceTier: 4, targetTier: 5, dex: { [A.id]: 1 }, zoneClaims: 3, trail: 2, char: 'pink' });
+  assert.deepEqual(rebirth(st({ range: z5 - 1 })), { ok: false, reason: 'locked' });
+  assert.deepEqual(rebirth(st({ range: z5, pending: slot() })), { ok: false, reason: 'full' });
+  const before = st({ range: z5, coins: 5e9, gun: 3, gunsOwned: [0, 1, 2, 3], pen: [slot()], backpack: [slot()], penCap: 9, fenceTier: 4, targetTier: 5, dex: { [A.id]: 1 }, zoneClaims: 3, trail: 2, char: 'pink' });
   const r = rebirth(before);
   assert.ok(r.ok);
   const s = r.state;
   assert.equal(s.rebirths, 1);
   assert.deepEqual([s.range, s.coins, s.gun, s.gunsOwned, s.pen, s.backpack, s.penCap, s.fenceTier, s.targetTier], [0, 0, 0, [0], [], [], 6, 0, 0]);
   assert.deepEqual([s.dex, s.zoneClaims, s.trail, s.char], [{ [A.id]: 1 }, 3, 2, 'pink']);
-  assert.equal(rebirthMult(s), 1.5);
-  assert.equal(shotGain(s), GUNS[0]!.rangePerShot * 1.5);
-  assert.equal(incomePerSec({ ...s, pen: [slot()] }), incomePerSec({ ...s, pen: [slot()], rebirths: 0 }) * 1.5);
+  assert.equal(rebirthMult(s), 2);
+  assert.equal(shotGain(s), GUNS[0]!.rangePerShot * 2);
+  assert.equal(incomePerSec({ ...s, pen: [slot()] }), incomePerSec({ ...s, pen: [slot()], rebirthBonus: 0 }) * 2);
+  // 마지막 지역(10)에서 하면 +100% + 5지역 x 20% = +200%
+  const far = rebirth(st({ range: last }));
+  assert.ok(far.ok && Math.abs(rebirthMult(far.state) - 3) < 1e-9);
+  // 옛 세이브: 환생 2회 = x2.0 그대로 (rebirthBonus 없음 -> 횟수 x 0.5)
+  assert.equal(normalizeState({ rebirths: 2 }, 0).rebirthBonus, 1);
 });
 
 test('new hunter until the first catch (range open at night until then)', () => {

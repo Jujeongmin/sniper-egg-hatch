@@ -10,7 +10,7 @@ import { AnimalCrowd, hasGunModel, makeGun, bodyScale, type AnimalHandle } from 
 import { Api } from '../net/Api';
 import { HuntAvatar } from '../player/HuntAvatar';
 import { GUNS, ZONES } from '../sim/content.ts';
-import { incomePerSec, maxZoneFor, shotGain, TRAIN_MAX_CPS } from '../sim/econ.ts';
+import { incomePerSec, maxZoneFor, OFFLINE_RATE, shotGain, TRAIN_MAX_CPS } from '../sim/econ.ts';
 import { formatNum, formatPct } from '../sim/format.ts';
 import type { GameState, PenSlot } from '../sim/state.ts';
 import { FloatText } from '../ui/FloatText';
@@ -180,7 +180,7 @@ export class GameApp {
         sfx.play('chest');
       };
       const rate = incomePerSec(loaded.state);
-      idle.open(loaded.offlineGained, rate > 0 ? (loaded.offlineGained / rate) * 1000 : 0);
+      idle.open(loaded.offlineGained, rate > 0 ? (loaded.offlineGained / (rate * OFFLINE_RATE)) * 1000 : 0);
     }
     this.peers = new HubPeers(this);
     if (this.hub) for (const p of this.hub.peers.values()) this.peers.join(p);

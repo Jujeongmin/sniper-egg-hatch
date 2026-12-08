@@ -3,13 +3,13 @@ import { t } from '../i18n/i18n';
 import type { GameApp } from '../game/GameApp';
 import { animalById, ZONES } from '../sim/content.ts';
 import { formatNum } from '../sim/format.ts';
-import { questResetMs, questRewardCoins, questRewardRange, questsDone, QUEST_TIERS, type Quest, type QuestBook } from '../sim/quests.ts';
+import { questResetMs, rerollCost, questRewardCoins, questRewardRange, questsDone, QUEST_TIERS, type Quest, type QuestBook } from '../sim/quests.ts';
 import { button, el, setText } from './dom';
 import { icon } from './icons';
 import { Modal } from './Modal';
 import { portraitImg, setPortraitKit } from './PenPanel';
 
-/** 일일 퀘스트 (참고작: 현상금 사냥꾼). 위 = 남은 시간 + 광고로 건너뛰기, 가운데 = 퀘스트 3개(무료 다시 뽑기), 아래 = 보상 3단계 */
+/** 일일 퀘스트 (참고작: 현상금 사냥꾼). 위 = 남은 시간 + 광고로 건너뛰기, 가운데 = 퀘스트 3개(다시 뽑기: 첫 번 무료, 다음 돈), 아래 = 보상 3단계 */
 export class QuestPanel {
   private readonly modal: Modal;
   private readonly app: GameApp;
@@ -83,6 +83,7 @@ export class QuestPanel {
     if (!b) return;
     this.renderTime();
     const s = this.app.state;
+    const cost = rerollCost(b, s);
     const rows = b.list.map((q, i) => {
       const row = el('div', 'q-row');
       const art = el('div', 'q-art');
@@ -95,8 +96,9 @@ export class QuestPanel {
       bar.append(fill, el('span', 'outline', `${Math.min(q.have, q.n)} / ${q.n}`));
       mid.append(el('div', 'q-text outline', this.questText(q)), bar);
       const done = q.have >= q.n;
-      const btn = button(done ? t('quest.done') : q.rerolled ? t('quest.rerolled') : t('quest.reroll'), () => void this.reroll(i), `btn q-reroll${done || q.rerolled ? ' off' : ''}`);
-      btn.disabled = done || !!q.rerolled;
+      const poor = !done && s.coins < cost;
+      const btn = button(done ? t('quest.done') : cost > 0 ? t('quest.rerollCost', { n: formatNum(cost) }) : t('quest.reroll'), () => void this.reroll(i), `btn q-reroll${done || poor ? ' off' : ''}`);
+      btn.disabled = done || poor;
       row.append(art, mid, btn);
       return row;
     });
@@ -123,7 +125,9 @@ export class QuestPanel {
     this.busy = true;
     try {
       const r = await this.app.api.questReroll(i);
+      if (r.state) this.app.setState(r.state);
       if (r.quests) this.book = r.quests;
+      if (!r.ok) this.app.hud.toast(t('quest.rerollNo'));
       this.render();
     } catch { this.app.hud.toast(t('range.busy')); } finally { this.busy = false; }
   }
