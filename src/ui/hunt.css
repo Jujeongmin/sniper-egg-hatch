@@ -215,6 +215,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 .rv-luck.tick { animation: rv-tick .25s ease-out; }
 @keyframes rv-tick { 50% { transform: translateX(-50%) scale(1.18); } }
 .r-rarity { position: absolute; transform: translate(-50%, -100%); font-size: 2.6vh; white-space: nowrap; pointer-events: none; letter-spacing: .05em; }
+.r-rarity.aimed { z-index: 2; font-size: 3.2vh; filter: drop-shadow(0 0 .6vh rgba(255,255,255,.9)); }
 /* 자리 주인 배지: 원형 얼굴 + 초당 수익 */
 .plot-badge { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .plot-badge .pb-face { position: relative; width: 9vh; height: 9vh; border-radius: 50%; background: #fffaf0; border: .6vh solid #fff; box-shadow: 0 .6vh 0 rgba(43,58,103,.35); overflow: hidden; }
@@ -508,6 +509,7 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 
 /* 사격장 나가기: 터치는 버튼, PC(마우스)는 Esc 키 안내 (조준 중 커서가 숨어 버튼을 못 누름) */
 .r-esc { position: absolute; left: 50%; bottom: 2.4vh; translate: -50% 0; display: none; align-items: center; gap: .8vh; color: #fff; font-size: 2.2vh; }
+.r-esc .r-tab { margin-left: 1.6vh; }
 .r-esc b { display: inline-flex; align-items: center; justify-content: center; min-width: 4.2vh; height: 4.2vh; padding: 0 .8vh; border-radius: 1vh; background: #fff; color: #2b3a67; font-size: 2vh; box-shadow: 0 .45vh 0 #9aa3bf; }
 @media (hover: hover) and (pointer: fine) {
   .r-leave { display: none; }

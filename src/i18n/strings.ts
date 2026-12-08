@@ -21,6 +21,8 @@ export const STRINGS = {
   'zone.volcano': { ko: '용암 화산', en: 'Lava Volcano' },
   'range.title': { ko: '동물을 쏘세요!', en: 'Shoot an animal!' },
   'range.leave': { ko: '나가기', en: 'Leave' },
+  'range.lockOn': { ko: '마우스 고정', en: 'Lock mouse' },
+  'range.lockOff': { ko: '마우스 풀기', en: 'Free mouse' },
   'range.tooFar': { ko: '너무 멀어요!', en: 'Too far!' },
   'range.maxLine': { ko: '최대 사거리', en: 'Max range' },
   'range.zoomIn': { ko: '확대', en: 'Zoom in' },

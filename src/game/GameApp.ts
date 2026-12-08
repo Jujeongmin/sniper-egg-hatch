@@ -32,6 +32,7 @@ import { PROJECTILE_COLORS } from './projectiles';
 import { RARITY_ORDER } from '../sim/content.ts';
 import { BASE_LAYOUT as L, BASE_LAYOUT as BASE_LAYOUT_REF, HUB, setMyPlot } from './layout';
 import { sfx } from './Sfx';
+import { Modal } from '../ui/Modal';
 
 const WALK_SPEED = 7;
 export const BASE_CAMERA_FAR = 1000;
@@ -376,8 +377,10 @@ export class GameApp {
     this.wasInRing = inRing || this.training;
     this.hud.hint.hidden = this.training || !nearDummy;
     if (nearDummy && !this.training) this.hud.hint.textContent = t('train.enter');
-    const m = this.training ? { x: 0, y: 0 } : this.controls.move();
-    if (this.training && !this.walkTo) {
+    // 가운데 창(내 동물·설정 등)이 열려 있으면 서 있음 (플레이 피드백 2026-12-08: 창을 연 채 걸어 다님)
+    const frozen = this.training || Modal.openCount > 0;
+    const m = frozen ? { x: 0, y: 0 } : this.controls.move();
+    if (frozen && !this.walkTo) {
       // 훈련은 나가기 버튼으로만 끝남 (움직이는 키로는 안 나감, 사용자 2026-12-02)
       this.controls.move();
     }

@@ -64,8 +64,6 @@ function pickSpecies(zone: number, r: number): AnimalDef {
  */
 export const FIELD_TEASERS = 1;
 export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, tMs: number, reach = Infinity): number {
-  const leg = Math.floor(tMs / EPOCH_MS);
-  const local = (tMs - leg * EPOCH_MS) / 1000;
   let n = 0;
   for (let zi = 0; zi < Math.min(maxZone, ZONES.length); zi++) {
     const zd = ZONES[zi]!;
@@ -80,6 +78,10 @@ export function fieldAtInto(out: FieldAnimal[], seed: number, maxZone: number, t
       // 종·속도는 자리마다 하루 고정 (구간 번호 안 씀)
       const base = hashSeed(seed, zd.id, k);
       const r = mulberry32(base);
+      // 자리마다 구간 시작을 엇갈리게 (플레이 피드백 2026-12-08 "모두 동시에 걷고 멈춰서 이질감")
+      const tk = tMs + (base % 997) / 997 * EPOCH_MS;
+      const leg = Math.floor(tk / EPOCH_MS);
+      const local = (tk - leg * EPOCH_MS) / 1000;
       const sp = pickSpecies(zd.id, r());
       const speed = 1.5 + r() * 2.5;
       let lo = zMin, span = zSpan, nearFar = false;

@@ -172,6 +172,8 @@ export class RangeScene {
   private readonly distEl: HTMLElement;
   private readonly maxTag: HTMLElement;
   private readonly zoomInput: HTMLInputElement;
+  /** 지난 프레임에 사격장 조준 중이었나 (나올 때 한 번만 마우스 잠금을 풂) */
+  private wasAiming = false;
   private readonly keys = new Set<string>();
   private savedFog: { near: number; far: number; color: THREE.Color } | null = null;
   private savedBg: THREE.Color | null = null;
@@ -266,7 +268,10 @@ export class RangeScene {
     this.uiRoot.append(...this.rarityTags);
     // PC(마우스): 조준 중엔 커서를 숨기고 마우스로 화면을 돌려 버튼을 누를 수 없음 (사용자 2026-12-03) → 버튼 대신 Esc 안내 (CSS가 기기별로 하나만 보임)
     const esc = el('div', 'key r-esc');
-    esc.append(el('b', '', 'Esc'), el('span', 'outline', t('range.leave')));
+    // Tab = 마우스 고정/풀기 안내 (플레이 피드백 2026-12-08 "탭 누르면 커서 고정되는 게 없음": 기능은 있었는데 안내가 없었음)
+    const tabLabel = el('span', 'outline', t('range.lockOn'));
+    esc.append(el('b', '', 'Esc'), el('span', 'outline', t('range.leave')), el('b', 'r-tab', 'Tab'), tabLabel);
+    app.controls.onLockChange = (locked) => { tabLabel.textContent = t(locked ? 'range.lockOff' : 'range.lockOn'); };
     this.uiRoot.append(this.scope, this.title, this.msg, cross, this.reticle, this.distEl, this.maxTag, zoomBox, leave, esc);
     cross.hidden = true;
     window.addEventListener('pointermove', (e) => {
@@ -601,6 +606,9 @@ export class RangeScene {
     const W = innerWidth, H = innerHeight;
     let best: FieldAnimal | null = null;
     let bestD = Infinity;
+    // 조준선이 몸 안에 들어간 동물 중 카메라에서 가장 가까운(앞) 것 우선 (플레이 피드백 2026-12-08: 겹치면 뒤 동물이 잡힘)
+    let front: FieldAnimal | null = null;
+    let frontZ = Infinity;
     // 최대 사거리 밖 동물은 아예 고르지 않음 (참고작: 맞히면 무조건 잡힘, "너무 멀어요" 없음). 서버 판정보다 2% 안쪽
     const reach = maxShotDistance(this.app.state.range) * 0.98;
     for (const a of this.field) {
@@ -612,11 +620,14 @@ export class RangeScene {
       const px = (_c.x * 0.5 + 0.5) * W, py = (-_c.y * 0.5 + 0.5) * H;
       // 동물 반지름의 화면 크기
       _v.set(a.x, RANGE_Y + 1.3 * s, a.z).project(cam);
-      const rad = Math.max(26, Math.abs((-_v.y * 0.5 + 0.5) * H - py) * 1.3);
+      const body = Math.abs((-_v.y * 0.5 + 0.5) * H - py);
+      const rad = Math.max(26, body * 1.3);
       const d = Math.hypot(px - sx, py - sy);
       if (d <= rad && d < bestD) { bestD = d; best = a; }
+      if (d <= body * 0.85 && _c.z < frontZ) { frontZ = _c.z; front = a; }
     }
-    return best ? { a: best, dist: Math.hypot(best.x, best.z) } : null;
+    const hit = front ?? best;
+    return hit ? { a: hit, dist: Math.hypot(hit.x, hit.z) } : null;
   }
 
   private async fire(sx = innerWidth / 2, sy = innerHeight / 2): Promise<void> {
@@ -827,11 +838,16 @@ export class RangeScene {
     this.updateSparkles();
     if (app.place !== 'range') {
       if (this.viewGun) this.viewGun.visible = false;
-      // 사격이 끝나면 마우스를 다시 풀어 줌 (숨긴 커서·포인터 잠금)
-      document.body.classList.remove('fps-aim');
-      app.controls.releaseLock();
+      // 사격이 끝나면 마우스를 다시 풀어 줌 (숨긴 커서·포인터 잠금). 나올 때 한 번만:
+      // 매 프레임 풀면 기지·훈련에서 Tab 잠금이 바로 풀렸음 (플레이 피드백 2026-12-08 "커서 고정이 없음")
+      if (this.wasAiming) {
+        this.wasAiming = false;
+        document.body.classList.remove('fps-aim');
+        app.controls.releaseLock();
+      }
       return;
     }
+    this.wasAiming = true;
     // 조준 (던져 받기가 끝나면 한 번 자동 확대)
     if (this.autoPending && this.tossT >= 1) { this.autoPending = false; this.startAutoZoom(); }
     this.updateAutoZoom(dt);
@@ -901,10 +917,14 @@ export class RangeScene {
     const band = Math.max(60, aimDist * 0.15);
     const gap = innerHeight * 0.05;
     let ti = 0;
-    for (const a of this.field) {
+    // 겨눈 동물 표를 먼저 (겹치면 나중 것이 빠짐: 겨눈 동물 표가 빠지고 옆 동물 표가 그 자리에 보이던 것, 플레이 피드백 2026-12-08)
+    const aimed = p ? p.a : null;
+    for (let i = aimed ? -1 : 0; i < this.field.length; i++) {
+      const a = i < 0 ? aimed! : this.field[i]!;
+      if (i >= 0 && a === aimed) continue;
       if (ti >= this.rarityTags.length) break;
       if (this.caught.has(fieldSlot(a.fid))) continue;
-      if (this.zoom > 1.5 && Math.abs(a.z - aimDist) > band) continue;
+      if (a !== aimed && this.zoom > 1.5 && Math.abs(a.z - aimDist) > band) continue;
       const def = animalById(a.species);
       if (!def) continue;
       _v.set(a.x, RANGE_Y + 1.8 * fieldScale(a.species), a.z).project(cam);
@@ -915,6 +935,7 @@ export class RangeScene {
       if (near) continue;
       this.tagXY[ti * 2] = sx; this.tagXY[ti * 2 + 1] = sy;
       const tg = this.rarityTags[ti++]!;
+      tg.classList.toggle('aimed', a === aimed);
       tg.hidden = false;
       // 종 등급 대신 실제 수입: 먼 지역 동물이 지역마다 x6이라 "흔함"이어도 앞의 "전설"보다 좋음.
       // 등급 글자를 보고 앞 동물만 잡는 착각이 생겨서 바꿈 (사용자 2026-12-03). 색도 수입 크기로 (1 → 흔함색 … 1억+ → 신화색)
