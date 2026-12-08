@@ -15,6 +15,15 @@ type Board = { caught: Row[]; best: Row[]; income: Row[] };
 const KINDS = ['caught', 'best', 'income'] as const;
 const BRICK_H = 0.096 * BUILD_SCALE;
 
+/** 랭킹판 1등 왕관 (x = 왼쪽, y = 줄 가운데) */
+function drawCrown(g: CanvasRenderingContext2D, x: number, y: number): void {
+  g.beginPath();
+  g.moveTo(x, y + 10); g.lineTo(x, y - 8); g.lineTo(x + 7, y + 1); g.lineTo(x + 14, y - 12);
+  g.lineTo(x + 21, y + 1); g.lineTo(x + 28, y - 8); g.lineTo(x + 28, y + 10); g.closePath();
+  g.fillStyle = '#fff3a6'; g.fill();
+  g.lineWidth = 4; g.strokeStyle = '#6b3d00'; g.stroke();
+}
+
 export class RankBoards {
   private readonly app: GameApp;
   private readonly boards: Array<{ kind: (typeof KINDS)[number]; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }> = [];
@@ -68,6 +77,8 @@ export class RankBoards {
   }
 
   private paint(b: Board): void {
+    const top = b.income[0]?.nick ?? '';
+    if (top !== this.app.topEarner) { this.app.topEarner = top; this.app.peers?.refreshTitles(); }
     for (const bd of this.boards) {
       const g = bd.canvas.getContext('2d')!;
       const W = bd.canvas.width, H = bd.canvas.height;
@@ -90,7 +101,11 @@ export class RankBoards {
         g.beginPath(); g.roundRect(22, y - 16, W - 44, 32, 8); g.fill();
         g.textAlign = 'left';
         g.fillStyle = i < 3 ? '#1d2235' : '#ffffff';
-        g.fillText(`${i + 1}. ${safeDisplayNick(r.nick) || '???'}`, 28, y, 230);
+        // 초당 수익 1등 = 칭호 '수익왕': 이름 앞 왕관
+        const crown = bd.kind === 'income' && i === 0;
+        if (crown) drawCrown(g, 30, y);
+        g.fillStyle = i < 3 ? '#1d2235' : '#ffffff';
+        g.fillText(`${i + 1}. ${safeDisplayNick(r.nick) || '???'}`, crown ? 64 : 28, y, crown ? 196 : 230);
         g.textAlign = 'right';
         g.fillText(bd.kind === 'best' ? `1/${formatNum(r.v)}` : formatNum(r.v), W - 28, y);
       });

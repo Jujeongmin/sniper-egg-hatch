@@ -83,6 +83,7 @@ export class HubPeers {
 
   join(p: HubPeer): void {
     const plate = el('div', 'peer-plate outline');
+    plate.append(el('div', 'peer-title'), el('div', 'peer-name'));
     const badge = el('div', 'plot-badge');
     const badgeImg = el('img');
     badgeImg.alt = '';
@@ -100,13 +101,27 @@ export class HubPeers {
     this.change(p);
   }
 
+  /** 칭호: 초당 수익 1등이면 이름 위에 '수익왕' (사용자 2026-12-08: 1등만, 머리 위 + 랭킹판) */
+  private applyTitle(v: View): void {
+    const top = !!this.app.topEarner && v.peer.nick === this.app.topEarner;
+    const title = v.plate.children[0] as HTMLElement;
+    title.hidden = !top;
+    if (top) setText(title, `👑 ${t('title.topEarner')}`);
+  }
+
+  /** 1등이 바뀌면 모두 다시 */
+  refreshTitles(): void {
+    for (const v of this.views.values()) this.applyTitle(v);
+  }
+
   change(p: HubPeer): void {
     const v = this.views.get(p.account);
     if (!v) return;
     v.peer = p;
     const name = safeDisplayNick(p.nick) || t('peer.player');
     (v.badge.children[1] as HTMLElement).textContent = name;
-    setText(v.plate, name);
+    setText(v.plate.children[1] as HTMLElement, name);
+    this.applyTitle(v);
     if (p.info.c !== v.char) this.rebuildAvatar(v);
     else if (p.info.gun !== v.gun && v.avatar) { v.gun = p.info.gun; v.avatar.setGun(makeGun(GUNS[p.info.gun]!.model, this.app.kit)); }
     if (p.info.d !== v.penKey) this.rebuildPen(v);

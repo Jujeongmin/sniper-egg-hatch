@@ -62,6 +62,8 @@ export class GameApp {
   hub: HubClient | null = null;
   peers: HubPeers | null = null;
   ghosts: GhostBases | null = null;
+  /** 초당 수익 랭킹 1등 닉네임 (칭호 '수익왕', 랭킹판이 1분마다 갱신) */
+  topEarner = '';
   fx!: ShotFx;
   /** 훈련 과녁에 맞는 자리 작은 폭발 (총 등급마다 다름, 하나를 재사용) */
   private trainBurst!: ImpactBurst;

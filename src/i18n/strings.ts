@@ -187,6 +187,7 @@ export const STRINGS = {
   'rank.caught': { ko: '잡은 동물', en: 'Most Caught' },
   'rank.best': { ko: '최고 희귀 포획', en: 'Luckiest Catch' },
   'rank.income': { ko: '초당 수익', en: 'Top Income' },
+  'title.topEarner': { ko: '수익왕', en: 'Top Earner' },
   'rank.empty': { ko: '아직 기록이 없어요', en: 'No records yet' },
   'upd.title': { ko: '게임이 업데이트됐어요!', en: 'Game updated!' },
   'upd.body': { ko: '재접속하면 새 버전으로 이어서 해요.', en: 'Reconnect to play the new version.' },

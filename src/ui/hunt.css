@@ -290,7 +290,9 @@ body.fps-aim, body.fps-aim * { cursor: none !important; }
 #ui .gun-row::-webkit-scrollbar-thumb { background: #ffd34d; border-radius: 99px; border: .3vh solid #1b2036; }
 #ui .gun-row img { pointer-events: none; -webkit-user-drag: none; }
 /* 다른 플레이어 이름표, 자리 배지 닉네임 */
-.peer-plate { position: absolute; left: 0; top: 0; font-size: 2.2vh; white-space: nowrap; pointer-events: none; }
+.peer-plate { position: absolute; left: 0; top: 0; font-size: 2.2vh; white-space: nowrap; pointer-events: none; text-align: center; }
+.peer-plate .peer-title { display: inline-block; color: #4a2a00; text-shadow: none; font-size: 2.2vh; padding: .2vh 1vh; margin-bottom: .4vh; border-radius: 1vh; background: linear-gradient(#ffe680, #f5b70a); border: .3vh solid #8a5a00; }
+.peer-plate .peer-title[hidden] { display: none; }
 .plot-badge .nick { font-size: 2.4vh; margin-top: -.3vh; }
 .nick-box { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; padding: 1vh 2vh 2vh; }
 .nick-input { font: inherit; font-size: 3.6vh; padding: 1vh 2vh; border-radius: 1.6vh; border: .45vh solid #1b2036; text-align: center; width: min(70vw, 420px); }
